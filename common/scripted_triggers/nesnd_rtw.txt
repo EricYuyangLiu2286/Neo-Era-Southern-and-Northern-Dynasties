@@ -38,11 +38,94 @@ nesnd_rtw_ready_for_foe = {
 nesnd_rtw_start_due = {
     nesnd_rtw_ready_for_foe = yes
     nesnd_north_foe_valid = yes
+    OR = {
+        has_variable = nesnd_ottoman_rumelia_closed
+        nesnd_rtw_east_held_by_north_foe = yes
+    }
     global_var:nesnd_north_foe ?= {
         NOT = { has_war_with = root }
         NOT = { is_diplomatic_play_enemy_of = root }
         NOT = { is_diplomatic_play_ally_of = root }
         NOT = { has_truce_with = root }
+    }
+}
+
+# Any scope. Erzurum or Diyarbakir has a state held by global_var:nesnd_north_foe (or a subject under it),
+# or Kars is non-empty and every state in Kars is held by global_var:nesnd_north_foe or a subject under it
+# (in 1836 STATE_KARS is split with Russia already holding two provinces, common/history/states/00_states.txt:6649-6658; Z2 Rule 24 / Rework 1 F1).
+nesnd_rtw_east_held_by_north_foe = {
+    has_global_variable = nesnd_north_foe
+    OR = {
+        s:STATE_ERZURUM = {
+            any_scope_state = {
+                owner = {
+                    OR = {
+                        global_var:nesnd_north_foe ?= this
+                        AND = {
+                            is_subject = yes
+                            top_overlord ?= global_var:nesnd_north_foe
+                        }
+                    }
+                }
+            }
+        }
+        s:STATE_DIYARBAKIR = {
+            any_scope_state = {
+                owner = {
+                    OR = {
+                        global_var:nesnd_north_foe ?= this
+                        AND = {
+                            is_subject = yes
+                            top_overlord ?= global_var:nesnd_north_foe
+                        }
+                    }
+                }
+            }
+        }
+        s:STATE_KARS = {
+            any_scope_state = {
+                owner = {
+                    OR = {
+                        global_var:nesnd_north_foe ?= this
+                        AND = {
+                            is_subject = yes
+                            top_overlord ?= global_var:nesnd_north_foe
+                        }
+                    }
+                }
+            }
+            NOT = {
+                any_scope_state = {
+                    owner = {
+                        NOT = { global_var:nesnd_north_foe ?= this }
+                        NOT = {
+                            AND = {
+                                is_subject = yes
+                                top_overlord ?= global_var:nesnd_north_foe
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+# Country scope (c:QE1). Guard for nesnd_ottoman_qe1.4 trigger and option rechecks (Z2 Rule 4 / I6-08).
+nesnd_rtw_qe1_appeal_open = {
+    c:QE1 ?= this
+    is_subject = no
+    exists = c:TUR
+    c:TUR = {
+        is_country_alive = yes
+    }
+    nesnd_north_country_not_in_civil_war = yes
+    NOT = { has_war_with = c:TUR }
+    NOT = {
+        any_country = {
+            is_subject_of = prev
+            has_war_with = c:TUR
+        }
     }
 }
 
