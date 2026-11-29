@@ -75,12 +75,11 @@ for region in regions:
         assert "desc = " + k + "_desc" in b
         visible = b.split("visible = {", 1)[1].split("possible =", 1)[0]
         if action == "contact":
-            if region == "STATE_PEGU":
+            if region == "STATE_ANDAMAN_NICOBAR":
+                # Island region: reached by sea from any subcontinent state of ours.
                 assert (
                     "any_neighbouring_state" not in visible
                     and "nesnd_india_uprising_land = yes" in visible
-                    and "p:x67520F" in visible
-                    and "p:xB030A0" in visible
                 )
             else:
                 assert (
@@ -130,10 +129,10 @@ for lang in ["english", "simp_chinese"]:
     fallback = loc.split("# BEGIN GENERATED UPRISING TAG FALLBACKS", 1)[1].split(
         "# END GENERATED UPRISING TAG FALLBACKS", 1
     )[0]
-    assert fallback.count("TODO_CLAUDE") == 28
+    assert "TODO_CLAUDE" not in fallback
     for i in range(7, 21):
         for suffix in ["", "_ADJ"]:
-            assert catalogue["IR" + str(i) + suffix][0][1] == "TODO_CLAUDE"
+            assert catalogue["IR" + str(i) + suffix][0][1] not in ("", "TODO_CLAUDE")
     for region in regions:
         for suffix in ["", "_desc", "_tooltip"]:
             key = "dp_nesnd_india_" + region[6:].lower() + suffix
@@ -166,7 +165,8 @@ for lang in ["english", "simp_chinese"]:
     ]:
         for action in ["contact", "resume", "launch", "abandon"]:
             key = f"nesnd_india_{action}_{region}"
-            assert catalogue[key][0][1] == "$nesnd_india_" + action + "_button$"
+            # All 30 regions, the old six included, carry the region name.
+            assert catalogue[key][0][1].startswith("$" + region + "$")
             assert catalogue[key + "_desc"][0][1] == "$nesnd_india_contact_desc$"
     # All state names are game-owned localisation references, not translated here.
     game = (
@@ -179,6 +179,14 @@ for lang in ["english", "simp_chinese"]:
     )
     state_keys = set(
         re.findall(r"^\s*(STATE_\w+):", game.read_text(encoding="utf-8-sig"), re.M)
+    )
+    # NESND's own state regions are named in its geography file.
+    state_keys |= set(
+        re.findall(
+            r"^\s*(STATE_\w+):",
+            text(f"localization/{lang}/replace/map/nesnd_geography_l_{lang}.yml"),
+            re.M,
+        )
     )
     assert set(regions) <= state_keys, set(regions) - state_keys
 launch = block(
@@ -213,38 +221,31 @@ for folder in ["common", "events", "gui"]:
             r"\b(?:nesnd_india_indep_overlord|nesnd_india_indep_launch_play|nesnd_india_lord_calm_clock|nesnd_india_indep_rank_subjects|nesnd_india_uprising_quiet|nesnd_india_case_watch_cooldown)\b",
             s,
         ), str(p)
-# Pegu: no mainland-only target, three province-only creation branches,
-# original-island victory checks, and per-province rollback.
+# Every uprising region is a whole state region; no province-level special cases remain.
 land = block(
     "common/scripted_triggers/nesnd_india_princes.txt", "nesnd_india_uprising_land"
 )
-assert "p:x67520F" in land and "p:xB030A0" in land
+assert "p:x" not in land
 assert "nesnd_india_uprising_land = yes" in block(
     "common/scripted_triggers/nesnd_india_princes.txt", "nesnd_india_colonial_state"
 )
 assert "nesnd_india_uprising_land = yes" in block(
     "common/scripted_triggers/nesnd_small_states.txt", "nesnd_small_case_free"
 )
-assert (
-    launch.count("province = p:x67520F") == 2
-    and launch.count("province = p:xB030A0") == 2
-)
+assert "province = p:x" not in launch
 assert launch.count("state = scope:india_case_state") == 1
 maintain = block(
     "common/scripted_effects/nesnd_india_princes.txt", "nesnd_india_case_maintain"
 )
-assert "provinces = { x67520F }" in maintain and "provinces = { xB030A0 }" in maintain
+assert "set_owner_of_provinces" not in maintain
 assert "nesnd_india_revolt_has_origin = yes" in maintain
-assert "nesnd_india_revolt_andaman" in block(
-    "common/scripted_triggers/nesnd_india_princes.txt", "nesnd_india_revolt_has_origin"
-)
 print(
     json.dumps(
         {
             "old_six_strings_preserved": True,
             "regional_localisation_placeholders": 0,
             "case_buttons_visible_without_adjacent_land": True,
-            "pegu_island_boundary": True,
+            "province_special_cases": 0,
             "status": "STATIC_PASS",
             "regions": 30,
             "buttons": 120,
