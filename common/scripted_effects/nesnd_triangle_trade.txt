@@ -11,10 +11,27 @@
 
 # MODE = buying 或 selling
 nesnd_triangle_set_mode = {
+	if = {
+		limit = {
+			NOT = {
+				is_target_in_global_variable_list = {
+					name = nesnd_$KEY$_trade_flags
+					target = this
+				}
+			}
+		}
+		add_to_global_variable_list = {
+			name = nesnd_$KEY$_trade_flags
+			target = this
+		}
+	}
 	remove_variable = nesnd_$KEY$_trade_buying
 	remove_variable = nesnd_$KEY$_trade_selling
 	set_variable = nesnd_$KEY$_trade_$MODE$
-	add_modifier = { name = nesnd_$KEY$_trade_mode_lock months = 3 }
+	add_modifier = {
+		name = nesnd_$KEY$_trade_mode_lock
+		months = 3
+	}
 }
 
 nesnd_triangle_clear_mode = {
@@ -28,21 +45,45 @@ nesnd_triangle_clear_mode = {
 
 # AI 每年比较买卖意愿。方向未变或未通过转向抽签时保留原选择。
 nesnd_triangle_ai = {
-	every_country = {
+	nesnd_triangle_seed_old_lists = {
+		KEY = $KEY$
+	}
+	every_in_global_list = {
+		variable = nesnd_$KEY$_trade_members
 		limit = {
 			is_ai = yes
-			nesnd_triangle_can_participate = { KEY = $KEY$ }
-			NOT = { has_modifier = nesnd_$KEY$_trade_mode_lock }
+			nesnd_triangle_can_participate = {
+				KEY = $KEY$
+			}
+			NOT = {
+				has_modifier = nesnd_$KEY$_trade_mode_lock
+			}
 		}
-		set_local_variable = { name = nesnd_ta_buy value = 0 }
-		set_local_variable = { name = nesnd_ta_sell value = 0 }
-		if = {
-			limit = { nesnd_$KEY$_triangle_can_buy = yes }
-			set_local_variable = { name = nesnd_ta_buy value = nesnd_triangle_ai_buy }
+		set_local_variable = {
+			name = nesnd_ta_buy
+			value = 0
+		}
+		set_local_variable = {
+			name = nesnd_ta_sell
+			value = 0
 		}
 		if = {
-			limit = { nesnd_$KEY$_triangle_can_sell = yes }
-			set_local_variable = { name = nesnd_ta_sell value = nesnd_triangle_ai_sell }
+			limit = {
+				nesnd_$KEY$_triangle_can_buy = yes
+			}
+			set_local_variable = {
+				name = nesnd_ta_buy
+				value = nesnd_triangle_ai_buy
+			}
+		}
+		if = {
+			limit = {
+				nesnd_$KEY$_triangle_can_sell = yes
+			}
+			set_local_variable = {
+				name = nesnd_ta_sell
+				value = nesnd_triangle_ai_sell
+			}
 		}
 		if = {
 			limit = {
@@ -50,97 +91,450 @@ nesnd_triangle_ai = {
 				local_var:nesnd_ta_buy >= local_var:nesnd_ta_sell
 			}
 			if = {
-				limit = { NOT = { has_variable = nesnd_$KEY$_trade_buying } }
+				limit = {
+					NOT = {
+						has_variable = nesnd_$KEY$_trade_buying
+					}
+				}
 				random = {
 					chance = local_var:nesnd_ta_buy
-					nesnd_triangle_set_mode = { KEY = $KEY$ MODE = buying }
+					nesnd_triangle_set_mode = {
+						KEY = $KEY$
+						MODE = buying
+					}
 				}
 			}
 		}
 		else_if = {
-			limit = { local_var:nesnd_ta_sell > 0 }
+			limit = {
+				local_var:nesnd_ta_sell > 0
+			}
 			if = {
-				limit = { NOT = { has_variable = nesnd_$KEY$_trade_selling } }
+				limit = {
+					NOT = {
+						has_variable = nesnd_$KEY$_trade_selling
+					}
+				}
 				random = {
 					chance = local_var:nesnd_ta_sell
-					nesnd_triangle_set_mode = { KEY = $KEY$ MODE = selling }
+					nesnd_triangle_set_mode = {
+						KEY = $KEY$
+						MODE = selling
+					}
 				}
 			}
 		}
-		else = { nesnd_triangle_clear_mode = { KEY = $KEY$ } }
+		else = {
+			nesnd_triangle_clear_mode = {
+				KEY = $KEY$
+			}
+		}
 	}
 }
 
 # ---------- 月结：资格、失效 ----------
 
 nesnd_triangle_mark = {
-	every_country = {
-		limit = {
-			OR = {
-				has_variable = nesnd_$KEY$_trade_member
-				has_variable = nesnd_$KEY$_trade_participant
-			}
-		}
+	nesnd_triangle_seed_old_lists = {
+		KEY = $KEY$
+	}
+	nesnd_$KEY$_gather_trade_owners = yes
+	clear_global_variable_list = nesnd_$KEY$_trade_old_modes
+	every_in_global_list = {
+		variable = nesnd_$KEY$_trade_flags
 		remove_variable = nesnd_$KEY$_trade_member
 		remove_variable = nesnd_$KEY$_trade_participant
-	}
-	# 资格 a、b、e：地域内国家，在地域内的州有本国可卖的人口。
-	every_country = {
-		limit = { nesnd_triangle_region_country = { KEY = $KEY$ } }
-		save_temporary_scope_as = nesnd_tm_country
-		every_scope_state = {
+		if = {
 			limit = {
-				scope:nesnd_tm_country = { NOT = { has_variable = nesnd_$KEY$_trade_member } }
-				nesnd_triangle_trade_state = { KEY = $KEY$ }
-			}
-			every_scope_pop = {
-				limit = {
-					scope:nesnd_tm_country = { NOT = { has_variable = nesnd_$KEY$_trade_member } }
-					nesnd_triangle_poor_pop = yes
-					nesnd_$KEY$_triangle_seller_pop = yes
+				OR = {
+					has_variable = nesnd_$KEY$_trade_buying
+					has_variable = nesnd_$KEY$_trade_selling
 				}
-				culture = { save_temporary_scope_as = nesnd_tm_culture }
-				if = {
-					limit = {
-						scope:nesnd_tm_country = { nesnd_$KEY$_triangle_accepts_culture = { CULT = scope:nesnd_tm_culture } }
+			}
+			if = {
+				limit = {
+					NOT = {
+						is_target_in_global_variable_list = {
+							name = nesnd_$KEY$_trade_old_modes
+							target = this
+						}
 					}
-					scope:nesnd_tm_country = { set_variable = nesnd_$KEY$_trade_member }
+				}
+				add_to_global_variable_list = {
+					name = nesnd_$KEY$_trade_old_modes
+					target = this
 				}
 			}
 		}
 	}
-	# 资格 c、d：有港口，或有满足其他条件、有港口且未交战的邻国；未禁奴。
-	every_country = {
+	clear_global_variable_list = nesnd_$KEY$_trade_flags
+	clear_global_variable_list = nesnd_$KEY$_trade_members
+	every_in_global_list = {
+		variable = nesnd_$KEY$_trade_owners
 		limit = {
-			nesnd_triangle_can_participate = { KEY = $KEY$ }
+			nesnd_triangle_region_country = {
+				KEY = $KEY$
+			}
+		}
+		save_temporary_scope_as = nesnd_tm_country
+		if = {
+			limit = {
+				any_scope_state = {
+					nesnd_triangle_trade_state = {
+						KEY = $KEY$
+					}
+					any_scope_pop = {
+						nesnd_triangle_poor_pop = yes
+						nesnd_$KEY$_triangle_seller_pop = yes
+						culture = {
+							save_temporary_scope_as = nesnd_tm_culture
+						}
+						scope:nesnd_tm_country = {
+							nesnd_$KEY$_triangle_accepts_culture = {
+								CULT = scope:nesnd_tm_culture
+							}
+						}
+					}
+				}
+			}
+			set_variable = nesnd_$KEY$_trade_member
+			if = {
+				limit = {
+					NOT = {
+						is_target_in_global_variable_list = {
+							name = nesnd_$KEY$_trade_members
+							target = this
+						}
+					}
+				}
+				add_to_global_variable_list = {
+					name = nesnd_$KEY$_trade_members
+					target = this
+				}
+			}
+			if = {
+				limit = {
+					NOT = {
+						is_target_in_global_variable_list = {
+							name = nesnd_$KEY$_trade_flags
+							target = this
+						}
+					}
+				}
+				add_to_global_variable_list = {
+					name = nesnd_$KEY$_trade_flags
+					target = this
+				}
+			}
+		}
+	}
+	every_in_global_list = {
+		variable = nesnd_$KEY$_trade_members
+		limit = {
+			nesnd_triangle_can_participate = {
+				KEY = $KEY$
+			}
 		}
 		set_variable = nesnd_$KEY$_trade_participant
 	}
-	# 等资格重算完再清理，保留仍然合格国家的选择和锁定期。
-	every_country = {
+	every_in_global_list = {
+		variable = nesnd_$KEY$_trade_old_modes
 		limit = {
-			OR = { has_variable = nesnd_$KEY$_trade_buying has_variable = nesnd_$KEY$_trade_selling }
 			OR = {
-				NOT = { has_variable = nesnd_$KEY$_trade_participant }
-				AND = { has_variable = nesnd_$KEY$_trade_buying nesnd_$KEY$_triangle_can_buy = no }
-				AND = { has_variable = nesnd_$KEY$_trade_selling nesnd_$KEY$_triangle_can_sell = no }
+				has_variable = nesnd_$KEY$_trade_buying
+				has_variable = nesnd_$KEY$_trade_selling
+			}
+			OR = {
+				NOT = {
+					has_variable = nesnd_$KEY$_trade_participant
+				}
+				AND = {
+					has_variable = nesnd_$KEY$_trade_buying
+					nesnd_$KEY$_triangle_can_buy = no
+				}
+				AND = {
+					has_variable = nesnd_$KEY$_trade_selling
+					nesnd_$KEY$_triangle_can_sell = no
+				}
 			}
 		}
-		nesnd_triangle_clear_mode = { KEY = $KEY$ }
+		nesnd_triangle_clear_mode = {
+			KEY = $KEY$
+		}
 	}
-	# 失效：满足 a、b、e 的国家全都已禁奴、已研究人权或没有港口。
+	clear_global_variable_list = nesnd_$KEY$_trade_old_modes
 	if = {
 		limit = {
 			NOT = {
-				any_country = {
+				any_in_global_list = {
+					variable = nesnd_$KEY$_trade_members
 					has_variable = nesnd_$KEY$_trade_member
-					NOT = { has_law_or_variant = law_type:law_slavery_banned }
-					NOT = { has_technology_researched = human_rights }
+					NOT = {
+						has_law_or_variant = law_type:law_slavery_banned
+					}
+					NOT = {
+						has_technology_researched = human_rights
+					}
 					has_port_country = yes
 				}
 			}
 		}
 		set_global_variable = nesnd_$KEY$_trade_ended
+	}
+}
+nesnd_north_gather_trade_owners = {
+	clear_global_variable_list = nesnd_north_trade_owners
+	sr:region_north_china = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = north
+				}
+			}
+		}
+	}
+	sr:region_south_china = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = north
+				}
+			}
+		}
+	}
+	sr:region_northeast_asia = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = north
+				}
+			}
+		}
+	}
+	sr:region_siberia = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = north
+				}
+			}
+		}
+	}
+	sr:region_indochina = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = north
+				}
+			}
+		}
+	}
+	sr:region_indonesia = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = north
+				}
+			}
+		}
+	}
+	sr:region_oceania = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = north
+				}
+			}
+		}
+	}
+	sr:region_pacific_coast = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = north
+				}
+			}
+		}
+	}
+}
+nesnd_west_gather_trade_owners = {
+	clear_global_variable_list = nesnd_west_trade_owners
+	sr:region_western_europe = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = west
+				}
+			}
+		}
+	}
+	sr:region_southern_europe = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = west
+				}
+			}
+		}
+	}
+	sr:region_north_africa = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = west
+				}
+			}
+		}
+	}
+	sr:region_west_africa = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = west
+				}
+			}
+		}
+	}
+	sr:region_equatorial_africa = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = west
+				}
+			}
+		}
+	}
+	sr:region_southern_africa = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = west
+				}
+			}
+		}
+	}
+	sr:region_atlantic_coast = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = west
+				}
+			}
+		}
+	}
+	sr:region_great_plains = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = west
+				}
+			}
+		}
+	}
+	sr:region_central_america = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = west
+				}
+			}
+		}
+	}
+	sr:region_brazil = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = west
+				}
+			}
+		}
+	}
+	sr:region_gran_colombia = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = west
+				}
+			}
+		}
+	}
+	sr:region_la_plata = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_triangle_record_owner = {
+					KEY = west
+				}
+			}
+		}
+	}
+}
+nesnd_triangle_record_owner = {
+	if = {
+		limit = {
+			NOT = {
+				is_target_in_global_variable_list = {
+					name = nesnd_$KEY$_trade_owners
+					target = this
+				}
+			}
+		}
+		add_to_global_variable_list = {
+			name = nesnd_$KEY$_trade_owners
+			target = this
+		}
+	}
+}
+nesnd_triangle_seed_old_lists = {
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_$KEY$_trade_lists_ready
+			}
+		}
+		set_global_variable = nesnd_$KEY$_trade_lists_ready
+		every_country = {
+			limit = {
+				OR = {
+					has_variable = nesnd_$KEY$_trade_member
+					has_variable = nesnd_$KEY$_trade_participant
+					has_variable = nesnd_$KEY$_trade_buying
+					has_variable = nesnd_$KEY$_trade_selling
+				}
+			}
+			if = {
+				limit = {
+					NOT = {
+						is_target_in_global_variable_list = {
+							name = nesnd_$KEY$_trade_flags
+							target = this
+						}
+					}
+				}
+				add_to_global_variable_list = {
+					name = nesnd_$KEY$_trade_flags
+					target = this
+				}
+			}
+			if = {
+				limit = {
+					has_variable = nesnd_$KEY$_trade_member
+				}
+				if = {
+					limit = {
+						NOT = {
+							is_target_in_global_variable_list = {
+								name = nesnd_$KEY$_trade_members
+								target = this
+							}
+						}
+					}
+					add_to_global_variable_list = {
+						name = nesnd_$KEY$_trade_members
+						target = this
+					}
+				}
+			}
+		}
 	}
 }
 
@@ -197,24 +591,37 @@ nesnd_triangle_refresh_speed = {
 
 # 卖方愿卖的人口清单（临时列表 nesnd_tp_offers），只在同一次效果里有效。
 nesnd_triangle_build_offers = {
-	every_country = {
+	every_in_global_list = {
+		variable = nesnd_$KEY$_trade_owners
 		limit = {
-			nesnd_triangle_can_participate = { KEY = $KEY$ }
-			nesnd_$KEY$_triangle_can_sell = yes
 			has_variable = nesnd_$KEY$_trade_selling
+			nesnd_triangle_can_participate = {
+				KEY = $KEY$
+			}
+			nesnd_$KEY$_triangle_can_sell = yes
 		}
 		save_temporary_scope_as = nesnd_tp_seller
 		every_scope_state = {
-			limit = { nesnd_triangle_trade_state = { KEY = $KEY$ } }
+			limit = {
+				nesnd_triangle_trade_state = {
+					KEY = $KEY$
+				}
+			}
 			every_scope_pop = {
 				limit = {
 					nesnd_triangle_poor_pop = yes
 					nesnd_$KEY$_triangle_seller_pop = yes
 				}
-				culture = { save_temporary_scope_as = nesnd_tp_culture }
+				culture = {
+					save_temporary_scope_as = nesnd_tp_culture
+				}
 				if = {
 					limit = {
-						scope:nesnd_tp_seller = { nesnd_$KEY$_triangle_accepts_culture = { CULT = scope:nesnd_tp_culture } }
+						scope:nesnd_tp_seller = {
+							nesnd_$KEY$_triangle_accepts_culture = {
+								CULT = scope:nesnd_tp_culture
+							}
+						}
 					}
 					add_to_temporary_list = nesnd_tp_offers
 				}
@@ -252,26 +659,63 @@ nesnd_triangle_pick_slot = {
 				religion = { save_temporary_scope_as = nesnd_tp_religion }
 				if = {
 					limit = {
-						any_country = {
-							nesnd_triangle_buyer = { KEY = $KEY$ SELLER = scope:nesnd_tp_seller CULT = scope:nesnd_tp_culture REL = scope:nesnd_tp_religion }
+						any_in_global_list = {
+							variable = nesnd_$KEY$_trade_buyers
+							nesnd_triangle_buyer = {
+								KEY = $KEY$
+								SELLER = scope:nesnd_tp_seller
+								CULT = scope:nesnd_tp_culture
+								REL = scope:nesnd_tp_religion
+							}
 						}
 					}
 					save_temporary_scope_as = nesnd_tp_pop
-					random_country = {
+					random_in_global_list = {
+						variable = nesnd_$KEY$_trade_buyers
 						limit = {
-							nesnd_triangle_buyer = { KEY = $KEY$ SELLER = scope:nesnd_tp_seller CULT = scope:nesnd_tp_culture REL = scope:nesnd_tp_religion }
+							nesnd_triangle_buyer = {
+								KEY = $KEY$
+								SELLER = scope:nesnd_tp_seller
+								CULT = scope:nesnd_tp_culture
+								REL = scope:nesnd_tp_religion
+							}
 						}
 						random_scope_state = {
 							limit = {
-								nesnd_triangle_destination = { KEY = $KEY$ CULT = scope:nesnd_tp_culture REL = scope:nesnd_tp_religion }
+								nesnd_triangle_destination = {
+									KEY = $KEY$
+									CULT = scope:nesnd_tp_culture
+									REL = scope:nesnd_tp_religion
+								}
 							}
-							set_global_variable = { name = nesnd_$KEY$_trade_pop_$SLOT$ value = scope:nesnd_tp_pop }
-							set_global_variable = { name = nesnd_$KEY$_trade_source_$SLOT$ value = scope:nesnd_tp_pop.state }
-							set_global_variable = { name = nesnd_$KEY$_trade_seller_$SLOT$ value = scope:nesnd_tp_seller }
-							set_global_variable = { name = nesnd_$KEY$_trade_buyer_$SLOT$ value = owner }
-							set_global_variable = { name = nesnd_$KEY$_trade_culture_$SLOT$ value = scope:nesnd_tp_culture }
-							set_global_variable = { name = nesnd_$KEY$_trade_religion_$SLOT$ value = scope:nesnd_tp_religion }
-							set_global_variable = { name = nesnd_$KEY$_trade_dest_$SLOT$ value = this }
+							set_global_variable = {
+								name = nesnd_$KEY$_trade_pop_$SLOT$
+								value = scope:nesnd_tp_pop
+							}
+							set_global_variable = {
+								name = nesnd_$KEY$_trade_source_$SLOT$
+								value = scope:nesnd_tp_pop.state
+							}
+							set_global_variable = {
+								name = nesnd_$KEY$_trade_seller_$SLOT$
+								value = scope:nesnd_tp_seller
+							}
+							set_global_variable = {
+								name = nesnd_$KEY$_trade_buyer_$SLOT$
+								value = owner
+							}
+							set_global_variable = {
+								name = nesnd_$KEY$_trade_culture_$SLOT$
+								value = scope:nesnd_tp_culture
+							}
+							set_global_variable = {
+								name = nesnd_$KEY$_trade_religion_$SLOT$
+								value = scope:nesnd_tp_religion
+							}
+							set_global_variable = {
+								name = nesnd_$KEY$_trade_dest_$SLOT$
+								value = this
+							}
 						}
 					}
 				}
@@ -297,30 +741,95 @@ nesnd_triangle_pick_slot = {
 
 # 为空着的槽位排单。参与国里同时有买方和卖方时才列人口，否则不遍历。
 nesnd_triangle_fill_slots = {
+	nesnd_triangle_seed_old_lists = {
+		KEY = $KEY$
+	}
 	if = {
 		limit = {
-			NOT = { has_global_variable = nesnd_$KEY$_trade_ended }
-			OR = {
-				NOT = { has_global_variable = nesnd_$KEY$_trade_amount_1 }
-				NOT = { has_global_variable = nesnd_$KEY$_trade_amount_2 }
-				NOT = { has_global_variable = nesnd_$KEY$_trade_amount_3 }
+			NOT = {
+				has_global_variable = nesnd_$KEY$_trade_ended
 			}
-			any_country = { has_variable = nesnd_$KEY$_trade_participant has_variable = nesnd_$KEY$_trade_buying }
-			any_country = { has_variable = nesnd_$KEY$_trade_participant has_variable = nesnd_$KEY$_trade_selling }
+			OR = {
+				NOT = {
+					has_global_variable = nesnd_$KEY$_trade_amount_1
+				}
+				NOT = {
+					has_global_variable = nesnd_$KEY$_trade_amount_2
+				}
+				NOT = {
+					has_global_variable = nesnd_$KEY$_trade_amount_3
+				}
+			}
+			any_in_global_list = {
+				variable = nesnd_$KEY$_trade_flags
+				has_variable = nesnd_$KEY$_trade_participant
+				has_variable = nesnd_$KEY$_trade_buying
+			}
+			any_in_global_list = {
+				variable = nesnd_$KEY$_trade_flags
+				has_variable = nesnd_$KEY$_trade_participant
+				has_variable = nesnd_$KEY$_trade_selling
+			}
 		}
-		nesnd_triangle_build_offers = { KEY = $KEY$ }
+		nesnd_$KEY$_gather_trade_owners = yes
+		clear_global_variable_list = nesnd_$KEY$_trade_buyers
+		every_in_global_list = {
+			variable = nesnd_$KEY$_trade_owners
+			limit = {
+				has_variable = nesnd_$KEY$_trade_buying
+			}
+			if = {
+				limit = {
+					NOT = {
+						is_target_in_global_variable_list = {
+							name = nesnd_$KEY$_trade_buyers
+							target = this
+						}
+					}
+				}
+				add_to_global_variable_list = {
+					name = nesnd_$KEY$_trade_buyers
+					target = this
+				}
+			}
+		}
+		nesnd_triangle_build_offers = {
+			KEY = $KEY$
+		}
 		if = {
-			limit = { NOT = { has_global_variable = nesnd_$KEY$_trade_amount_1 } }
-			nesnd_triangle_pick_slot = { KEY = $KEY$ SLOT = 1 }
+			limit = {
+				NOT = {
+					has_global_variable = nesnd_$KEY$_trade_amount_1
+				}
+			}
+			nesnd_triangle_pick_slot = {
+				KEY = $KEY$
+				SLOT = 1
+			}
 		}
 		if = {
-			limit = { NOT = { has_global_variable = nesnd_$KEY$_trade_amount_2 } }
-			nesnd_triangle_pick_slot = { KEY = $KEY$ SLOT = 2 }
+			limit = {
+				NOT = {
+					has_global_variable = nesnd_$KEY$_trade_amount_2
+				}
+			}
+			nesnd_triangle_pick_slot = {
+				KEY = $KEY$
+				SLOT = 2
+			}
 		}
 		if = {
-			limit = { NOT = { has_global_variable = nesnd_$KEY$_trade_amount_3 } }
-			nesnd_triangle_pick_slot = { KEY = $KEY$ SLOT = 3 }
+			limit = {
+				NOT = {
+					has_global_variable = nesnd_$KEY$_trade_amount_3
+				}
+			}
+			nesnd_triangle_pick_slot = {
+				KEY = $KEY$
+				SLOT = 3
+			}
 		}
+		clear_global_variable_list = nesnd_$KEY$_trade_buyers
 	}
 }
 
@@ -560,12 +1069,17 @@ nesnd_triangle_month = {
 		limit = { NOT = { has_variable = nesnd_$KEY$_trade_participant } }
 		scope:journal_entry = { remove_involved_country = prev }
 	}
-	every_country = {
+	every_in_global_list = {
+		variable = nesnd_$KEY$_trade_members
 		limit = {
 			has_variable = nesnd_$KEY$_trade_participant
-			NOT = { is_involved_in_journal_entry = nesnd_$KEY$_triangle_trade }
+			NOT = {
+				is_involved_in_journal_entry = nesnd_$KEY$_triangle_trade
+			}
 		}
-		scope:journal_entry = { add_involved_country = prev }
+		scope:journal_entry = {
+			add_involved_country = prev
+		}
 	}
 	if = {
 		limit = { NOT = { has_global_variable = nesnd_$KEY$_trade_ended } }
@@ -593,11 +1107,24 @@ nesnd_triangle_month = {
 # ---------- 失效 ----------
 
 nesnd_triangle_end = {
-	every_country = {
-		limit = { nesnd_triangle_region_country = { KEY = $KEY$ } }
-		trigger_event = { id = $END_EVENT$ popup = yes }
+	nesnd_triangle_seed_old_lists = {
+		KEY = $KEY$
 	}
-	every_country = {
+	nesnd_$KEY$_gather_trade_owners = yes
+	every_in_global_list = {
+		variable = nesnd_$KEY$_trade_owners
+		limit = {
+			nesnd_triangle_region_country = {
+				KEY = $KEY$
+			}
+		}
+		trigger_event = {
+			id = $END_EVENT$
+			popup = yes
+		}
+	}
+	every_in_global_list = {
+		variable = nesnd_$KEY$_trade_flags
 		limit = {
 			OR = {
 				has_variable = nesnd_$KEY$_trade_member
@@ -608,11 +1135,19 @@ nesnd_triangle_end = {
 		}
 		remove_variable = nesnd_$KEY$_trade_member
 		remove_variable = nesnd_$KEY$_trade_participant
-		nesnd_triangle_clear_mode = { KEY = $KEY$ }
+		nesnd_triangle_clear_mode = {
+			KEY = $KEY$
+		}
 	}
-	nesnd_triangle_clear_order = { KEY = $KEY$ }
+	nesnd_triangle_clear_order = {
+		KEY = $KEY$
+	}
 	remove_global_variable = nesnd_$KEY$_trade_last
 	remove_global_variable = nesnd_$KEY$_trade_last_moved
 	remove_global_variable = nesnd_$KEY$_trade_last_dead
 	remove_global_variable = nesnd_$KEY$_trade_ai_seeded
+	clear_global_variable_list = nesnd_$KEY$_trade_flags
+	clear_global_variable_list = nesnd_$KEY$_trade_members
+	clear_global_variable_list = nesnd_$KEY$_trade_owners
+	remove_global_variable = nesnd_$KEY$_trade_lists_ready
 }
