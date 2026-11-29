@@ -59,6 +59,19 @@ def gen_triggers():
     out.append('\t}')
     out.append('}')
     out.append('')
+    out.append('# Country scope: at least one claimed region of the 95 is not yet held whole (QE1 keeps Gansu and Hexi claims).')
+    out.append('nesnd_uni_has_fading_claim = {')
+    out.append('\tOR = {')
+    for s in ALL:
+        out.append('\t\tAND = {')
+        out.append('\t\t\thas_claim = s:%s' % s)
+        out.append('\t\t\tNOT = { country_or_subject_owns_entire_state_region = %s }' % s)
+        if s in QE1_KEEP:
+            out.append('\t\t\tNOT = { c:QE1 ?= this }')
+        out.append('\t\t}')
+    out.append('\t}')
+    out.append('}')
+    out.append('')
     write('common/scripted_triggers/nesnd_unification_generated.txt', '\n'.join(out))
 
 
@@ -190,20 +203,20 @@ def gen_buttons():
             '\tdesc = nesnd_uni_contact_%s_desc' % s,
             '\tvisible = {',
             '\t\tNOT = { has_global_variable = nesnd_uni_declared }',
+            '\t\tNOT = { has_claim = s:%s }' % s,
+            '\t\tNOT = { country_or_subject_owns_entire_state_region = %s }' % s,
             '\t\tOR = {',
-            '\t\t\ts:%s = {' % s,
-            '\t\t\t\tany_neighbouring_state = {',
-            '\t\t\t\t\towner = root',
-            '\t\t\t\t}',
-            '\t\t\t}',
             '\t\t\ts:%s = {' % s,
             '\t\t\t\tany_scope_state = {',
             '\t\t\t\t\towner = root',
             '\t\t\t\t}',
             '\t\t\t}',
+            '\t\t\ts:%s = {' % s,
+            '\t\t\t\tany_neighbouring_state = {',
+            '\t\t\t\t\towner = root',
+            '\t\t\t\t}',
+            '\t\t\t}',
             '\t\t}',
-            '\t\tNOT = { country_or_subject_owns_entire_state_region = %s }' % s,
-            '\t\tNOT = { has_claim = s:%s }' % s,
             '\t}',
             '\tpossible = {',
             '\t\tcustom_tooltip = {',
@@ -253,15 +266,15 @@ def gen_buttons():
             '\t\t}',
             '\t}',
             '\tai_chance = {',
-            '\t\tbase = 0',
-            '\t\tmodifier = {',
-            '\t\t\ttrigger = {',
+            '\t\tvalue = 0',
+            '\t\tif = {',
+            '\t\t\tlimit = {',
         ] + bar_ge(25, 4) + [
             '\t\t\t}',
             '\t\t\tadd = 10',
             '\t\t}',
-            '\t\tmodifier = {',
-            '\t\t\ttrigger = {',
+            '\t\tif = {',
+            '\t\t\tlimit = {',
         ] + bar_ge(60, 4) + [
             '\t\t\t}',
             '\t\t\tadd = 20',
