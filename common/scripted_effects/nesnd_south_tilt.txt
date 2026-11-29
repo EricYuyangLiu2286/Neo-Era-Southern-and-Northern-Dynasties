@@ -117,10 +117,33 @@ nesnd_south_tilt_month = {
     # Reform pledge: the share of subjects that back the court's own side.
     # The inputs are kept in variables (readable from any save) and written to debug.log each month, so a test game
     # shows how the pledge actually grew (added 2026-11-17 after two games filled it by month 27 against the estimate).
-    set_variable = { name = nesnd_tilt_dbg_wu value = nesnd_tilt_weight_wu }
-    set_variable = { name = nesnd_tilt_dbg_ming value = nesnd_tilt_weight_ming }
-    set_variable = { name = nesnd_tilt_dbg_total value = nesnd_tilt_weight_total }
-    set_variable = { name = nesnd_tilt_dbg_gain value = nesnd_tilt_pledge_gain }
+    set_variable = { name = nesnd_tilt_dbg_wu value = nesnd_tilt_court_strength }
+    set_variable = { name = nesnd_tilt_dbg_ming value = 0 }
+    set_variable = { name = nesnd_tilt_dbg_total value = nesnd_tilt_strength }
+    every_country = {
+        limit = { nesnd_tilt_member = yes }
+        save_temporary_scope_value_as = { name = nesnd_tilt_member_strength value = nesnd_tilt_strength }
+        prev = { change_variable = { name = nesnd_tilt_dbg_total add = scope:nesnd_tilt_member_strength } }
+        if = {
+            limit = { nesnd_tilt_zone_wu = yes }
+            prev = { change_variable = { name = nesnd_tilt_dbg_wu add = scope:nesnd_tilt_member_strength } }
+        }
+        else_if = {
+            limit = { nesnd_tilt_zone_ming = yes }
+            prev = { change_variable = { name = nesnd_tilt_dbg_ming add = scope:nesnd_tilt_member_strength } }
+        }
+    }
+    set_variable = {
+        name = nesnd_tilt_dbg_gain
+        value = {
+            value = var:nesnd_tilt_dbg_wu
+            subtract = var:nesnd_tilt_dbg_ming
+            if = { limit = { nesnd_board_stance_value = 1 } multiply = -150 }
+            else = { multiply = 60 }
+            divide = var:nesnd_tilt_dbg_total
+            floor = yes
+        }
+    }
     change_variable = { name = nesnd_pledge_milli add = var:nesnd_tilt_dbg_gain }
     clamp_variable = { name = nesnd_pledge_milli min = 0 max = 1000 }
     debug_log = "NESND_PLEDGE [TimeKeeper.GetCurrentDate.GetString] month=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_month').GetValue|0] stance=[THIS.GetCountry.MakeScope.Var('nesnd_south_stance').GetValue|0] wu=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_wu').GetValue|1] ming=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_ming').GetValue|1] total=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_total').GetValue|1] gain=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_gain').GetValue|0] pledge=[THIS.GetCountry.MakeScope.Var('nesnd_pledge_milli').GetValue|0] pressure=[THIS.GetCountry.MakeScope.Var('usm_conflicts_within_tracker').GetValue|0]"
@@ -141,7 +164,7 @@ nesnd_south_tilt_month = {
 # Hook for the event chain (batches 2 and 3). In batch 1 the month only advances the pressure.
 nesnd_south_tilt_fire_event = {
     clear_saved_scope = nesnd_tilt_subject
-    random_country = { limit = { nesnd_tilt_member = yes is_subject_of = root } save_scope_as = nesnd_tilt_subject }
+    random_subject_or_below = { limit = { nesnd_tilt_member = yes } save_scope_as = nesnd_tilt_subject }
     # Salt licences only for the three mainland provinces; the kingdoms and sultanates only get the envoy and the disaster.
     if = { limit = { exists = scope:nesnd_tilt_subject scope:nesnd_tilt_subject = { nesnd_tilt_mainland = yes } }
         random_list = {

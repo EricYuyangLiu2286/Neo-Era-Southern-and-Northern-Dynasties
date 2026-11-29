@@ -17,6 +17,7 @@ nesnd_diaspora_register = {
         if = {
             limit = { var:nesnd_diaspora_due > 0 }
             set_variable = nesnd_diaspora_source
+            add_to_global_variable_list = { name = nesnd_diaspora_sources target = this }
             if = {
                 limit = { hidden_trigger = { NOT = { has_global_variable = nesnd_diaspora_total } } }
                 set_global_variable = { name = nesnd_diaspora_total value = 0 }
@@ -26,6 +27,7 @@ nesnd_diaspora_register = {
             change_global_variable = { name = nesnd_diaspora_remaining add = var:nesnd_diaspora_due }
             if = {
                 limit = { NOT = { has_global_variable = nesnd_diaspora_open } }
+                set_global_variable = nesnd_diaspora_roster_ready
                 set_global_variable = nesnd_diaspora_open
                 add_contextless_journal_entry = nesnd_diaspora
             }
@@ -44,15 +46,19 @@ nesnd_diaspora_clear_route = {
 
 nesnd_diaspora_choose_departure = {
     nesnd_diaspora_clear_route = yes
-    random_country = {
+    random_in_global_list = {
+        variable = nesnd_diaspora_sources
         limit = {
             nesnd_diaspora_can_depart = yes
-            any_scope_state = { any_scope_pop = { nesnd_diaspora_native_pop = yes } }
-            any_country = {
-                nesnd_diaspora_receiver = yes
-                NOT = { this = prev }
-                NOT = { has_war_with = prev }
-                any_scope_state = { nesnd_diaspora_refuge_state = yes }
+            any_scope_pop = { nesnd_diaspora_native_pop = yes }
+            save_temporary_scope_as = nesnd_diaspora_prospective_origin
+            any_state_in_americas = {
+                nesnd_diaspora_refuge_state = yes
+                owner = {
+                    NOT = { this = scope:nesnd_diaspora_prospective_origin }
+                    NOT = { has_war_with = scope:nesnd_diaspora_prospective_origin }
+                    nesnd_diaspora_receiver_government = yes
+                }
             }
         }
         set_global_variable = { name = nesnd_diaspora_origin value = this }
@@ -128,6 +134,15 @@ nesnd_diaspora_week = {
     if = {
         limit = { has_global_variable = nesnd_diaspora_open }
         if = {
+            limit = { NOT = { has_global_variable = nesnd_diaspora_roster_ready } }
+            clear_global_variable_list = nesnd_diaspora_sources
+            every_country = {
+                limit = { has_variable = nesnd_diaspora_source }
+                add_to_global_variable_list = { name = nesnd_diaspora_sources target = this }
+            }
+            set_global_variable = nesnd_diaspora_roster_ready
+        }
+        if = {
             limit = { NOT = { nesnd_diaspora_route_valid = yes } }
             nesnd_diaspora_choose_route = yes
         }
@@ -150,6 +165,8 @@ nesnd_diaspora_week = {
 }
 
 nesnd_diaspora_close = {
+    clear_global_variable_list = nesnd_diaspora_sources
+    remove_global_variable = nesnd_diaspora_roster_ready
     nesnd_diaspora_clear_route = yes
     remove_global_variable = nesnd_diaspora_total
     remove_global_variable = nesnd_diaspora_remaining

@@ -261,13 +261,13 @@ nesnd_south_holdout_country_tick = {
 }
 nesnd_south_holdout_wu_tick = {
     if = { limit = { c:USM ?= this nesnd_south_remnant_window = yes }
-        if = { limit = { any_country = { nesnd_south_mainland_holdout = yes is_subject = no NOT = { has_variable = nesnd_holdout_resolved } } }
+        if = { limit = { nesnd_any_campaign_country = { CONDITION = nesnd_holdout_unresolved_country } }
             remove_global_variable = nesnd_south_settled
             if = { limit = { NOT = { has_journal_entry = nesnd_south_holdout_campaign } } add_journal_entry = { type = nesnd_south_holdout_campaign } }
         }
         nesnd_holdout_reopen_war = yes
         if = { limit = { nesnd_south_campaign_peace = yes
-                NOT = { any_country = { nesnd_south_mainland_holdout = yes is_subject = no NOT = { has_variable = nesnd_holdout_resolved } } }
+                NOT = { nesnd_any_campaign_country = { CONDITION = nesnd_holdout_unresolved_country } }
             }
             if = { limit = { NOT = { has_global_variable = nesnd_south_settled } }
                 if = { limit = { NOT = { any_country = { is_country_alive = yes has_variable = usm_opposition_country NOT = { is_subject_of = root } NOT = { c:JAP ?= this } } } }
@@ -296,11 +296,17 @@ nesnd_holdout_record_open_break = {
 # largest GDP that is free of other wars and plays (any opponent if none is free), and the rest join it.
 # Joining uses the same call as the opening war; the weekly holdout pulse enrols each caller once the play is a war.
 nesnd_continue_war_open = {
-    if = { limit = { c:USM ?= this nesnd_south_wu_survives = yes any_country = { nesnd_continue_war_candidate = yes } }
+    if = { limit = { c:USM ?= this nesnd_south_wu_survives = yes nesnd_any_campaign_country = { CONDITION = nesnd_continue_war_candidate } }
         clear_saved_scope = nesnd_continue_war_play
+        c:HNA ?= { add_to_temporary_list = nesnd_continue_war_governments }
+        c:SIH ?= { add_to_temporary_list = nesnd_continue_war_governments }
+        c:GNG ?= { add_to_temporary_list = nesnd_continue_war_governments }
+        c:PHI ?= { add_to_temporary_list = nesnd_continue_war_governments }
+        c:DEI ?= { add_to_temporary_list = nesnd_continue_war_governments }
+        c:YN1 ?= { add_to_temporary_list = nesnd_continue_war_governments }
         clear_saved_scope = nesnd_continue_war_target
         # A truce from an earlier round does not stop the war: end it in both directions first.
-        every_country = { limit = { nesnd_continue_war_candidate = yes has_truce_with = root }
+        every_in_list = { list = nesnd_continue_war_governments limit = { nesnd_continue_war_candidate = yes has_truce_with = root }
             end_truce = root
             root = { end_truce = prev }
         }
@@ -308,13 +314,13 @@ nesnd_continue_war_open = {
             random_diplomatic_play = { limit = { nesnd_south_named_play = yes } save_scope_as = nesnd_continue_war_play }
         }
         else = {
-            if = { limit = { any_country = { nesnd_continue_war_candidate = yes is_at_war = no is_active_in_diplomatic_play = no } }
-                ordered_country = { limit = { nesnd_continue_war_candidate = yes is_at_war = no is_active_in_diplomatic_play = no } order_by = gdp
+            if = { limit = { nesnd_any_campaign_country = { CONDITION = nesnd_continue_war_free_candidate } }
+                ordered_in_list = { list = nesnd_continue_war_governments limit = { nesnd_continue_war_candidate = yes is_at_war = no is_active_in_diplomatic_play = no } order_by = gdp
                     save_scope_as = nesnd_continue_war_target
                 }
             }
             else = {
-                ordered_country = { limit = { nesnd_continue_war_candidate = yes } order_by = gdp save_scope_as = nesnd_continue_war_target }
+                ordered_in_list = { list = nesnd_continue_war_governments limit = { nesnd_continue_war_candidate = yes } order_by = gdp save_scope_as = nesnd_continue_war_target }
             }
             if = { limit = { exists = scope:nesnd_continue_war_target }
                 create_diplomatic_play = { name = usm_civilwar_play target_country = scope:nesnd_continue_war_target type = dp_usm_civil_war }
@@ -331,7 +337,7 @@ nesnd_continue_war_open = {
             }
         }
         if = { limit = { exists = scope:nesnd_continue_war_play }
-            every_country = { limit = { nesnd_continue_war_candidate = yes }
+            every_in_list = { list = nesnd_continue_war_governments limit = { nesnd_continue_war_candidate = yes }
                 nesnd_call_jingnan_participant = { PLAY = scope:nesnd_continue_war_play }
             }
             if = { limit = { scope:nesnd_continue_war_play = { is_war = no } exists = scope:nesnd_continue_war_target }

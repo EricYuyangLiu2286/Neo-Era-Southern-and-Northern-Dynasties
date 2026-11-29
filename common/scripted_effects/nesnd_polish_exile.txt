@@ -5,13 +5,18 @@ nesnd_polish_exile_defeat = {
  }
 }
 nesnd_polish_exile_register = {
- if = { limit = { nesnd_polish_exile_population >= 1 game_date < 1900.1.1 }
+ if = { limit = {
+  game_date < 1900.1.1
+  save_temporary_scope_value_as = { name = nesnd_polish_population_at_registration value = nesnd_polish_exile_population }
+  scope:nesnd_polish_population_at_registration >= 1
+ }
   if = { limit = { NOT = { has_variable = nesnd_polish_exile_due } }
+   add_to_global_variable_list = { name = nesnd_polish_exile_sources target = this }
    set_variable = { name = nesnd_polish_exile_due value = 0 }
   }
   set_variable = { name = nesnd_polish_exile_due value = {
-   value = nesnd_polish_exile_population multiply = $SHARE$ add = var:nesnd_polish_exile_due
-   max = nesnd_polish_exile_population floor = yes
+   value = scope:nesnd_polish_population_at_registration multiply = $SHARE$ add = var:nesnd_polish_exile_due
+   max = scope:nesnd_polish_population_at_registration floor = yes
   } }
   set_variable = { name = nesnd_polish_exile_batch value = { value = var:nesnd_polish_exile_due divide = 10 floor = yes min = 1 } }
   if = { limit = { NOT = { has_global_variable = nesnd_polish_exile_policy } }
@@ -22,6 +27,7 @@ nesnd_polish_exile_register = {
    else_if = { limit = { exists = c:POL } set_global_variable = { name = nesnd_polish_exile_home value = c:POL } }
   }
   if = { limit = { NOT = { has_global_variable = nesnd_polish_exile_open } }
+   set_global_variable = nesnd_polish_exile_roster_ready
    set_global_variable = nesnd_polish_exile_open
    set_global_variable = nesnd_polish_exile_ever_started
    set_global_variable = { name = nesnd_polish_exile_arrived value = 0 }
@@ -59,8 +65,14 @@ nesnd_polish_exile_register = {
 # after the first opening, including between completed and reopened journals.
 nesnd_polish_exile_month = {
  if = { limit = { game_date < 1900.1.1 }
-  every_country = { limit = {
-   nesnd_polish_exile_partition = yes
+  c:RUS ?= { nesnd_polish_exile_check_laws = yes }
+  c:PRU ?= { nesnd_polish_exile_check_laws = yes }
+  c:AUS ?= { nesnd_polish_exile_check_laws = yes }
+ }
+}
+nesnd_polish_exile_check_laws = {
+ if = { limit = {
+   is_country_alive = yes
    NOT = { has_variable = nesnd_polish_exile_law_cooldown }
    OR = { has_journal_entry = je_russification
     has_law = law_type:law_ethnostate has_law = law_type:law_national_supremacy
@@ -69,7 +81,6 @@ nesnd_polish_exile_month = {
   }
    set_variable = { name = nesnd_polish_exile_law_cooldown value = yes years = 5 }
    nesnd_polish_exile_register = { SHARE = 0.05 }
-  }
  }
 }
 nesnd_polish_exile_clear_slot = {
@@ -188,8 +199,16 @@ nesnd_polish_exile_week_slot = {
 nesnd_polish_exile_close = {
  nesnd_polish_exile_clear_slot = yes
  remove_global_variable = nesnd_polish_exile_open
+ remove_global_variable = nesnd_polish_exile_roster_ready
+ clear_global_variable_list = nesnd_polish_exile_sources
  every_country = { limit = { has_variable = nesnd_polish_exile_due }
   remove_variable = nesnd_polish_exile_due
   remove_variable = nesnd_polish_exile_batch
+ }
+}
+
+nesnd_polish_exile_add_participant = {
+ if = { limit = { NOT = { is_involved_in_journal_entry = je_nesnd_polish_exile } }
+  scope:journal_entry = { add_involved_country = prev }
  }
 }
