@@ -80,7 +80,7 @@ refs = []
 for s in REGIONS:
     near = f"s:{s} = {{ OR = {{ any_neighbouring_state = {{ owner = root }} any_scope_state = {{ owner = root nesnd_india_uprising_land = yes }} }} }}"
     if s == "STATE_PEGU":
-        near = "OR = { any_scope_state = { nesnd_india_uprising_land = yes } any_scope_state = { any_province = { OR = { this = p:x67520F this = p:xB030A0 } } } }"
+        near = "OR = { any_scope_state = { nesnd_india_uprising_land = yes } any_scope_state = { OR = { this = p:x67520F.state this = p:xB030A0.state } } }"
     key = f"nesnd_india_contact_{s}"
     buttons.append(
         f"""{key} = {{
@@ -224,10 +224,9 @@ for lang in ["english", "simp_chinese"]:
             original = f"nesnd_india_{action}_button"
             # Old six titles and descriptions render exactly as before. Elsewhere the
             # region label comes from the old selection event, followed by the old title.
+            # Every region, the old six included, is prefixed with its name (30 buttons).
             locs[key] = (
-                "$" + original + "$"
-                if state in OLD
-                else "$"
+                "$"
                 + state
                 + "$"
                 + ("：" if lang == "simp_chinese" else ": ")
@@ -245,11 +244,14 @@ for lang in ["english", "simp_chinese"]:
                 locs["dp_nesnd_india_" + state[6:].lower() + suffix] = source[
                     "dp_nesnd_india_circars" + suffix
                 ]["value"].replace("STATE_CIRCARS", state)
-    fallback = {
-        key: "TODO_CLAUDE"
-        for i in range(7, 21)
-        for key in ["IR" + str(i), "IR" + str(i) + "_ADJ"]
-    }
+    fallback_names = {
+        "simp_chinese": ("起义政府", "起义"),
+        "english": ("Insurgent Government", "Insurgent"),
+    }[lang]
+    fallback = {}
+    for i in range(7, 21):
+        fallback["IR" + str(i)] = fallback_names[0]
+        fallback["IR" + str(i) + "_ADJ"] = fallback_names[1]
     p = f"localization/{lang}/replace/nesnd_india_princes_l_{lang}.yml"
     current = read(p)
     start = " # BEGIN GENERATED UPRISING LOCALISATION"

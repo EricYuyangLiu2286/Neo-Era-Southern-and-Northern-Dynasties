@@ -88,8 +88,8 @@ nesnd_india_contest_provinces = {
  value = num_provinces
  if = { limit = { state_region = s:STATE_PEGU }
   value = 0
-  if = { limit = { any_province = { this = p:x67520F } } add = 1 }
-  if = { limit = { any_province = { this = p:xB030A0 } } add = 1 }
+  if = { limit = { this = p:x67520F.state } add = 1 }
+  if = { limit = { this = p:xB030A0.state } add = 1 }
  }
 }
 nesnd_india_contest_regions = { value = 0 if = { limit = { has_variable = nesnd_india_contest_regions } value = var:nesnd_india_contest_regions } }
@@ -171,11 +171,12 @@ nesnd_india_contest_culture_population = {
         lines = []
         for region in REGIONS:
             state_name = state_names[region]
-            for suffix, template in [("", name_template), ("_desc", desc_template)]:
+            if lang == "simp_chinese":
+                texts = [("", f"宣称${region}$"), ("_desc", f"对${region}$提出[concept_claim]。")]
+            else:
+                texts = [("", f"Claim ${region}$"), ("_desc", f"Lay a [concept_claim] on ${region}$.")]
+            for suffix, value in texts:
                 key = f"nesnd_india_contest_claim_{region}{suffix}"
-                value = template.replace(
-                    "[GetStateRegion('STATE_GUIZHOU').GetName]", state_name
-                )
                 lines.append(f" {key}:0 " + json.dumps(value, ensure_ascii=False))
         write(
             str(p.relative_to(ROOT)),
