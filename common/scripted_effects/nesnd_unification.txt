@@ -17,21 +17,43 @@ nesnd_uni_clear_marks = {
 	remove_variable = nesnd_uni_map_ally
 }
 
-# One state per owner and region. A split holding grants visibility but no points.
+# Registers every owner of a state in the scope; the whole-state count is assigned afterwards
+# (nesnd_uni_assign_direct_regions). A split holding grants visibility but no points.
 nesnd_uni_collect_region_owners = {
 	every_scope_state = {
 		owner = {
 			if = {
-				limit = { NOT = { has_variable = nesnd_uni_direct_regions } }
-				set_variable = { name = nesnd_uni_direct_regions value = 0 }
+				limit = {
+					NOT = {
+						is_target_in_global_variable_list = { name = nesnd_uni_marked target = this }
+					}
+				}
 				nesnd_uni_enqueue_country = yes
 				add_to_global_variable_list = { name = nesnd_uni_marked target = this }
 			}
-			if = {
-				limit = { prev = { is_split_state = no } }
-				change_variable = { name = nesnd_uni_direct_regions add = 1 }
-			}
 		}
+	}
+}
+
+# Country scope. This month's number of whole states in the scope, assigned directly;
+# a country with no state in the scope keeps no count.
+nesnd_uni_assign_direct_regions = {
+	set_local_variable = { name = nesnd_uni_scope_owned value = 0 }
+	set_local_variable = { name = nesnd_uni_whole_count value = 0 }
+	every_scope_state = {
+		limit = { state_region = { nesnd_uni_scope_region = yes } }
+		set_local_variable = { name = nesnd_uni_scope_owned value = 1 }
+		if = {
+			limit = { is_split_state = no }
+			change_local_variable = { name = nesnd_uni_whole_count add = 1 }
+		}
+	}
+	if = {
+		limit = { local_var:nesnd_uni_scope_owned = 1 }
+		set_variable = { name = nesnd_uni_direct_regions value = local_var:nesnd_uni_whole_count }
+	}
+	else = {
+		remove_variable = nesnd_uni_direct_regions
 	}
 }
 
@@ -41,7 +63,6 @@ nesnd_uni_refresh = {
     clear_local_variable_list = nesnd_uni_month_roster
 	every_in_global_list = {
 		variable = nesnd_uni_marked
-		remove_variable = nesnd_uni_direct_regions
 		nesnd_uni_clear_marks = yes
 	}
 	clear_global_variable_list = nesnd_uni_marked
@@ -86,6 +107,10 @@ nesnd_uni_refresh = {
             nesnd_uni_enqueue_country = yes
         }
     }
+	every_in_local_list = {
+		variable = nesnd_uni_month_roster
+		nesnd_uni_assign_direct_regions = yes
+	}
 	# Keep departing leaders qualified until this month's admissions have been settled.
 	every_in_local_list = {
 		variable = nesnd_uni_month_roster
