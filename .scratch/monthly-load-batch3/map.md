@@ -4,6 +4,8 @@
 
 [五类大型周期入口](issues/01-heavy-pulses.md)
 
+[统一大势按月按名单结算](issues/02-unification-roster.md)
+
 ## Notes
 
 [第一批](../monthly-load-batch1/map.md) · [第二批](../monthly-load-batch2/map.md)
@@ -14,7 +16,7 @@
 
 ## Not yet specified
 
-没有运行时耗时测量。
+作者确认第三批部署后实测速度明显改善；没有逐月计时数字。
 
 ## Out of scope
 

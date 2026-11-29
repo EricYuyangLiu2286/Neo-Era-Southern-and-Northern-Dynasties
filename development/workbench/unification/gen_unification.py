@@ -354,7 +354,7 @@ def gen_je_block():
 
 def gen_owner_collection():
     regions, boundary = unification_areas()
-    out = ['\t# BEGIN generated unification owner collection', '\tclear_local_variable_map = nesnd_uni_month_owners']
+    out = ['\t# BEGIN generated unification owner collection']
     targets = [('sr:', region) for region in regions]
     targets += [('s:', s) for s in boundary]
     for prefix, key in targets:
