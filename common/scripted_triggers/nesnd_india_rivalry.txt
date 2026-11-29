@@ -1,84 +1,165 @@
-﻿# ==== Franco-Ming Rivalry in India (India batch 15) ====
-# Country scope. Holds at least one state in India or at least one Indian subject.
+﻿# Country scope. Presence includes all subject tiers and only subcontinental land.
 nesnd_india_rivalry_has_presence = {
     OR = {
-        any_scope_state = { nesnd_india_state = yes state_population > 0 }
-        any_subject_or_below = { nesnd_india_country = yes }
+        any_scope_state = {
+            nesnd_india_contest_land = yes
+        }
+        any_subject_or_below = {
+            any_scope_state = {
+                nesnd_india_contest_land = yes
+            }
+        }
     }
 }
-# Any scope. Both France and United Federation of Ming exist, are alive, and hold a presence in India.
-nesnd_india_rivalry_parties_valid = {
-    exists = c:FRA
-    exists = c:USM
-    c:FRA = { is_country_alive = yes nesnd_india_rivalry_has_presence = yes }
-    c:USM = { is_country_alive = yes nesnd_india_rivalry_has_presence = yes }
-}
-# Any scope. At least one rivalry trigger holds (relations <= poor [-20], old treaty dispute resolved, or claim on rival's Indian state).
-nesnd_india_rivalry_trigger_met = {
+
+# Country identity, independent of presence, so a departing party receives its outcome.
+nesnd_india_rivalry_participant = {
     OR = {
-        c:FRA = { "relations(c:USM)" <= relations_threshold:poor }
-        has_global_variable = nesnd_india_treaty_dispute_resolved
-        c:USM = { any_scope_state = { nesnd_india_state = yes has_claim_by = c:FRA } }
-        c:FRA = { any_scope_state = { nesnd_india_state = yes has_claim_by = c:USM } }
+        global_var:nesnd_mug_france_power ?= this
+        c:USM ?= this
     }
 }
-# Any scope. Conditions to open nesnd_india_rivalry on both France and United Federation of Ming.
-nesnd_india_rivalry_can_open = {
-    nesnd_india_rivalry_parties_valid = yes
-    NOT = { has_global_variable = nesnd_india_rivalry_wait }
-    c:FRA = { NOT = { has_journal_entry = nesnd_india_rivalry } }
-    c:USM = { NOT = { has_journal_entry = nesnd_india_rivalry } }
-    nesnd_india_rivalry_trigger_met = yes
+
+# A false result means permanent withdrawal when the active journal settles.
+nesnd_india_rivalry_french_present = {
+    exists = global_var:nesnd_mug_france_power
+    global_var:nesnd_mug_france_power = {
+        is_country_alive = yes
+        is_subject = no
+        nesnd_india_rivalry_has_presence = yes
+    }
 }
-# Country scope. An independent Indian princely state.
+
+nesnd_india_rivalry_ming_present = {
+    exists = c:USM
+    c:USM = {
+        is_country_alive = yes
+        is_subject = no
+        nesnd_india_rivalry_has_presence = yes
+    }
+}
+
+nesnd_india_rivalry_parties_valid = {
+    nesnd_india_rivalry_french_present = yes
+    nesnd_india_rivalry_ming_present = yes
+}
+
+# Global scope. Relations and claims do not start or end this rivalry.
+nesnd_india_rivalry_can_open = {
+    NOT = {
+        has_global_variable = nesnd_india_rivalry_over
+    }
+    nesnd_india_rivalry_parties_valid = yes
+}
+
+# Vanilla je_great_game_control: filter the regional countries, then count = all.
+nesnd_india_rivalry_partitioned = {
+    any_country = {
+        filter = {
+            NOT = {
+                is_country_type = decentralized
+            }
+            any_scope_state = {
+                nesnd_india_contest_land = yes
+            }
+        }
+        OR = {
+            global_var:nesnd_mug_france_power ?= this
+            c:USM ?= this
+            AND = {
+                is_subject = yes
+                exists = top_overlord
+                OR = {
+                    global_var:nesnd_mug_france_power ?= top_overlord
+                    c:USM ?= top_overlord
+                }
+            }
+            this.power_bloc ?= {
+                global_var:nesnd_mug_france_power ?= this.power_bloc_leader
+            }
+            this.power_bloc ?= {
+                c:USM ?= this.power_bloc_leader
+            }
+        }
+        count = all
+    }
+}
+
 nesnd_india_rivalry_free_prince = {
     nesnd_india_prince = yes
     is_subject = no
 }
-# Any scope. Wrapped in custom_tooltip because nesnd_india_prince compares country tags inside any_country.
+
 nesnd_india_rivalry_has_free_prince = {
     custom_tooltip = {
         text = nesnd_india_rivalry_has_prince_tt
-        any_country = { nesnd_india_rivalry_free_prince = yes }
+        any_country = {
+            nesnd_india_rivalry_free_prince = yes
+        }
     }
 }
-# Any scope. France and United Federation of Ming are not at war with each other.
-nesnd_india_rivalry_at_peace = {
-    trigger_if = {
-        limit = { exists = c:FRA exists = c:USM }
-        c:FRA = { NOT = { has_war_with = c:USM } }
-    }
-    trigger_else = { always = no }
-}
-# Country scope. Can press "Court a Princely State".
+
+# Button conditions run in the participating country's scope.
 nesnd_india_rivalry_can_court = {
-    hidden_trigger = { has_journal_entry = nesnd_india_rivalry }
-    nesnd_india_can_pay = { SUM = nesnd_india_rivalry_court_price TEXT = nesnd_india_rivalry_can_pay_tt }
+    hidden_trigger = {
+        nesnd_india_rivalry_participant = yes
+        is_involved_in_journal_entry = nesnd_india_rivalry
+    }
+    nesnd_india_can_pay = {
+        SUM = nesnd_india_rivalry_court_price
+        TEXT = nesnd_india_rivalry_can_pay_tt
+    }
     custom_tooltip = {
         text = nesnd_india_rivalry_court_wait_tt
-        NOT = { has_variable = nesnd_india_rivalry_court_wait }
+        NOT = {
+            has_variable = nesnd_india_rivalry_court_wait
+        }
     }
     nesnd_india_rivalry_has_free_prince = yes
 }
-# Country scope. Can press "Propose Border Delimitation".
-nesnd_india_rivalry_can_border = {
+
+nesnd_india_rivalry_suppress_possible = {
     hidden_trigger = {
-        has_journal_entry = nesnd_india_rivalry
-        NOT = { has_global_variable = nesnd_india_rivalry_border_pending }
+        nesnd_india_rivalry_participant = yes
+        is_involved_in_journal_entry = nesnd_india_rivalry
+    }
+    NOT = {
+        has_modifier = nesnd_india_rivalry_suppression_cost
+    }
+    is_at_war = no
+    influence > 0
+}
+
+nesnd_india_rivalry_separatist = {
+    is_secessionist = yes
+    OR = {
+        nesnd_india_cultural_minority_movement = yes
+        is_political_movement_type = movement_hindu_nationalist
+        is_political_movement_type = movement_muslim_nationalist
+    }
+}
+
+nesnd_india_rivalry_fire_possible = {
+    hidden_trigger = {
+        nesnd_india_rivalry_participant = yes
+        is_involved_in_journal_entry = nesnd_india_rivalry
     }
     custom_tooltip = {
-        text = nesnd_india_rivalry_border_range_tt
-        je:nesnd_india_rivalry ?= {
-            "scripted_bar_progress(nesnd_india_rivalry_bar)" >= -30
-            "scripted_bar_progress(nesnd_india_rivalry_bar)" <= 30
+        text = nesnd_india_rivalry_fire_wait_tt
+        NOT = {
+            has_variable = nesnd_india_rivalry_fire_wait
         }
     }
     custom_tooltip = {
-        text = nesnd_india_rivalry_not_at_war_tt
-        nesnd_india_rivalry_at_peace = yes
-    }
-    custom_tooltip = {
-        text = nesnd_india_rivalry_border_wait_tt
-        NOT = { has_variable = nesnd_india_rivalry_border_wait }
+        text = nesnd_india_rivalry_fire_target_tt
+        OR = {
+            any_scope_state = {
+                nesnd_india_contest_land = yes
+                turmoil > 0.25
+            }
+            any_political_movement = {
+                nesnd_india_rivalry_separatist = yes
+            }
+        }
     }
 }

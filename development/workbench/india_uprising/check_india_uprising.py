@@ -1,0 +1,260 @@
+﻿#!/usr/bin/env python3
+"""Read-only structural checks plus reproducibility for the uprising generator.
+Run: python development/workbench/india_uprising/check_india_uprising.py
+"""
+from pathlib import Path
+import hashlib, json, re, subprocess, sys
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def text(p):
+    return (ROOT / p).read_text(encoding="utf-8-sig")
+
+
+def block(p, key):
+    s = text(p)
+    m = re.search(r"^" + re.escape(key) + r"\s*=\s*\{", s, re.M)
+    assert m, (p, key)
+    depth = 1
+    i = m.end()
+    quote = False
+    comment = False
+    while depth:
+        c = s[i]
+        if c == "\n":
+            comment = False
+        elif c == "#" and not quote:
+            comment = True
+        elif c == '"' and not comment:
+            quote = not quote
+        elif not quote and not comment:
+            depth += (c == "{") - (c == "}")
+        i += 1
+    return re.sub(r"\s+", " ", s[m.start() : i]).strip()
+
+
+paths = [
+    "common/scripted_buttons/nesnd_india_uprising_generated.txt",
+    "common/scripted_triggers/nesnd_india_uprising_generated.txt",
+    "common/scripted_effects/nesnd_india_uprising_generated.txt",
+    "common/dynamic_country_names/nesnd_india_uprising.txt",
+    "common/diplomatic_plays/nesnd_india_uprising.txt",
+    "common/country_definitions/nesnd_india_uprising.txt",
+    "common/flag_definitions/nesnd_india_uprising.txt",
+    "common/coat_of_arms/coat_of_arms/nesnd_india_uprising.txt",
+    "common/journal_entries/nesnd_india_princes.txt",
+]
+paths += [
+    f"localization/{lang}/replace/nesnd_india_princes_l_{lang}.yml"
+    for lang in ["english", "simp_chinese"]
+]
+
+
+def hashes():
+    return {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths}
+
+
+before = hashes()
+subprocess.run(
+    [sys.executable, str(Path(__file__).with_name("gen_india_uprising.py"))],
+    check=True,
+    cwd=ROOT,
+)
+assert before == hashes(), "Generator altered checked-in output"
+tr = re.sub(r"\s+", " ", text(paths[1]))
+regions = re.findall(r"nesnd_india_case_target = \{ STATE = (STATE_\w+) \}", tr)
+assert len(regions) == len(set(regions)) == 30
+refs = block(paths[8], "nesnd_india_uprising")
+buttons = text(paths[0])
+for region in regions:
+    for action in ["contact", "resume", "launch", "abandon"]:
+        k = f"nesnd_india_{action}_{region}"
+        b = block(paths[0], k)
+        assert "scripted_button = " + k in refs
+        assert "desc = " + k + "_desc" in b
+        visible = b.split("visible = {", 1)[1].split("possible =", 1)[0]
+        if action == "contact":
+            if region == "STATE_PEGU":
+                assert (
+                    "any_neighbouring_state" not in visible
+                    and "nesnd_india_uprising_land = yes" in visible
+                    and "p:x67520F" in visible
+                    and "p:xB030A0" in visible
+                )
+            else:
+                assert (
+                    "any_neighbouring_state" in visible and "any_scope_state" in visible
+                )
+        else:
+            # With an existing matching case, losing every adjacent province introduces
+            # no false geographic condition in resume/launch/abandon visibility.
+            assert (
+                "any_neighbouring_state" not in visible
+                and "any_scope_state" not in visible
+            )
+            assert (
+                "nesnd_india_uprising_strength" not in visible
+                and "nesnd_india_uprising_available" not in visible
+            )
+            assert f"var:nesnd_india_contact_region ?= s:{region}" in visible
+            assert "nesnd_india_case_our_current = yes" in visible
+for i in range(1, 21):
+    for p in [
+        "common/country_definitions/nesnd_india_uprising.txt",
+        "common/flag_definitions/nesnd_india_uprising.txt",
+        "common/coat_of_arms/coat_of_arms/nesnd_india_uprising.txt",
+    ]:
+        block(p, "IR" + str(i))
+    n = block("common/dynamic_country_names/nesnd_india_uprising.txt", "IR" + str(i))
+    assert n.count("dynamic_country_name =") == 30
+    e = re.sub(r"\s+", " ", text(paths[2]))
+    assert f"TAG = IR{i} INDEX = {i}" in e and f"var:nesnd_india_case_tag ?= {i}" in e
+templates = json.loads(
+    text("development/workbench/india_uprising/localization_templates.json")
+)["languages"]
+for lang in ["english", "simp_chinese"]:
+    catalogue = {}
+    for file in (ROOT / "localization" / lang).rglob("*.yml"):
+        for match in re.finditer(
+            r'^\s*([\w.]+):(?:\d+)?\s*"(.*)"\s*$',
+            file.read_text(encoding="utf-8-sig"),
+            re.M,
+        ):
+            catalogue.setdefault(match[1], []).append((str(file), match[2]))
+    loc = text(f"localization/{lang}/replace/nesnd_india_princes_l_{lang}.yml")
+    generated = loc.split("# BEGIN GENERATED UPRISING LOCALISATION", 1)[1].split(
+        "# END GENERATED UPRISING LOCALISATION", 1
+    )[0]
+    assert "TODO_CLAUDE" not in generated
+    fallback = loc.split("# BEGIN GENERATED UPRISING TAG FALLBACKS", 1)[1].split(
+        "# END GENERATED UPRISING TAG FALLBACKS", 1
+    )[0]
+    assert fallback.count("TODO_CLAUDE") == 28
+    for i in range(7, 21):
+        for suffix in ["", "_ADJ"]:
+            assert catalogue["IR" + str(i) + suffix][0][1] == "TODO_CLAUDE"
+    for region in regions:
+        for suffix in ["", "_desc", "_tooltip"]:
+            key = "dp_nesnd_india_" + region[6:].lower() + suffix
+            assert len(catalogue.get(key, [])) == 1, (key, catalogue.get(key))
+        for action in ["contact", "resume", "launch", "abandon"]:
+            key = f"nesnd_india_{action}_{region}"
+            for name in [key, key + "_desc"]:
+                assert len(catalogue.get(name, [])) == 1, name
+        for suffix in ["", "_ADJ"]:
+            assert (
+                len(catalogue.get("nesnd_india_revolt_name_" + region + suffix, []))
+                == 1
+            )
+    # Original six names, adjectives and all three diplomatic-play strings stay
+    # byte-for-byte identical to edd997c, including core-file tooltips.
+    for key, source in templates[lang].items():
+        assert len(catalogue.get(key, [])) == 1, key
+        assert catalogue[key][0][1] == source["value"], (
+            key,
+            catalogue[key][0][1],
+            source["value"],
+        )
+    for region in [
+        "STATE_CIRCARS",
+        "STATE_KURNOOL",
+        "STATE_MADRAS",
+        "STATE_MYSORE",
+        "STATE_TRAVANCORE",
+        "STATE_GUJARAT",
+    ]:
+        for action in ["contact", "resume", "launch", "abandon"]:
+            key = f"nesnd_india_{action}_{region}"
+            assert catalogue[key][0][1] == "$nesnd_india_" + action + "_button$"
+            assert catalogue[key + "_desc"][0][1] == "$nesnd_india_contact_desc$"
+    # All state names are game-owned localisation references, not translated here.
+    game = (
+        Path(
+            "D:/Program Files (x86)/Steam/steamapps/common/Victoria 3/game/localization"
+        )
+        / lang
+        / "map"
+        / f"states_l_{lang}.yml"
+    )
+    state_keys = set(
+        re.findall(r"^\s*(STATE_\w+):", game.read_text(encoding="utf-8-sig"), re.M)
+    )
+    assert set(regions) <= state_keys, set(regions) - state_keys
+launch = block(
+    "common/scripted_effects/nesnd_india_princes.txt", "nesnd_india_case_launch"
+)
+assert "combat_unit_type_irregular_infantry" not in launch
+assert (
+    launch.count("combat_unit_type_line_infantry") == 4
+    and launch.count("combat_unit_type_hussars") == 4
+    and launch.count("combat_unit_type_cannon_artillery") == 4
+)
+muster = block(
+    "common/scripted_effects/nesnd_india_core.txt", "nesnd_india_indep_muster"
+)
+assert re.findall(r"COUNT = (\d+)", muster) == ["5", "10", "15", "25", "40"]
+war = block(paths[8], "nesnd_india_revolt_war")
+assert "is_shown_when_inactive" not in war and "possible =" not in war
+watch = block(paths[8], "nesnd_india_case_watch")
+assert (
+    "nesnd_india_indep_watch_button" in watch
+    and "liberty_desire >= 75" in watch
+    and "cooldown" not in watch
+)
+indep = block("common/journal_entries/nesnd_india_core.txt", "nesnd_india_indep")
+for k in ["nesnd_india_indep_economic_ready", "nesnd_india_indep_military_ready"]:
+    assert indep.count("remove_modifier = " + k) == 2
+for folder in ["common", "events", "gui"]:
+    for p in (ROOT / folder).rglob("*.txt"):
+        s = p.read_text(encoding="utf-8-sig")
+        s = re.sub(r"#.*", "", s)
+        assert not re.search(
+            r"\b(?:nesnd_india_indep_overlord|nesnd_india_indep_launch_play|nesnd_india_lord_calm_clock|nesnd_india_indep_rank_subjects|nesnd_india_uprising_quiet|nesnd_india_case_watch_cooldown)\b",
+            s,
+        ), str(p)
+# Pegu: no mainland-only target, three province-only creation branches,
+# original-island victory checks, and per-province rollback.
+land = block(
+    "common/scripted_triggers/nesnd_india_princes.txt", "nesnd_india_uprising_land"
+)
+assert "p:x67520F" in land and "p:xB030A0" in land
+assert "nesnd_india_uprising_land = yes" in block(
+    "common/scripted_triggers/nesnd_india_princes.txt", "nesnd_india_colonial_state"
+)
+assert "nesnd_india_uprising_land = yes" in block(
+    "common/scripted_triggers/nesnd_small_states.txt", "nesnd_small_case_free"
+)
+assert (
+    launch.count("province = p:x67520F") == 2
+    and launch.count("province = p:xB030A0") == 2
+)
+assert launch.count("state = scope:india_case_state") == 1
+maintain = block(
+    "common/scripted_effects/nesnd_india_princes.txt", "nesnd_india_case_maintain"
+)
+assert "provinces = { x67520F }" in maintain and "provinces = { xB030A0 }" in maintain
+assert "nesnd_india_revolt_has_origin = yes" in maintain
+assert "nesnd_india_revolt_andaman" in block(
+    "common/scripted_triggers/nesnd_india_princes.txt", "nesnd_india_revolt_has_origin"
+)
+print(
+    json.dumps(
+        {
+            "old_six_strings_preserved": True,
+            "regional_localisation_placeholders": 0,
+            "case_buttons_visible_without_adjacent_land": True,
+            "pegu_island_boundary": True,
+            "status": "STATIC_PASS",
+            "regions": 30,
+            "buttons": 120,
+            "tags": 20,
+            "dynamic_names_per_tag": 30,
+            "generator_idempotent": True,
+            "army_bands": [8, 10, 12, 15],
+            "stockpile_muster": [5, 10, 15, 25, 40],
+            "engine_verified": False,
+        },
+        indent=2,
+    )
+)

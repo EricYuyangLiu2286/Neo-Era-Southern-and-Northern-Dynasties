@@ -1,101 +1,158 @@
-﻿# ==== Franco-Ming Rivalry in India (India batch 15) ====
-# Opened on both France and United Federation of Ming by nesnd_india_rivalry_maintain (global monthly pulse).
-# No possible / is_shown_when_inactive so the journal can reopen cleanly after the 10-year or 20-year cooldown.
+﻿# One global rivalry, following vanilla je_great_game_control.
 nesnd_india_rivalry = {
     icon = "gfx/interface/icons/event_icons/nesnd_india_weights.dds"
-    group = je_group_historical_content
-    activation_description = { always = yes }
-    can_revolution_inherit = no
+    group = je_group_global_international_situations
+    context = none
+    activation_description = {
+        custom_tooltip = nesnd_india_rivalry_open_tt
+    }
+    is_shown_when_inactive = {
+        NOT = {
+            has_global_variable = nesnd_india_rivalry_over
+        }
+    }
+    possible = {
+        custom_tooltip = {
+            text = nesnd_india_rivalry_open_tt
+            nesnd_india_rivalry_can_open = yes
+        }
+    }
+    can_deactivate = no
+    should_be_involved = {
+        nesnd_india_rivalry_participant = yes
+    }
+    should_show_when_not_involved = {
+        nesnd_india_rivalry_participant = yes
+    }
+    should_be_pinned_by_default_involved = yes
     weight = 780
-    should_be_pinned_by_default_uninvolved_or_context = yes
-
     scripted_progress_bar = nesnd_india_rivalry_bar
-
     scripted_button = nesnd_india_rivalry_court_button
-    scripted_button = nesnd_india_rivalry_border_button
-
-    # Outcome 1: France gains the upper hand (bar >= 100).
+    scripted_button = nesnd_india_rivalry_suppress_subjects_button
+    scripted_button = nesnd_india_rivalry_fire_button
+    # Only two surviving contestants can finish by partition; withdrawal has its own result.
     outcome = {
-        header = nesnd_india_rivalry_fra_win_header
-        effect_header = nesnd_india_rivalry_fra_win_effect_header
+        header = nesnd_india_rivalry_partition_header
+        effect_header = je_standard_on_completion_header
         color = "gold_positive"
-        conclusion_desc = nesnd_india_rivalry_fra_win_conclusion
+        conclusion_desc = nesnd_india_rivalry_partition_conclusion
         trigger = {
             hidden_trigger = {
                 nesnd_india_rivalry_parties_valid = yes
-                NOT = { has_global_variable = nesnd_india_rivalry_border_agreed }
             }
             custom_tooltip = {
-                text = nesnd_india_rivalry_fra_win_tt
-                scope:journal_entry = { "scripted_bar_progress(nesnd_india_rivalry_bar)" >= 100 }
+                text = nesnd_india_rivalry_partitioned_tt
+                nesnd_india_rivalry_partitioned = yes
             }
         }
         effect = {
-            custom_tooltip = nesnd_india_rivalry_fra_win_effect_tt
-            hidden_effect = { nesnd_india_rivalry_settle_upper = { WINNER = c:FRA LOSER = c:USM END = 100 } }
-        }
-        event_outcome_desc = { first_valid = { triggered_desc = { desc = nesnd_india_rivalry_fra_win_outcome_tt } } }
-    }
-    # Outcome 2: United Federation of Ming gains the upper hand (bar <= -100).
-    outcome = {
-        header = nesnd_india_rivalry_usm_win_header
-        effect_header = nesnd_india_rivalry_usm_win_effect_header
-        color = "blue_negative"
-        conclusion_desc = nesnd_india_rivalry_usm_win_conclusion
-        trigger = {
-            hidden_trigger = {
-                nesnd_india_rivalry_parties_valid = yes
-                NOT = { has_global_variable = nesnd_india_rivalry_border_agreed }
+            custom_tooltip = nesnd_india_rivalry_score_outcome_tt
+            if = {
+                limit = {
+                    scope:journal_entry = {
+                        scripted_bar_progress = {
+                            name = nesnd_india_rivalry_bar
+                            value >= 20
+                        }
+                    }
+                }
+                nesnd_india_rivalry_finish_french = yes
             }
-            custom_tooltip = {
-                text = nesnd_india_rivalry_usm_win_tt
-                scope:journal_entry = { "scripted_bar_progress(nesnd_india_rivalry_bar)" <= -100 }
+            else_if = {
+                limit = {
+                    scope:journal_entry = {
+                        scripted_bar_progress = {
+                            name = nesnd_india_rivalry_bar
+                            value <= -20
+                        }
+                    }
+                }
+                nesnd_india_rivalry_finish_ming = yes
+            }
+            else = {
+                nesnd_india_rivalry_finish_draw = yes
             }
         }
-        effect = {
-            custom_tooltip = nesnd_india_rivalry_usm_win_effect_tt
-            hidden_effect = { nesnd_india_rivalry_settle_upper = { WINNER = c:USM LOSER = c:FRA END = -100 } }
-        }
-        event_outcome_desc = { first_valid = { triggered_desc = { desc = nesnd_india_rivalry_usm_win_outcome_tt } } }
     }
-    # Outcome 3: Border delimitation agreed (Treaty of Bombay).
     outcome = {
-        header = nesnd_india_rivalry_border_header
-        effect_header = nesnd_india_rivalry_border_effect_header
+        header = nesnd_india_rivalry_withdrawal_header
+        effect_header = je_standard_on_completion_header
         color = "gold_positive"
-        conclusion_desc = nesnd_india_rivalry_border_conclusion
+        conclusion_desc = nesnd_india_rivalry_withdrawal_conclusion
         trigger = {
             custom_tooltip = {
-                text = nesnd_india_rivalry_border_trigger_tt
-                has_global_variable = nesnd_india_rivalry_border_agreed
+                text = nesnd_india_rivalry_one_withdrawn_tt
+                OR = {
+                    AND = {
+                        nesnd_india_rivalry_french_present = yes
+                        nesnd_india_rivalry_ming_present = no
+                    }
+                    AND = {
+                        nesnd_india_rivalry_french_present = no
+                        nesnd_india_rivalry_ming_present = yes
+                    }
+                }
             }
         }
         effect = {
-            custom_tooltip = nesnd_india_rivalry_border_outcome_effect_tt
-            trigger_event = { id = nesnd_india_rivalry.4 popup = yes }
+            custom_tooltip = nesnd_india_rivalry_withdrawal_effect_tt
+            if = {
+                limit = {
+                    nesnd_india_rivalry_french_present = yes
+                }
+                nesnd_india_rivalry_finish_french = yes
+            }
+            else = {
+                nesnd_india_rivalry_finish_ming = yes
+            }
         }
-        event_outcome_desc = { first_valid = { triggered_desc = { desc = nesnd_india_rivalry.4_outcome_tt } } }
     }
-    # Hidden invalidation: one party lost all Indian states and subjects.
     outcome = {
-        flags = { hidden invalid_outcome }
-        conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = {
-            NOT = { has_global_variable = nesnd_india_rivalry_border_agreed }
-            NOT = { nesnd_india_rivalry_parties_valid = yes }
+        flags = {
+            hidden
+            invalid_outcome
         }
-        effect = { nesnd_india_rivalry_abandon_reward = yes }
+        trigger = {
+            nesnd_india_rivalry_french_present = no
+            nesnd_india_rivalry_ming_present = no
+        }
+        effect = {
+            set_global_variable = nesnd_india_rivalry_over
+        }
     }
-
+    immediate = {
+        nesnd_india_rivalry_count_if_contest_closed = yes
+    }
     on_monthly_pulse = {
         effect = {
-            if = {
-                limit = { is_ai = yes nesnd_india_rivalry_can_court = yes }
-                random = { chance = 5 nesnd_india_rivalry_court_do = yes }
+            nesnd_india_rivalry_count_if_contest_closed = yes
+            # Match the involvement refresh in nesnd_uni_trend when a country changes identity.
+            every_country = {
+                limit = {
+                    nesnd_india_rivalry_participant = yes
+                    NOT = {
+                        is_involved_in_journal_entry = nesnd_india_rivalry
+                    }
+                }
+                scope:journal_entry = {
+                    add_involved_country = prev
+                }
             }
-            if = {
-                limit = { is_ai = yes nesnd_india_rivalry_can_border = yes }
-                random = { chance = 1 nesnd_india_rivalry_propose_border = yes }
+            scope:journal_entry = {
+                every_scope_je_involved = {
+                    limit = {
+                        nesnd_india_rivalry_participant = no
+                    }
+                    scope:journal_entry = {
+                        remove_involved_country = prev
+                    }
+                }
+            }
+            global_var:nesnd_mug_france_power ?= {
+                nesnd_india_rivalry_participant_ai = yes
+            }
+            c:USM ?= {
+                nesnd_india_rivalry_participant_ai = yes
             }
         }
     }
