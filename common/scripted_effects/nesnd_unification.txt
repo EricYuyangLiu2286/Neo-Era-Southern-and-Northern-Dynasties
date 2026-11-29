@@ -17,19 +17,34 @@ nesnd_uni_clear_marks = {
 	remove_variable = nesnd_uni_map_ally
 }
 
-# State-region or strategic-region scope. Each split state contributes its owner.
+# One state per owner and region. A split holding grants visibility but no points.
 nesnd_uni_collect_region_owners = {
-    every_scope_state = {
-        owner ?= {
-            nesnd_uni_enqueue_country = yes
-        }
-    }
+	every_scope_state = {
+		owner = {
+			if = {
+				limit = { NOT = { has_variable = nesnd_uni_direct_regions } }
+				set_variable = { name = nesnd_uni_direct_regions value = 0 }
+				nesnd_uni_enqueue_country = yes
+				add_to_global_variable_list = { name = nesnd_uni_marked target = this }
+			}
+			if = {
+				limit = { prev = { is_split_state = no } }
+				change_variable = { name = nesnd_uni_direct_regions add = 1 }
+			}
+		}
+	}
 }
 
 # Global refresh of the unification trend (root = none; only called from the global journal entry, so scope:journal_entry exists): joiners, involvement, heads, counts, leader, phase, modifiers and the lead bar.
 nesnd_uni_refresh = {
     clear_local_variable_map = nesnd_uni_month_countries
     clear_local_variable_list = nesnd_uni_month_roster
+	every_in_global_list = {
+		variable = nesnd_uni_marked
+		remove_variable = nesnd_uni_direct_regions
+		nesnd_uni_clear_marks = yes
+	}
+	clear_global_variable_list = nesnd_uni_marked
 	# BEGIN generated unification owner collection
 	sr:region_south_china = { nesnd_uni_collect_region_owners = yes }
 	sr:region_north_china = { nesnd_uni_collect_region_owners = yes }
@@ -71,26 +86,18 @@ nesnd_uni_refresh = {
             nesnd_uni_enqueue_country = yes
         }
     }
-	# Reset last month's assignments, including allies outside the 95 regions.
-	every_in_global_list = {
-		variable = nesnd_uni_marked
-		limit = {
-			NOT = { is_key_in_local_variable_map = { name = nesnd_uni_month_countries target = this } }
-		}
-		nesnd_uni_clear_marks = yes
-	}
-	clear_global_variable_list = nesnd_uni_marked
-
 	# Keep departing leaders qualified until this month's admissions have been settled.
 	every_in_local_list = {
 		variable = nesnd_uni_month_roster
-		nesnd_uni_clear_marks = yes
 		if = {
 			limit = { has_variable = nesnd_uni_joined }
 			if = {
 				limit = {
 					nesnd_uni_capital_in_scope = no
-					nesnd_uni_owns_three_regions = no
+					OR = {
+						NOT = { has_variable = nesnd_uni_direct_regions }
+						var:nesnd_uni_direct_regions < 3
+					}
 				}
 				add_to_local_variable_list = { name = nesnd_uni_departures target = this }
 			}
@@ -102,7 +109,8 @@ nesnd_uni_refresh = {
 				NOT = { has_global_variable = nesnd_uni_declared }
 				NOT = { is_country_type = decentralized }
 				nesnd_uni_capital_in_scope = no
-				nesnd_uni_owns_three_regions = yes
+				has_variable = nesnd_uni_direct_regions
+				var:nesnd_uni_direct_regions >= 3
 			}
 			if = {
 				limit = { is_power_bloc_leader = yes }
@@ -162,76 +170,41 @@ nesnd_uni_refresh = {
 			}
 		}
 	}
-	# 4. Heads and roles: every contender heads its own subjects, and (as bloc leader) its power bloc members and their subjects.
-	scope:journal_entry ?= {
-		every_scope_je_involved = {
-			limit = {
-				nesnd_uni_contender = yes
-			}
-			save_scope_as = nesnd_uni_head_scope
-			set_variable = {
-				name = nesnd_uni_head
-				value = scope:nesnd_uni_head_scope
-			}
-			add_to_global_variable_list = {
-				name = nesnd_uni_marked
-				target = this
-			}
-			set_variable = {
-				name = nesnd_uni_held
-				value = 0
-			}
-			every_subject_or_below = {
-				set_variable = {
-					name = nesnd_uni_head
-					value = scope:nesnd_uni_head_scope
-				}
-				add_to_global_variable_list = {
-					name = nesnd_uni_marked
-					target = this
-				}
+	# Mark all scoring heads before looking up the head of any other owner.
+	every_in_global_list = {
+		variable = nesnd_uni_marked
+		limit = {
+			var:nesnd_uni_direct_regions > 0
+			nesnd_uni_contender = yes
+		}
+		set_variable = { name = nesnd_uni_head value = this }
+		set_variable = { name = nesnd_uni_held value = 0 }
+	}
+	every_in_global_list = {
+		variable = nesnd_uni_marked
+		limit = { var:nesnd_uni_direct_regions > 0 }
+		if = {
+			limit = { NOT = { has_variable = nesnd_uni_held } }
+			if = {
+				limit = { top_overlord ?= { has_variable = nesnd_uni_held } }
+				set_variable = { name = nesnd_uni_head value = top_overlord }
 				set_variable = nesnd_uni_map_subject
 			}
-			if = {
-				limit = {
-					is_power_bloc_leader = yes
-				}
-				power_bloc ?= {
-					every_power_bloc_member = {
-						limit = {
-							NOT = { this = scope:nesnd_uni_head_scope }
-							NOT = { has_variable = nesnd_uni_map_subject }
-						}
-						set_variable = {
-							name = nesnd_uni_head
-							value = scope:nesnd_uni_head_scope
-						}
-						add_to_global_variable_list = {
-							name = nesnd_uni_marked
-							target = this
-						}
-						set_variable = nesnd_uni_map_ally
-						every_subject_or_below = {
-							limit = {
-								NOT = { has_variable = nesnd_uni_map_subject }
-							}
-							set_variable = {
-								name = nesnd_uni_head
-								value = scope:nesnd_uni_head_scope
-							}
-							add_to_global_variable_list = {
-								name = nesnd_uni_marked
-								target = this
-							}
-							set_variable = nesnd_uni_map_ally
-						}
-					}
-				}
+			else_if = {
+				limit = { top_overlord.power_bloc.power_bloc_leader ?= { has_variable = nesnd_uni_held } }
+				set_variable = { name = nesnd_uni_head value = top_overlord.power_bloc.power_bloc_leader }
+				set_variable = nesnd_uni_map_ally
+			}
+			else_if = {
+				limit = { power_bloc.power_bloc_leader ?= { has_variable = nesnd_uni_held } }
+				set_variable = { name = nesnd_uni_head value = power_bloc.power_bloc_leader }
+				set_variable = nesnd_uni_map_ally
 			}
 		}
+		var:nesnd_uni_head ?= {
+			change_variable = { name = nesnd_uni_held add = prev.var:nesnd_uni_direct_regions }
+		}
 	}
-	# 5. Regions: count the regions whose every state belongs to one head's tree and mark the states.
-	nesnd_uni_count_regions = yes
 	# 6–7. Number of rivals, contenders holding at least 32 regions, the leader and second place.
 	set_global_variable = {
 		name = nesnd_uni_rivals
@@ -252,7 +225,7 @@ nesnd_uni_refresh = {
 			}
 			if = {
 				limit = {
-					var:nesnd_uni_held >= 32
+					nesnd_uni_held_value >= 32
 				}
 				change_global_variable = {
 					name = nesnd_uni_big
@@ -272,7 +245,7 @@ nesnd_uni_refresh = {
 	if = {
 		limit = {
 			exists = scope:nesnd_uni_lead
-			scope:nesnd_uni_lead.var:nesnd_uni_held > 0
+			scope:nesnd_uni_lead = { nesnd_uni_held_value > 0 }
 		}
 		set_global_variable = {
 			name = nesnd_uni_leader
@@ -305,7 +278,7 @@ nesnd_uni_refresh = {
 		if = {
 			limit = {
 				exists = scope:nesnd_uni_second_scope
-				scope:nesnd_uni_second_scope.var:nesnd_uni_held > 0
+				scope:nesnd_uni_second_scope = { nesnd_uni_held_value > 0 }
 			}
 			set_global_variable = {
 				name = nesnd_uni_second
@@ -354,7 +327,8 @@ nesnd_uni_refresh = {
 					}
 					set_variable = nesnd_uni_map_second
 				}
-				else = {
+				else_if = {
+					limit = { has_variable = nesnd_uni_held }
 					set_variable = nesnd_uni_map_other
 				}
 				if = {

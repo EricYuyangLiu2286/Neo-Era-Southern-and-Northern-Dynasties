@@ -8,6 +8,8 @@
 
 [统一结算取消全球遍历](issues/03-unification-local-settlement.md)
 
+[逐鹿整州计分与介入提示](issues/04-unification-whole-regions.md)
+
 ## Notes
 
 [第一批](../monthly-load-batch1/map.md) · [第二批](../monthly-load-batch2/map.md)
