@@ -167,7 +167,7 @@ nesnd_india_contest_account_participant = {
 }
 
 nesnd_india_contest_rank_scoring_head = {
-    # This month's count: contest regions whose controller is this country, assigned directly.
+    # This month's count: contest regions whose controller is this country, assigned directly; none, no count.
     save_temporary_scope_as = india_regions_self
     set_local_variable = {
         name = india_regions_count
@@ -182,9 +182,17 @@ nesnd_india_contest_rank_scoring_head = {
             add = 1
         }
     }
-    set_variable = {
-        name = nesnd_india_contest_cached_regions
-        value = local_var:india_regions_count
+    if = {
+        limit = {
+            local_var:india_regions_count > 0
+        }
+        set_variable = {
+            name = nesnd_india_contest_cached_regions
+            value = local_var:india_regions_count
+        }
+    }
+    else = {
+        remove_variable = nesnd_india_contest_cached_regions
     }
     if = {
         limit = {
@@ -229,9 +237,9 @@ nesnd_india_contest_count = {
         nesnd_india_contest_clear_country_cache = yes
     }
     clear_global_variable_list = nesnd_india_contest_seen_countries
-    # Every listed head gets this month's count assigned in the ranking step. A head whose last
-    # assigned count was 0 leaves the list holding that 0, so it never reads an old number; it comes
-    # back when it controls a region again. A destroyed country leaves the list.
+    # Every listed head gets this month's count assigned in the ranking step. A head left with no
+    # count (it controls no region) or a destroyed country leaves the list, its count removed; it comes
+    # back when it controls a region again.
     clear_local_variable_list = india_live_heads
     every_in_global_list = {
         variable = nesnd_india_contest_scoring_heads
@@ -240,12 +248,14 @@ nesnd_india_contest_count = {
             limit = {
                 is_country_alive = yes
                 has_variable = nesnd_india_contest_cached_regions
-                var:nesnd_india_contest_cached_regions > 0
             }
             add_to_local_variable_list = {
                 name = india_live_heads
                 target = this
             }
+        }
+        else = {
+            remove_variable = nesnd_india_contest_cached_regions
         }
     }
     clear_global_variable_list = nesnd_india_contest_scoring_heads
