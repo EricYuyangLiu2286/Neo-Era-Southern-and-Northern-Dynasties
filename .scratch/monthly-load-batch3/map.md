@@ -10,6 +10,8 @@
 
 [逐鹿整州计分与介入提示](issues/04-unification-whole-regions.md)
 
+[印度统一按完整州与拆州结算](issues/05-india-whole-split.md)
+
 ## Notes
 
 [第一批](../monthly-load-batch1/map.md) · [第二批](../monthly-load-batch2/map.md)
