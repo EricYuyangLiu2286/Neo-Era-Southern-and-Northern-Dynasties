@@ -1,0 +1,751 @@
+﻿# nesnd_south_holdouts.txt
+# Compatibility name used by existing JE status declarations. The ongoing southern war also includes its actual overseas opposition.
+nesnd_south_mainland_holdout = { nesnd_south_campaign_holdout = yes }
+nesnd_south_campaign_holdout = {
+    is_country_alive = yes num_states > 0 NOT = { c:USM ?= this }
+    custom_tooltip = { text = nesnd_ui_not_postwar_allegiance_answered_tt NOT = { has_variable = nesnd_postwar_allegiance_answered } }
+    OR = {
+        AND = {
+            OR = { c:HNA ?= this c:SIH ?= this c:GNG ?= this }
+            OR = { custom_tooltip = { text = nesnd_ui_restoration_side_tt has_variable = nesnd_restoration_side } custom_tooltip = { text = nesnd_ui_ming_court_tt has_variable = nesnd_ming_court } nesnd_board_stance_value = 1 }
+            OR = { custom_tooltip = { text = nesnd_ui_usm_opposition_country_tt has_variable = usm_opposition_country } custom_tooltip = { text = nesnd_ui_ming_court_tt has_variable = nesnd_ming_court } }
+        }
+        AND = {
+            custom_tooltip = { text = nesnd_ui_usm_opposition_country_tt has_variable = usm_opposition_country }
+            OR = { c:HNA ?= this c:SIH ?= this c:GNG ?= this c:PHI ?= this c:DEI ?= this c:YN1 ?= this }
+            OR = { custom_tooltip = { text = nesnd_ui_restoration_side_tt has_variable = nesnd_restoration_side } custom_tooltip = { text = nesnd_ui_ce_usm_republican_revolution_tag_tt has_variable = ce_usm_republican_revolution_tag }
+                has_journal_entry = ce_usm_restoration_of_ming custom_tooltip = { text = nesnd_ui_usm_opposition_country_leader_var_tt has_variable = usm_opposition_country_leader_var }
+                custom_tooltip = { text = nesnd_ui_south_answered_tt has_variable = nesnd_south_answered } }
+        }
+    }
+    # Japan is not a holdout: its war with Wu is the Eastern Intervention (nesnd_open_japan_jingnan_war) and is settled apart (author, 2026-11-17).
+}
+nesnd_south_remnant_window = {
+    nesnd_south_wu_survives = yes custom_tooltip = { text = nesnd_ui_usm_civilwar_occured_tt has_global_variable = usm_civilwar_occured }
+    c:USM ?= { NOR = { custom_tooltip = { text = nesnd_ui_usm_government_winner_civilwar_tt has_variable = usm_government_winner_civilwar } custom_tooltip = { text = nesnd_ui_south_peace_committed_tt has_variable = nesnd_south_peace_committed }
+        custom_tooltip = { text = nesnd_ui_south_inconclusive_settlement_tt has_variable = nesnd_south_inconclusive_settlement } custom_tooltip = { text = nesnd_ui_ming_preserved_tt has_variable = nesnd_ming_preserved }
+        custom_tooltip = { text = nesnd_ui_celestial_collapsed_tt has_variable = nesnd_celestial_collapsed } } }
+}
+nesnd_south_wu_survives = {
+    trigger_if = { limit = { exists = c:USM } c:USM = { is_country_alive = yes custom_tooltip = { text = nesnd_ui_tag_wuu_var_tt has_variable = tag_WUU_var } custom_tooltip = { text = nesnd_ui_not_usm_rebel_winner_of_the_civil_war_tt NOT = { has_variable = usm_rebel_winner_of_the_civil_war } } } }
+    trigger_else = { always = no }
+}
+nesnd_holdout_peace_eligible = {
+    nesnd_south_campaign_holdout = yes nesnd_south_remnant_window = yes
+    custom_tooltip = { text = nesnd_ui_usm_civilwar_occured_tt has_global_variable = usm_civilwar_occured }
+    custom_tooltip = { text = nesnd_ui_holdout_enrolled_round_tt has_variable = nesnd_holdout_enrolled_round }
+    custom_tooltip = { text = nesnd_ui_not_holdout_resolved_tt NOT = { has_variable = nesnd_holdout_resolved } }
+    is_subject = no is_at_war = no is_active_in_diplomatic_play = no
+    custom_tooltip = { text = nesnd_ui_not_capital_surrender_pending_tt NOT = { has_variable = nesnd_capital_surrender_pending } }
+    NOT = { nesnd_south_capital_defeat = yes }
+}
+nesnd_holdout_offer_due = {
+    nesnd_holdout_peace_eligible = yes
+    NOT = { any_diplomatic_play = { nesnd_south_named_play = yes } }
+    nesnd_holdout_answered_value < nesnd_holdout_round_value
+    NOT = { has_variable = nesnd_holdout_choice_pending }
+    NOT = { has_variable = nesnd_holdout_north_awaited }
+    NOT = { has_variable = nesnd_holdout_resistance_pending }
+}
+nesnd_holdout_ai_unyielding = {
+    OR = { c:HNA ?= this c:GNG ?= this has_variable = nesnd_ming_court }
+    army_size >= 10 in_default = no NOT = { has_modifier = declared_bankruptcy }
+}
+nesnd_holdout_can_seek_north = {
+    nesnd_holdout_peace_eligible = yes
+    NOT = { c:JAP ?= this }
+    trigger_if = { limit = { exists = c:CNE }
+        c:CNE = { is_country_alive = yes is_subject = no }
+        NOT = { has_war_with = c:CNE }
+    } trigger_else = { always = no }
+}
+nesnd_holdout_north_request_valid = {
+    c:CNE ?= this is_country_alive = yes nesnd_south_wu_survives = yes
+    trigger_if = { limit = { exists = scope:nesnd_holdout_sender exists = scope:nesnd_holdout_request_round }
+        scope:nesnd_holdout_sender = {
+            nesnd_holdout_peace_eligible = yes
+            NOT = { c:JAP ?= this }
+            custom_tooltip = { text = nesnd_ui_holdout_north_awaited_tt has_variable = nesnd_holdout_north_awaited } custom_tooltip = { text = nesnd_ui_holdout_north_clock_tt has_variable = nesnd_holdout_north_clock }
+            nesnd_holdout_round_value = scope:nesnd_holdout_request_round
+        }
+    } trigger_else = { always = no }
+}
+nesnd_holdout_north_can_accept = {
+    nesnd_holdout_north_request_valid = yes
+    is_subject = no is_at_war = no is_active_in_diplomatic_play = no
+    in_default = no NOT = { has_modifier = declared_bankruptcy }
+}
+nesnd_south_campaign_peace = {
+    nesnd_south_wu_survives = yes
+    NOT = { c:USM ?= { custom_tooltip = { text = nesnd_ui_war_opening_grace_tt has_variable = nesnd_war_opening_grace } } }
+    NOT = { any_diplomatic_play = { nesnd_south_named_play = yes NOT = { is_diplomatic_play_type = dp_nesnd_eastern_intervention } } }
+    # Japan's own war does not hold up the mainland settlement (author, 2026-11-17).
+    c:USM ?= {
+        NOT = { any_scope_war = { NOT = { diplomatic_play ?= { is_diplomatic_play_type = dp_nesnd_eastern_intervention custom_tooltip = { text = nesnd_ui_jingnan_japan_play_tt has_variable = nesnd_jingnan_japan_play } } } } }
+        NOT = { any_diplomatic_play = { is_war = no any_scope_play_involved = { this = c:USM } NOT = { is_diplomatic_play_type = dp_nesnd_eastern_intervention custom_tooltip = { text = nesnd_ui_jingnan_japan_play_tt has_variable = nesnd_jingnan_japan_play } } } }
+    }
+    NOT = { nesnd_south_defeat_resolution_pending = yes }
+}
+# Candidate countries can shelter a guest emperor without changing their own government.
+nesnd_ming_local_royal_for_flight = {
+    is_character_alive = yes nesnd_ming_authorized_dynast = yes
+    trigger_if = { limit = { exists = owner exists = scope:nesnd_court_fallen }
+        owner = scope:nesnd_court_fallen
+    } trigger_else = { always = no }
+}
+nesnd_ming_flight_host = {
+    trigger_if = { limit = { exists = scope:nesnd_court_fallen exists = capital exists = c:USM }
+        is_country_alive = yes num_states > 0
+        NOT = { this = scope:nesnd_court_fallen }
+        NOT = { c:USM ?= this }
+        NOT = { is_subject_of = c:USM }
+        OR = { custom_tooltip = { text = nesnd_ui_restoration_side_tt has_variable = nesnd_restoration_side } nesnd_board_stance_value = 1 }
+        capital = { controller = prev }
+    } trigger_else = { always = no }
+}
+
+
+nesnd_south_unresolved_holdouts = {
+    custom_tooltip = { text = nesnd_south_unresolved_holdouts_tt
+        nesnd_any_campaign_country = { CONDITION = nesnd_holdout_unresolved_country }
+    }
+}
+nesnd_south_campaign_resolved = {
+    nesnd_south_campaign_peace = yes
+    NOT = { nesnd_south_unresolved_holdouts = yes }
+}
+nesnd_south_wu_total_victory = {
+    c:USM ?= this has_global_variable = usm_civilwar_occured
+    nesnd_south_campaign_resolved = yes
+    NOT = { any_country = { is_country_alive = yes has_variable = usm_opposition_country NOT = { is_subject_of = root } NOT = { c:JAP ?= this } } }
+}
+
+# Diplomatic-play scope. Only the southern campaign can issue a military defeat receipt.
+# A concluded play stays in the save for a while with no war and full escalation (observer game 2026-11-17: the civil war
+# ended 1841.10.12 and its play was still there three days later). Only a live play counts.
+# Japan's war in the Jingnan campaign is the Eastern Intervention marked by nesnd_open_japan_jingnan_war (2026-11-17).
+nesnd_south_named_play = {
+    OR = { is_diplomatic_play_type = dp_usm_civil_war AND = { is_diplomatic_play_type = dp_nesnd_eastern_intervention custom_tooltip = { text = nesnd_ui_jingnan_japan_play_tt has_variable = nesnd_jingnan_japan_play } } }
+    initiator_is = c:USM OR = { is_war = yes escalation < 100 }
+}
+# Country scope. PREV inside the country's own war iterator is the candidate country.
+nesnd_south_defender_in_campaign_war = {
+    custom_tooltip = {
+        text = nesnd_south_defender_in_campaign_war_tt
+        any_scope_war = {
+            is_on_defending_side = prev
+            exists = diplomatic_play
+            diplomatic_play ?= { nesnd_south_named_play = yes }
+        }
+    }
+}
+# Country scope. An old wargoal receipt without its provenance cannot justify later annexation.
+nesnd_south_verified_wu_defeat = {
+    trigger_if = { limit = { has_variable = nesnd_south_case_defeat_round }
+        custom_tooltip = { text = nesnd_ui_var_nesnd_south_case_defeat_round_eq_nesnd_south_round_value_tt var:nesnd_south_case_defeat_round = nesnd_south_round_value }
+    }
+    trigger_else = { always = no }
+}
+# Being willing to fight is separate from being free to start a play right now.
+nesnd_holdout_can_resume_war = {
+    nesnd_holdout_peace_eligible = yes
+    has_variable = nesnd_holdout_resistance_pending
+    trigger_if = { limit = { exists = c:USM }
+        NOT = { has_truce_with = c:USM }
+        c:USM = { is_at_war = no is_active_in_diplomatic_play = no is_subject = no }
+    }
+    trigger_else = { always = no }
+}
+nesnd_holdout_can_submit_to_wu = {
+    nesnd_holdout_peace_eligible = yes
+    # Japan has its own defeat, occupation and partition sequence.
+    NOT = { c:JAP ?= this }
+    c:USM ?= { is_at_war = no is_active_in_diplomatic_play = no }
+}
+# An exact post-war source for the actual faction. Earlier CNE/Japan aid or generic foreign participation is not a mainland case.
+nesnd_holdout_can_recover_round = {
+    nesnd_south_campaign_holdout = yes nesnd_south_remnant_window = yes is_subject = no
+    has_global_variable = usm_civilwar_occured
+    NOR = { has_variable = nesnd_holdout_enrolled_round has_variable = nesnd_holdout_resolved }
+    c:USM ?= { NOT = { has_variable = nesnd_war_opening_grace } }
+    NOT = { any_diplomatic_play = { nesnd_south_named_play = yes } }
+}
+
+nesnd_holdout_offer_ticket_live = {
+    trigger_if = { limit = { exists = scope:nesnd_holdout_offer_round has_variable = nesnd_holdout_choice_pending }
+        hidden_trigger = { var:nesnd_holdout_choice_pending = scope:nesnd_holdout_offer_round }
+        nesnd_holdout_round_value = scope:nesnd_holdout_offer_round
+    }
+    trigger_else = { always = no }
+}
+
+# An anonymous capitulation notice does not identify the war. Accept only a typed supplied play/war.
+nesnd_south_callback_in_campaign = {
+    OR = {
+        AND = { exists = scope:diplomatic_play scope:diplomatic_play ?= { nesnd_south_named_play = yes } }
+        AND = { exists = scope:war scope:war ?= { exists = diplomatic_play diplomatic_play ?= { nesnd_south_named_play = yes } } }
+    }
+}
+
+# A consumed answer with no live destination, war or outstanding follow-up in the same round is an abandoned old transaction.
+nesnd_holdout_abandoned_answer = {
+    nesnd_holdout_peace_eligible = yes has_variable = nesnd_holdout_answered_round
+    nesnd_holdout_answered_value >= nesnd_holdout_round_value
+    NOR = { has_variable = nesnd_holdout_choice_pending has_variable = nesnd_holdout_north_awaited
+        has_variable = nesnd_holdout_resistance_pending }
+    NOT = { any_diplomatic_play = { nesnd_south_named_play = yes } }
+    trigger_if = { limit = { has_variable = nesnd_holdout_recovered_answer_round }
+        NOT = { var:nesnd_holdout_recovered_answer_round = nesnd_holdout_round_value }
+    }
+}
+
+# Play identity remains available to an enforcement callback after the loser has left the war.
+nesnd_south_wu_japan_play = {
+    has_variable = nesnd_jingnan_japan_play
+    is_diplomatic_play_type = dp_nesnd_eastern_intervention
+    initiator_is = c:USM
+    target_is = c:JAP
+}
+nesnd_south_wu_japan_callback = {
+    OR = {
+        AND = { exists = scope:diplomatic_play scope:diplomatic_play ?= { nesnd_south_wu_japan_play = yes } }
+        AND = { exists = scope:war scope:war ?= { exists = diplomatic_play diplomatic_play ?= { nesnd_south_wu_japan_play = yes } } }
+    }
+}
+
+# Country scope. Japan's opposition answer carries the same obligation as the mainland summons.
+nesnd_jingnan_rebel_signatory = { custom_tooltip = { text = nesnd_ui_usm_opposition_country_tt has_variable = usm_opposition_country } }
+
+nesnd_jingnan_wu_ally = { c:JAP ?= this custom_tooltip = { text = nesnd_ui_ce_usm_cw_ally_with_mng_tt has_variable = ce_usm_cw_ally_with_mng } }
+# The play it answered is still a war, and it is at war with Wu. Comparing the war's play with prev.var: failed in game
+# ("Invalid right side during comparison 'var'", 943 times on 2026-11-17), so the play is not compared directly.
+nesnd_jingnan_may_receive_rebel_journal = {
+    custom_tooltip = { text = nesnd_ui_exists_eq_var_nesnd_jingnan_locked_play_tt exists = var:nesnd_jingnan_locked_play }
+    # The 2026-11-17 form (var:nesnd_jingnan_locked_play = { is_war = yes } + has_war_with) let no mainland rebel
+    # receive usm_civilwar.2 in game. This is the iterator form nesnd_south_capital_defeat uses.
+    any_scope_war = {
+        is_on_defending_side = prev
+        exists = diplomatic_play
+        diplomatic_play ?= { nesnd_south_named_play = yes }
+    }
+}
+
+# Country scope. A Wu opponent the war has not reached: not fighting Wu (a war with anyone else does not count),
+# not in a play against Wu, not settled or waiting on a holdout answer. A truce does not protect it:
+# nesnd_continue_war_open ends the truce before the war.
+nesnd_continue_war_candidate = {
+    nesnd_south_campaign_holdout = yes
+    is_subject = no
+    NOT = { has_variable = nesnd_holdout_resolved }
+    NOT = { has_variable = nesnd_capital_surrender_pending }
+    NOT = { has_variable = nesnd_holdout_choice_pending }
+    NOT = { has_variable = nesnd_holdout_north_awaited }
+    trigger_if = { limit = { exists = c:USM }
+        NOT = { has_war_with = c:USM }
+        NOT = { is_diplomatic_play_enemy_of = c:USM }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_any_campaign_country = {
+    OR = {
+        c:HNA ?= { $CONDITION$ = yes }
+        c:SIH ?= { $CONDITION$ = yes }
+        c:GNG ?= { $CONDITION$ = yes }
+        c:PHI ?= { $CONDITION$ = yes }
+        c:DEI ?= { $CONDITION$ = yes }
+        c:YN1 ?= { $CONDITION$ = yes }
+    }
+}
+
+nesnd_holdout_unresolved_country = {
+    is_subject = no NOT = { has_variable = nesnd_holdout_resolved } nesnd_south_mainland_holdout = yes
+}
+
+nesnd_holdout_active_defender = {
+    nesnd_south_mainland_holdout = yes nesnd_south_defender_in_campaign_war = yes
+}
+
+nesnd_holdout_awaiting_petition = {
+    has_variable = nesnd_holdout_north_awaited has_variable = nesnd_holdout_north_clock nesnd_holdout_peace_eligible = yes
+}
+
+nesnd_holdout_on_truce = {
+    nesnd_holdout_unresolved_country = yes has_truce_with = c:USM
+}
+
+nesnd_holdout_resistance_waiting = {
+    has_variable = nesnd_holdout_resistance_pending nesnd_holdout_unresolved_country = yes
+}
+
+nesnd_continue_war_free_candidate = {
+    is_at_war = no is_active_in_diplomatic_play = no nesnd_continue_war_candidate = yes
+}
+
+# nesnd_south_order.txt
+# The orders of the southern realm after the succession: Wu's hierarchy by culture, Ming's by profession.
+# Rules learned from the Eastern Continent and Persian hierarchies:
+#  - no cu: links inside pop_criteria (they do not resolve there); test the pop's culture key with has_pop_culture
+#  - every culture test sits inside a custom_tooltip, because the class panel builds its description without a pop
+#    and a bare culture = { } switch then prints broken text and fills the error log
+#  - the classes of one hierarchy are mutually exclusive and cover every pop; the catch-all comes last
+# Pop scope.
+nesnd_order_zhuzu_pop = {
+    custom_tooltip = {
+        text = nesnd_order_zhuzu_pop_tt
+        OR = {
+            has_pop_culture = manchu
+            has_pop_culture = japanese
+            has_pop_culture = nesnd_jp_togoku
+            has_pop_culture = nesnd_jp_ou
+            has_pop_culture = nesnd_jp_saigoku
+        }
+    }
+}
+nesnd_order_ryukyu_pop = { custom_tooltip = { text = nesnd_order_ryukyu_pop_tt has_pop_culture = ryukyuan } }
+nesnd_order_wu_pop = { custom_tooltip = { text = nesnd_order_wu_pop_tt OR = { has_pop_culture = ce_wuu has_pop_culture = han } } }
+nesnd_order_nan_pop = { custom_tooltip = { text = nesnd_order_nan_pop_tt OR = { has_pop_culture = ce_sichuan has_pop_culture = ce_chu has_pop_culture = ce_xinan } } }
+nesnd_order_hua_pop = {
+    custom_tooltip = {
+        text = nesnd_order_hua_pop_tt
+        culture = { has_discrimination_trait = heritage_han }
+        NOR = { nesnd_order_zhuzu_pop = yes nesnd_order_ryukyu_pop = yes nesnd_order_wu_pop = yes nesnd_order_nan_pop = yes }
+    }
+}
+nesnd_order_other_pop = {
+    custom_tooltip = {
+        text = nesnd_order_other_pop_tt
+        NOR = { nesnd_order_zhuzu_pop = yes nesnd_order_ryukyu_pop = yes nesnd_order_wu_pop = yes nesnd_order_nan_pop = yes nesnd_order_hua_pop = yes }
+    }
+}
+# Country scope. Any of the three forms of the journal: after a war, after the Zheng's peace, after the Ming's peace.
+nesnd_usm_agenda_any = { OR = { has_journal_entry = nesnd_c2_usm_agenda has_journal_entry = nesnd_c2_usm_agenda_zheng has_journal_entry = nesnd_c2_usm_agenda_ming } }
+
+# nesnd_south_politics.txt
+nesnd_south_chinese_state = {
+	OR = {
+		state_region = s:STATE_ALXA
+		state_region = s:STATE_AMUR
+		state_region = s:STATE_BEIJING
+		state_region = s:STATE_CHENGDE
+		state_region = s:STATE_CHONGQING
+		state_region = s:STATE_CHUANNAN
+		OR = { state_region = s:STATE_DZUNGARIA state_region = s:STATE_ILI }
+		OR = { state_region = s:STATE_EASTERN_HUBEI state_region = s:STATE_HUANGZHOU }
+		state_region = s:STATE_FORMOSA
+		OR = { state_region = s:STATE_FUJIAN state_region = s:STATE_NORTHERN_FUJIAN }
+		OR = { state_region = s:STATE_GANSU state_region = s:STATE_HEXI }
+		state_region = s:STATE_GANZHOU
+		OR = { state_region = s:STATE_GUANGDONG state_region = s:STATE_GAOLIANG }
+		state_region = s:STATE_GUANGXI
+		state_region = s:STATE_GUILIN
+		state_region = s:STATE_GUIZHOU
+		state_region = s:STATE_HAINAN
+		state_region = s:STATE_HANZHONG
+		state_region = s:STATE_HENAN
+		state_region = s:STATE_HINGGAN
+		state_region = s:STATE_HUNAN
+		state_region = s:STATE_JIANGSU
+		state_region = s:STATE_JIANGXI
+		state_region = s:STATE_JINBEI
+		state_region = s:STATE_LHASA
+		OR = { state_region = s:STATE_NANJING state_region = s:STATE_CHUZHOU }
+		state_region = s:STATE_NGARI
+		state_region = s:STATE_NINGXIA
+		state_region = s:STATE_NORTHERN_ANHUI
+		state_region = s:STATE_NORTHERN_MANCHURIA
+		state_region = s:STATE_OUTER_MANCHURIA
+		state_region = s:STATE_BOLI
+		state_region = s:STATE_QINGHAI
+		state_region = s:STATE_SHAANBEI
+		state_region = s:STATE_SHANDONG
+		state_region = s:STATE_SHANXI
+		state_region = s:STATE_SHAOZHOU
+		state_region = s:STATE_SHENGJING
+		state_region = s:STATE_SICHUAN
+		state_region = s:STATE_SONGJIANG
+		OR = { state_region = s:STATE_SOUTHERN_ANHUI }
+		state_region = s:STATE_SOUTHERN_MANCHURIA
+		OR = { state_region = s:STATE_SUZHOU state_region = s:STATE_NANTONG }
+		OR = { state_region = s:STATE_TIANSHAN state_region = s:STATE_WESTERN_TIANSHAN }
+		OR = { state_region = s:STATE_WESTERN_HUBEI state_region = s:STATE_JINGNAN }
+		state_region = s:STATE_XIAN
+		state_region = s:STATE_XIANGYANG
+		state_region = s:STATE_YUNNAN
+		state_region = s:STATE_ZHEJIANG
+		state_region = s:STATE_ZHILI
+		state_region = s:STATE_ZITONG
+	}
+}
+
+nesnd_south_political_member = {
+	OR = {
+		is_subject = no
+		is_subject_of = c:USM
+	}
+	is_country_alive = yes
+	NOT = {
+		c:USM ?= this
+	}
+	OR = {
+		has_variable = nesnd_south_member
+		c:HNA ?= this
+		c:SIH ?= this
+		c:GNG ?= this
+		c:JAP ?= this
+		c:JTK ?= this
+		c:JIM ?= this
+		AND = {
+			exists = c:USM
+			is_subject_of = c:USM
+		}
+	}
+	NOR = {
+		c:CNE ?= this
+		c:QE1 ?= this
+		c:HUS ?= this
+		c:FRA ?= this
+		c:MUG ?= this
+		c:SHA ?= this
+		c:GBR ?= this
+		c:RUS ?= this
+	}
+}
+
+nesnd_south_mainland_member = {
+	nesnd_south_political_member = yes
+	OR = {
+		c:HNA ?= this
+		c:SIH ?= this
+		c:GNG ?= this
+	}
+}
+
+nesnd_south_integration_member = {
+	nesnd_south_political_member = yes
+	NOT = {
+		nesnd_south_japan_member = yes
+	}
+	any_scope_state = {
+		nesnd_south_chinese_state = yes
+	}
+}
+
+nesnd_south_protected_overseas = {
+	OR = {
+		c:PHI ?= this
+		c:DEI ?= this
+		c:YN1 ?= this
+	}
+}
+
+nesnd_south_japan_member = {
+	nesnd_south_political_member = yes
+	OR = {
+		c:JAP ?= this
+		c:JTK ?= this
+		c:JIM ?= this
+	}
+}
+
+nesnd_south_overseas_member = {
+	nesnd_south_political_member = yes
+	NOT = {
+		nesnd_south_mainland_member = yes
+	}
+	NOT = {
+		nesnd_south_japan_member = yes
+	}
+}
+
+nesnd_south_accord_valid = {
+	has_variable = nesnd_south_accord_active
+	exists = c:USM
+	NOT = {
+		has_war_with = c:USM
+	}
+	NOT = {
+		has_variable = nesnd_south_accord_broken
+	}
+	nesnd_south_political_member = yes
+	OR = {
+		is_subject = no
+		is_subject_of = c:USM
+	}
+	OR = {
+		AND = {
+			nesnd_south_accord_side_value = 1
+			nesnd_board_stance_value = 1
+		}
+		AND = {
+			nesnd_south_accord_side_value = 2
+			nesnd_board_stance_value = 2
+		}
+	}
+}
+
+nesnd_south_member_can_integrate = {
+	nesnd_south_integration_member = yes
+	is_at_war = no
+	OR = {
+		is_subject = no
+		is_subject_of = c:USM
+	}
+	nesnd_south_accord_valid = yes
+	nesnd_south_accord_side_value = 2
+	has_variable = nesnd_south_accepts_integration
+	trigger_if = {
+		limit = {
+			nesnd_south_protected_overseas = yes
+		}
+		any_scope_state = {
+			NOT = {
+				nesnd_south_chinese_state = yes
+			}
+			controller = owner
+		}
+	}
+	trigger_if = {
+		limit = {
+			any_scope_state = {
+				NOT = {
+					nesnd_south_chinese_state = yes
+				}
+			}
+		}
+		any_scope_state = {
+			NOT = {
+				nesnd_south_chinese_state = yes
+			}
+			controller = owner
+		}
+	}
+	NOT = {
+		any_scope_state = {
+			nesnd_south_chinese_state = yes
+			NOT = {
+				controller = owner
+			}
+		}
+	}
+	trigger_if = {
+		limit = {
+			is_player = yes
+		}
+		c:USM = {
+			is_player = no
+		}
+	}
+}
+
+nesnd_south_japan_can_cede = {
+	nesnd_south_japan_member = yes
+	is_at_war = no
+	nesnd_south_accord_valid = yes
+	nesnd_south_accord_side_value = 2
+	has_variable = nesnd_south_accepts_japan_concession
+	OR = {
+		is_subject = no
+		is_subject_of = c:USM
+	}
+	trigger_if = {
+		limit = {
+			any_scope_state = {
+				OR = {
+					state_region = s:STATE_SHIKOKU
+					state_region = s:STATE_KYUSHU
+				}
+			}
+		}
+		any_scope_state = {
+			NOR = {
+				state_region = s:STATE_SHIKOKU
+				state_region = s:STATE_KYUSHU
+			}
+			controller = owner
+		}
+		NOT = {
+			any_scope_state = {
+				OR = {
+					state_region = s:STATE_SHIKOKU
+					state_region = s:STATE_KYUSHU
+				}
+				NOT = {
+					controller = owner
+				}
+			}
+		}
+	}
+}
+
+# Same three goods/price/shortage tests as nesnd_supply_inputs_ready, with an explicit USM target
+# because this trigger is also called from a contextless JE and foreign reply events.
+nesnd_south_ming_supply_ready = {
+    c:USM ?= this
+    capital.market = {
+        mg:paper = { market_goods_pricier <= 0.5 NOT = { country_has_local_shortage = c:USM } }
+        mg:tools = { market_goods_pricier <= 0.5 NOT = { country_has_local_shortage = c:USM } }
+        mg:small_arms = { market_goods_pricier <= 0.5 NOT = { country_has_local_shortage = c:USM } }
+    }
+}
+
+# nesnd_south_restoration.txt
+nesnd_rebel_unclaimed_total_victory = {
+    is_country_alive = yes
+    is_subject = no
+    has_global_variable = usm_civilwar_occured
+    has_variable = usm_opposition_country
+    NOT = { has_variable = nesnd_rebel_settlement_seen }
+    NOT = { exists = c:USM }
+    owns_entire_state_region = STATE_NANJING
+}
+# Character scope; a living foreign sovereign or designated heir is not seized.
+nesnd_postwar_original_royal_available = {
+    is_character_alive = yes
+    trigger_if = {
+        limit = { exists = owner }
+        OR = {
+            owner = root
+            NOR = { is_ruler_of_own_country = yes is_heir_of_own_country = yes }
+        }
+    }
+}
+nesnd_postwar_has_original_royal = {
+    any_character = {
+        OR = { custom_tooltip = { text = nesnd_ui_original_ming_emperor_tt has_variable = nesnd_original_ming_emperor } custom_tooltip = { text = nesnd_ui_original_ming_heir_tt has_variable = nesnd_original_ming_heir } }
+        nesnd_postwar_original_royal_available = yes
+    }
+}
+nesnd_postwar_gng_has_local_dynast = {
+    OR = {
+        nesnd_postwar_ruling_dynast = yes
+        any_scope_character = { is_character_alive = yes is_heir_of_own_country = yes nesnd_ming_authorized_dynast = yes }
+    }
+}
+nesnd_postwar_special_victor = { OR = { c:SIH ?= this c:HNA ?= this c:GNG ?= this } }
+
+nesnd_postwar_ruling_dynast = {
+    trigger_if = { limit = { exists = ruler } ruler = { is_character_alive = yes nesnd_ming_authorized_dynast = yes } }
+    trigger_else = { always = no }
+}
+
+# nesnd_south_settlement.txt
+nesnd_rebel_victory_fact = {
+    is_country_alive = yes
+    is_subject = no
+    hidden_trigger = {
+        has_global_variable = usm_civilwar_occured
+        has_variable = usm_opposition_country
+        OR = { has_variable = nesnd_restoration_side has_variable = ce_usm_republican_revolution_tag }
+        NOT = { c:USM ?= this }
+        OR = {
+            nesnd_rebel_unclaimed_total_victory = yes
+            NOT = { has_global_variable = nesnd_south_settled }
+            AND = { has_variable = nesnd_ming_court has_global_variable = usm_civilwar_status_quo }
+        }
+    }
+    OR = {
+        AND = { NOT = { exists = c:USM } owns_entire_state_region = STATE_NANJING }
+        trigger_if = {
+            limit = { exists = c:USM }
+            c:USM = { is_country_alive = yes enemy_occupation > 0.6 capital = { controller = root } }
+            nesnd_south_defender_in_campaign_war = yes
+            NOT = { any_scope_war = { NOT = { exists = diplomatic_play diplomatic_play ?= { nesnd_south_named_play = yes } } } }
+            s:STATE_NANJING = { any_scope_state = { owner = c:USM controller = root } }
+        }
+        trigger_else = { always = no }
+    }
+}
+nesnd_rebel_can_offer_settlement = {
+    nesnd_rebel_victory_fact = yes
+    has_variable = nesnd_rebel_settlement_waiting
+    NOT = { has_variable = nesnd_rebel_settlement_pending }
+    NOT = { has_variable = nesnd_rebel_settlement_seen }
+
+}
+nesnd_rebel_can_commit_settlement = {
+    nesnd_rebel_victory_fact = yes
+    custom_tooltip = { text = nesnd_ui_rebel_settlement_waiting_tt has_variable = nesnd_rebel_settlement_waiting }
+    custom_tooltip = { text = nesnd_ui_rebel_settlement_pending_tt has_variable = nesnd_rebel_settlement_pending }
+    custom_tooltip = { text = nesnd_ui_not_rebel_settlement_seen_tt NOT = { has_variable = nesnd_rebel_settlement_seen } }
+}
+nesnd_current_rebel_winner = {
+    c:USM ?= this
+    is_country_alive = yes
+    custom_tooltip = { text = nesnd_ui_south_settled_tt has_global_variable = nesnd_south_settled }
+    custom_tooltip = { text = nesnd_ui_usm_rebel_winner_of_the_civil_war_tt has_variable = usm_rebel_winner_of_the_civil_war }
+    custom_tooltip = { text = nesnd_ui_rebel_settlement_seen_tt has_variable = nesnd_rebel_settlement_seen }
+}
+nesnd_postwar_allegiance_eligible = {
+    is_country_alive = yes
+    custom_tooltip = { text = nesnd_ui_usm_opposition_country_tt has_variable = usm_opposition_country }
+    OR = { custom_tooltip = { text = nesnd_ui_restoration_side_tt has_variable = nesnd_restoration_side } custom_tooltip = { text = nesnd_ui_ce_usm_republican_revolution_tag_tt has_variable = ce_usm_republican_revolution_tag } }
+    NOT = { c:USM ?= this }
+    custom_tooltip = { text = nesnd_ui_not_postwar_allegiance_answered_tt NOT = { has_variable = nesnd_postwar_allegiance_answered } }
+    c:USM ?= { nesnd_current_rebel_winner = yes }
+    OR = { is_subject = no is_subject_of = c:USM }
+    NOT = { has_war_with = c:USM }
+}
+nesnd_postwar_choice_still_valid = {
+    nesnd_postwar_allegiance_eligible = yes
+    exists = scope:usm_rebel_winner
+    scope:usm_rebel_winner = { nesnd_current_rebel_winner = yes }
+}
+# Character scope. An existing foreign ruler cannot be taken by a restoration option.
+nesnd_ming_claimant_available = {
+    is_character_alive = yes
+    exists = owner
+    owner = { is_country_alive = yes }
+    OR = { owner = root is_ruler_of_own_country = no }
+}
+
+# nesnd_south_tilt.txt
+# Political balance of the Wu subjects. -100 loyal to Ming (against Wu) ... +100 loyal to Wu.
+# Country scope unless noted. nesnd_tilt_value mirrors the journal bar once a month.
+nesnd_tilt_member = { custom_tooltip = { text = nesnd_ui_tilt_enrolled_tt has_variable = nesnd_tilt_enrolled } is_country_alive = yes }
+nesnd_tilt_zone_ming = { nesnd_tilt_now <= -12 }
+nesnd_tilt_zone_wu = { nesnd_tilt_now >= 12 }
+nesnd_tilt_zone_neutral = { nesnd_tilt_now > -12 nesnd_tilt_now < 12 }
+nesnd_tilt_mainland = { OR = { c:SIH ?= this c:HNA ?= this c:GNG ?= this } }
+# Subjects governed through Chinese institutions (provinces, commissions): they get the fiscal, garrison and
+# examination events. The kingdoms and sultanates get only the envoy and the disaster event.
+nesnd_tilt_chinese_admin = { OR = { nesnd_tilt_mainland = yes c:PHI ?= this c:YN1 ?= this c:DEI ?= this } }
+# Shu, Chu or Huai should arm (AI): while the succession dispute is open and it leans to the Ming house, or while it is
+# at war with Wu. Not in default. Read by ai_strategy_nesnd_south_muster (barracks weight, army size ×2).
+nesnd_south_muster_ai = {
+    nesnd_tilt_mainland = yes
+    NOT = { in_default = yes }
+    OR = {
+        AND = {
+            nesnd_tilt_member = yes
+            nesnd_tilt_zone_ming = yes
+            NOT = { has_global_variable = usm_civilwar_occured }
+            c:USM ?= { has_variable = nesnd_tilt_month NOT = { has_variable = nesnd_south_resolved } }
+        }
+        trigger_if = { limit = { exists = c:USM } has_war_with = c:USM }
+        trigger_else = { always = no }
+    }
+}
+# The player or AI court sides with the Ming house (1) or with the Zheng (2).
+nesnd_tilt_court_ming = { c:USM ?= { nesnd_board_stance_value = 1 } }
+# Wu scope. Nobody is left to raise the banner: no province has risen, and none of Shu, Chu and Huai is still a subject.
+nesnd_tilt_no_rebel_left = {
+    NOT = { any_country = { is_country_alive = yes has_variable = usm_opposition_country } }
+    NOT = { any_country = { nesnd_tilt_member = yes nesnd_tilt_mainland = yes is_subject_of = c:USM } }
+}
+nesnd_tilt_group_indo = { nesnd_tilt_member = yes OR = { c:BUR ?= this c:DAI ?= this c:SIA ?= this c:CHP ?= this c:CMI ?= this c:LUA ?= this c:CAM ?= this } }
+nesnd_tilt_group_nus = { nesnd_tilt_member = yes OR = { c:BRU ?= this c:BLG ?= this c:LAN ?= this c:JMB ?= this c:SAK ?= this c:ACE ?= this c:SRK ?= this c:YOG ?= this c:BAL ?= this c:BNJ ?= this c:KTI ?= this } }
+
+# nesnd_south_timing.txt
+
+nesnd_chen_case_concluded = {
+	NOT = {
+		has_variable = nesnd_chen_case_pending_death
+	}
+	OR = {
+		has_variable = nesnd_assassination_resolved
+		NOT = {
+			nesnd_chen_present = yes
+		}
+	}
+}

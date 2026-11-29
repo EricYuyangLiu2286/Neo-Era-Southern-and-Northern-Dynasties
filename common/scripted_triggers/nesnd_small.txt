@@ -1,0 +1,663 @@
+﻿# nesnd_small_actions.txt
+nesnd_small_can_request = {
+ trigger_if = { limit = { exists = $RECEIVER$ }
+  nesnd_small_send_ready = yes
+  save_temporary_scope_as = canon_sender
+  $RECEIVER$ = { save_temporary_scope_as = canon_partner }
+  nesnd_small_request_rules_$KIND$ = yes
+ } trigger_else = { always = no }
+}
+
+# nesnd_small_choices.txt
+# Candidates for the two choice events opened from the economy journal. The chooser is scope:small_chooser,
+# the candidate is the scope the trigger runs in. Kind 5 is the investment invitation, kind 9 the defensive pact.
+nesnd_small_can_invest = {
+    trigger_if = {
+        limit = { exists = $RECEIVER$ }
+        nesnd_small_send_ready = yes
+        save_temporary_scope_as = canon_sender
+        $RECEIVER$ = { save_temporary_scope_as = canon_partner }
+        nesnd_canon_rule_small_investment = yes
+    }
+    trigger_else = { always = no }
+}
+nesnd_small_invest_candidate = {
+    is_country_alive = yes
+    trigger_if = {
+        limit = { exists = scope:small_chooser }
+        OR = {
+            c:FRA ?= this
+            c:GBR ?= this
+            c:USM ?= this
+            c:MUG ?= this
+            c:HUS ?= this
+        }
+        NOT = { this = scope:small_chooser }
+        scope:small_chooser = {
+            nesnd_small_can_invest = { RECEIVER = prev }
+        }
+    }
+    trigger_else = { always = no }
+}
+nesnd_small_has_invest_partner = {
+    save_temporary_scope_as = small_chooser
+    custom_tooltip = {
+        text = nesnd_small_invest_available_tt
+        trigger_if = {
+            limit = { exists = scope:small_chooser }
+            OR = {
+                c:FRA ?= { nesnd_small_invest_candidate = yes }
+                c:GBR ?= { nesnd_small_invest_candidate = yes }
+                c:USM ?= { nesnd_small_invest_candidate = yes }
+                c:MUG ?= { nesnd_small_invest_candidate = yes }
+                c:HUS ?= { nesnd_small_invest_candidate = yes }
+            }
+        }
+        trigger_else = { always = no }
+    }
+}
+nesnd_small_defence_candidate = {
+    is_country_alive = yes
+    trigger_if = {
+        limit = { exists = scope:small_neighbour_requester }
+        OR = {
+            c:FRA ?= this
+            c:GBR ?= this
+            c:USM ?= this
+            c:MUG ?= this
+            c:PHI ?= this
+            c:DEI ?= this
+            c:YN1 ?= this
+            c:BUR ?= this
+            c:SIA ?= this
+            c:DAI ?= this
+            AND = {
+                is_adjacent_to_country = scope:small_neighbour_requester
+                nesnd_small_state_country = yes
+            }
+        }
+        NOT = { this = scope:small_neighbour_requester }
+        scope:small_neighbour_requester = {
+            nesnd_small_can_request = {
+                KIND = 9
+                RECEIVER = prev
+            }
+        }
+    }
+    trigger_else = { always = no }
+}
+nesnd_small_has_defence_partner = {
+    save_temporary_scope_as = small_neighbour_requester
+    custom_tooltip = {
+        text = nesnd_small_defence_available_tt
+        trigger_if = {
+            limit = { exists = scope:small_neighbour_requester }
+            OR = {
+                c:FRA ?= { nesnd_small_defence_candidate = yes }
+                c:GBR ?= { nesnd_small_defence_candidate = yes }
+                c:USM ?= { nesnd_small_defence_candidate = yes }
+                c:MUG ?= { nesnd_small_defence_candidate = yes }
+                c:PHI ?= { nesnd_small_defence_candidate = yes }
+                c:DEI ?= { nesnd_small_defence_candidate = yes }
+                c:YN1 ?= { nesnd_small_defence_candidate = yes }
+                c:BUR ?= { nesnd_small_defence_candidate = yes }
+                c:SIA ?= { nesnd_small_defence_candidate = yes }
+                c:DAI ?= { nesnd_small_defence_candidate = yes }
+                any_neighbouring_state = { owner ?= { nesnd_small_defence_candidate = yes } }
+            }
+        }
+        trigger_else = { always = no }
+    }
+}
+
+# nesnd_small_diplomacy.txt
+nesnd_small_reliable_support = {
+ save_temporary_scope_as = small_supported_country
+ trigger_if = { limit = { exists = scope:small_supported_country }
+  any_scope_treaty = { any_scope_article = {
+   trigger_if = { limit = { exists = source_country exists = target_country }
+    has_type = support_independence target_country = scope:small_supported_country
+    source_country = {
+     is_country_alive = yes in_default = no has_revolution = no army_size >= scope:small_supported_country.nesnd_small_support_army_min
+     NOT = { this = scope:small_supported_country } NOT = { is_subject_of = scope:small_supported_country }
+     trigger_if = { limit = { scope:small_supported_country = { exists = overlord } } NOT = { this = scope:small_supported_country.overlord } }
+    }
+   } trigger_else = { always = no }
+  } }
+ } trigger_else = { always = no }
+}
+# Sender readiness shared by small-state requests (kinds 6, 8 and 9). Evaluated outside the sender scope so each line shows without a header.
+nesnd_small_request_common = {
+    custom_tooltip = {
+        text = nesnd_canon_pair_valid_tt
+        nesnd_canon_pair_valid = yes
+    }
+    custom_tooltip = {
+        text = nesnd_small_request_calm_tt
+        scope:canon_sender = {
+            nesnd_small_safe = yes
+            is_active_in_diplomatic_play = no
+            NOT = { is_diplomatic_play_enemy_of = scope:canon_partner }
+            nesnd_small_case_free = yes
+        }
+    }
+    custom_tooltip = {
+        text = nesnd_small_request_political_tt
+        scope:canon_sender = { nesnd_small_political = yes }
+    }
+    hidden_trigger = {
+        scope:canon_sender = {
+            exists = market.owner
+            trigger_if = {
+                limit = { has_variable = nesnd_canon_request_clock }
+                nesnd_small_request_snapshots_valid = yes
+            }
+        }
+    }
+}
+# The reply to our current request must not be blocked by its own clock/cooldown.
+nesnd_small_other_diplomacy_free = {
+    NOR = { has_variable = nesnd_india_request_clock has_variable = nesnd_external_pending has_variable = nesnd_small_market_verification has_variable = nesnd_small_market_verifying has_variable = nesnd_india_request_cooldown has_variable = nesnd_external_cooldown }
+}
+nesnd_small_send_ready = {
+    custom_tooltip = { text = nesnd_small_diplomacy_not_cooling_tt
+        nesnd_canon_request_free = yes nesnd_small_other_diplomacy_free = yes
+    }
+}
+nesnd_small_request_snapshots_valid = {
+ nesnd_small_state_country = yes
+ trigger_if = { limit = { exists = var:nesnd_small_request_overlord }
+  trigger_if = { limit = { exists = overlord } overlord = var:nesnd_small_request_overlord } trigger_else = { always = no }
+ } trigger_else = { is_subject = no }
+ trigger_if = { limit = { exists = market.owner exists = var:nesnd_small_request_market } market.owner = var:nesnd_small_request_market }
+ trigger_else = { always = no }
+}
+# Kind 6: request higher autonomy from the direct overlord.
+nesnd_small_request_rules_6 = {
+    nesnd_small_request_common = yes
+    custom_tooltip = { text = nesnd_small_request_direct_subject_tt scope:canon_sender = { is_subject = yes nesnd_small_known_subject = yes nesnd_small_direct_partner = yes } }
+    custom_tooltip = { text = nesnd_small_request_can_raise_autonomy_tt scope:canon_sender = { can_increase_autonomy = yes } }
+    custom_tooltip = { text = nesnd_small_request_liberty_75_tt scope:canon_sender = { liberty_desire >= 75 } }
+    custom_tooltip = { text = nesnd_canon_relations_0_tt scope:canon_sender = { "relations(scope:canon_partner)" >= 0 } }
+    custom_tooltip = { text = nesnd_small_request_strength_20_tt scope:canon_sender = { OR = { nesnd_small_army_ratio >= 0.2 nesnd_small_gdp_ratio >= 0.2 nesnd_small_reliable_support = yes } } }
+    trigger_if = { limit = { scope:canon_sender = { has_government_type = gov_chartered_company } }
+        custom_tooltip = { text = nesnd_small_request_company_tech_tt scope:canon_sender = { has_technology_researched = civilizing_mission } }
+    }
+    trigger_if = { limit = { scope:canon_sender = { is_subject_type = subject_type_personal_union } }
+        custom_tooltip = { text = nesnd_small_request_union_tech_tt scope:canon_sender = { has_technology_researched = nationalism } }
+    }
+    custom_tooltip = { text = nesnd_small_request_no_recent_autonomy_tt
+        scope:canon_sender = { NOT = { any_diplomatic_catalyst = { is_diplomatic_catalyst_type = catalyst_autonomy_change_imposed target = scope:canon_partner } } }
+        scope:canon_partner = { NOT = { any_diplomatic_catalyst = { is_diplomatic_catalyst_type = catalyst_autonomy_increase_requested target = scope:canon_sender } } }
+    }
+}
+# Kind 8: ask the current market owner to allow our own market.
+nesnd_small_request_rules_8 = {
+    nesnd_small_request_common = yes
+    custom_tooltip = { text = nesnd_small_request_in_partner_market_tt
+        scope:canon_sender = {
+            trigger_if = { limit = { exists = market.owner } market.owner = scope:canon_partner NOT = { market.owner = this } }
+            trigger_else = { always = no }
+        }
+    }
+    trigger_if = { limit = { scope:canon_sender = { is_subject = yes } }
+        custom_tooltip = { text = nesnd_small_request_market_subject_tt scope:canon_sender = { is_direct_subject_of = scope:canon_partner liberty_desire >= 25 } }
+    }
+    custom_tooltip = { text = nesnd_canon_relations_0_tt scope:canon_sender = { "relations(scope:canon_partner)" >= 0 } }
+    custom_tooltip = { text = nesnd_small_request_market_pact_tt scope:canon_partner = { can_create_diplomatic_pact = { target = scope:canon_sender type = grant_own_market } } }
+}
+# Kind 9: five-year defensive pact with a named power or a neighbour.
+nesnd_small_request_rules_9 = {
+    nesnd_small_request_common = yes
+    custom_tooltip = { text = nesnd_small_request_not_at_war_tt scope:canon_sender = { is_at_war = no } }
+    hidden_trigger = { scope:canon_sender = { is_subject = no } }
+    custom_tooltip = { text = nesnd_canon_relations_20_tt scope:canon_sender = { "relations(scope:canon_partner)" >= 20 } }
+    custom_tooltip = { text = nesnd_small_request_partner_free_tt scope:canon_partner = { is_subject = no is_at_war = no is_active_in_diplomatic_play = no } }
+    custom_tooltip = { text = nesnd_canon_treaty_defensive_pact_tt
+        can_create_treaty = { first_country = scope:canon_sender second_country = scope:canon_partner is_draft = no binding_period = { years = 5 } articles_to_create = { { article = defensive_pact } } }
+    }
+}
+nesnd_small_request_result = {
+    trigger_if = {
+        limit = {
+            exists = scope:canon_sender
+            exists = scope:canon_partner
+            exists = scope:canon_kind
+        }
+        scope:canon_sender = {
+            trigger_if = {
+                limit = { scope:canon_kind = 6 }
+                OR = {
+                    is_subject = no
+                    AND = {
+                        nesnd_small_high_autonomy = yes
+                        trigger_if = {
+                            limit = { has_variable = nesnd_small_request_autonomy }
+                            var:nesnd_small_request_autonomy < 2
+                        }
+                        trigger_else = { always = no }
+                    }
+                }
+            }
+            trigger_else_if = {
+                limit = { scope:canon_kind = 8 }
+                nesnd_small_owns_market = yes
+            }
+            trigger_else_if = {
+                limit = { scope:canon_kind = 9 }
+                has_treaty_defensive_pact_with = { TARGET = scope:canon_partner }
+            }
+            trigger_else = { always = no }
+        }
+    }
+    trigger_else = { always = no }
+}
+
+# nesnd_small_dispute_display.txt
+nesnd_small_dispute_reviewable = {
+    nesnd_small_state_country = yes has_revolution = no
+    NOT = { has_variable = nesnd_small_provisional }
+    has_variable = nesnd_small_episode_active has_variable = nesnd_small_episode_clock
+    NOT = { has_variable = nesnd_small_episode_choice }
+    has_variable = nesnd_small_episode_serial nesnd_small_episode_regime_valid = yes
+    nesnd_small_episode_issue_live = yes
+}
+nesnd_small_dispute_result_is = {
+    trigger_if = { limit = { has_variable = nesnd_small_episode_result } var:nesnd_small_episode_result = $VALUE$ }
+    trigger_else = { always = no }
+}
+
+# nesnd_small_event_kind.txt
+nesnd_small_is_request_kind = {
+    trigger_if = {
+        limit = { exists = scope:canon_kind }
+        OR = {
+            scope:canon_kind = 6
+            scope:canon_kind = 8
+            scope:canon_kind = 9
+        }
+    }
+    trigger_else = { always = no }
+}
+
+# nesnd_small_geographic_lineage.txt
+nesnd_small_burma = { OR = { c:BUR ?= this custom_tooltip = { text = nesnd_ui_small_burma_line_tt has_variable = nesnd_small_burma_line } } }
+nesnd_small_siam = { OR = { c:SIA ?= this custom_tooltip = { text = nesnd_ui_small_siam_line_tt has_variable = nesnd_small_siam_line } } }
+
+# nesnd_small_neighbours.txt
+nesnd_small_neighbour_candidate = {
+ trigger_if = { limit = { exists = scope:small_neighbour_requester }
+  is_adjacent_to_country = scope:small_neighbour_requester nesnd_small_state_country = yes
+  scope:small_neighbour_requester = { nesnd_small_can_request = { KIND = 9 RECEIVER = prev } }
+ } trigger_else = { always = no }
+}
+nesnd_small_market_event_valid = {
+ trigger_if = { limit = { exists = scope:canon_serial has_variable = nesnd_small_verification_serial }
+  has_variable = nesnd_small_market_verifying var:nesnd_small_verification_serial = scope:canon_serial
+ } trigger_else = { always = no }
+}
+
+# nesnd_small_politics.txt
+nesnd_small_land_issue = { has_technology_researched = enclosure pop_type_percent_country = { target = pop_type:peasants value > 0.25 } OR = { has_law = law_type:law_serfdom has_law = law_type:law_tenant_farmers has_law = law_type:law_debt_slavery } nesnd_small_land_population > 0 any_political_movement = { is_political_movement_type = movement_land_reform } }
+nesnd_small_labor_issue = { has_technology_researched = labor_movement has_law = law_type:law_no_workers_rights nesnd_small_labor_population > 0 any_political_movement = { is_political_movement_type = movement_labor } }
+nesnd_small_representation_issue = { OR = { has_law = law_type:law_hindu_caste_enforced has_law = law_type:law_hindu_caste_codified has_law = law_type:law_autocracy has_law = law_type:law_oligarchy } OR = { AND = { has_technology_researched = democracy any_political_movement = { is_political_movement_type = movement_liberal } } AND = { has_technology_researched = egalitarianism any_political_movement = { is_political_movement_type = movement_radical } } } }
+nesnd_small_episode_issue_live = {
+    trigger_if = { limit = { has_variable = nesnd_small_episode_issue }
+        trigger_if = { limit = { var:nesnd_small_episode_issue = 1 } nesnd_small_land_issue = yes }
+        trigger_else_if = { limit = { var:nesnd_small_episode_issue = 2 } nesnd_small_labor_issue = yes }
+        trigger_else = { nesnd_small_representation_issue = yes }
+    }
+    trigger_else = { always = no }
+}
+nesnd_small_episode_valid = {
+ trigger_if = { limit = { exists = scope:small_episode_serial exists = scope:small_episode_regime }
+  nesnd_small_state_country = yes has_revolution = no custom_tooltip = { text = nesnd_ui_not_small_provisional_tt NOT = { has_variable = nesnd_small_provisional } }
+  custom_tooltip = { text = nesnd_ui_small_episode_active_tt has_variable = nesnd_small_episode_active } custom_tooltip = { text = nesnd_ui_small_episode_clock_tt has_variable = nesnd_small_episode_clock } custom_tooltip = { text = nesnd_ui_not_small_episode_choice_tt NOT = { has_variable = nesnd_small_episode_choice } }
+  nesnd_small_episode_serial = scope:small_episode_serial nesnd_canon_regime = scope:small_episode_regime
+  nesnd_small_episode_issue_live = yes
+ } trigger_else = { always = no }
+}
+nesnd_small_episode_choice_is = {
+ trigger_if = { limit = { has_variable = nesnd_small_episode_choice } var:nesnd_small_episode_choice = $VALUE$ }
+ trigger_else = { always = no }
+}
+nesnd_small_episode_issue_is = {
+ trigger_if = { limit = { has_variable = nesnd_small_episode_issue } custom_tooltip = { text = nesnd_ui_dispute_$VALUE$_tt var:nesnd_small_episode_issue = $VALUE$ } }
+ trigger_else = { always = no }
+}
+nesnd_small_promised_law = {
+    trigger_if = { limit = { has_variable = nesnd_small_promise }
+        trigger_if = { limit = { var:nesnd_small_promise = 1 } OR = { has_law_or_variant = law_type:law_peasant_proprietorship has_law = law_type:law_commercialized_agriculture has_law = law_type:law_collectivized_agriculture } }
+        trigger_else_if = { limit = { var:nesnd_small_promise = 2 } has_law = law_type:law_slavery_banned }
+        trigger_else_if = { limit = { var:nesnd_small_promise = 3 } OR = { has_law = law_type:law_regulatory_bodies has_law = law_type:law_worker_protections } }
+        trigger_else_if = { limit = { var:nesnd_small_promise = 4 } OR = { has_law = law_type:law_hindu_caste_not_enforced has_law = law_type:law_affirmative_action } }
+        trigger_else = { OR = { has_law_or_variant = law_type:law_wealth_voting has_law = law_type:law_census_voting has_law = law_type:law_universal_suffrage } }
+    }
+    trigger_else = { always = no }
+}
+nesnd_small_organised_movement = {
+    trigger_if = { limit = { owner = { has_variable = nesnd_small_episode_issue } }
+        trigger_if = { limit = { owner.var:nesnd_small_episode_issue = 1 } is_political_movement_type = movement_land_reform }
+        trigger_else_if = { limit = { owner.var:nesnd_small_episode_issue = 2 } is_political_movement_type = movement_labor }
+        trigger_else = { OR = { is_political_movement_type = movement_liberal is_political_movement_type = movement_radical } }
+    }
+    trigger_else = { always = no }
+}
+
+# nesnd_small_records.txt
+nesnd_small_investment_eligible = {
+    custom_tooltip = { text = nesnd_small_no_emergency_tt
+        has_revolution = no NOT = { has_variable = nesnd_small_provisional }
+    }
+    nesnd_small_case_free = yes
+}
+
+# nesnd_small_reference_guards.txt
+nesnd_small_owns_market = { trigger_if = { limit = { exists = market.owner } market.owner = this } trigger_else = { always = no } }
+nesnd_small_external_market = { trigger_if = { limit = { exists = market.owner } NOT = { market.owner = this } market.owner = { is_country_alive = yes } } trigger_else = { always = no } }
+nesnd_small_policy_market_valid = {
+ trigger_if = { limit = { exists = var:nesnd_small_policy_market exists = market.owner }
+  var:nesnd_small_policy_market = { is_country_alive = yes }
+  market.owner = var:nesnd_small_policy_market NOT = { market.owner = this }
+ }
+ trigger_else = { always = no }
+}
+nesnd_small_episode_regime_valid = {
+ trigger_if = { limit = { has_variable = nesnd_small_episode_regime } nesnd_canon_regime = var:nesnd_small_episode_regime }
+ trigger_else = { always = no }
+}
+
+# nesnd_small_request_partner.txt
+nesnd_small_direct_partner = {
+ trigger_if = { limit = { exists = overlord exists = scope:canon_partner } overlord = scope:canon_partner }
+ trigger_else = { always = no }
+}
+
+# nesnd_small_states.txt
+# B2: country identity, actual direct territory and four independent record layers.
+nesnd_small_southern_identity = {
+    OR = {
+        c:ACE ?= this
+        c:BAL ?= this
+        c:BRU ?= this
+        c:BLG ?= this
+        c:LAN ?= this
+        c:JMB ?= this
+        c:SAK ?= this
+        c:SRK ?= this
+        c:YOG ?= this
+        c:BNJ ?= this
+        c:KTI ?= this
+        c:TID ?= this
+        c:PON ?= this
+        c:SEL ?= this
+        c:PRK ?= this
+        c:SMB ?= this
+        c:STG ?= this
+        c:JOH ?= this
+        c:MGD ?= this
+        c:SUL ?= this
+        c:LUA ?= this
+        c:CMI ?= this
+        c:CHP ?= this
+        c:CAM ?= this
+        c:PHI ?= this
+        c:DEI ?= this
+        c:YN1 ?= this
+        nesnd_small_burma = yes
+        nesnd_small_siam = yes
+        c:DAI ?= this
+        custom_tooltip = {
+            text = nesnd_ui_small_southern_line_tt
+            has_variable = nesnd_small_southern_line
+        }
+    }
+}
+
+nesnd_small_far_south = {
+    OR = {
+        c:YN1 ?= this
+        custom_tooltip = {
+            text = nesnd_ui_small_far_south_line_tt
+            has_variable = nesnd_small_far_south_line
+        }
+    }
+}
+
+nesnd_small_territory = {
+    OR = {
+        nesnd_india_prince = yes
+        AND = {
+            has_variable = nesnd_small_indian_line
+            any_scope_state = { state_population > 0 nesnd_india_state = yes }
+        }
+        AND = {
+            nesnd_small_southern_identity = yes
+            any_scope_state = {
+                state_population > 0
+                OR = { region = sr:region_indochina region = sr:region_indonesia }
+            }
+        }
+        AND = {
+            nesnd_small_far_south = yes
+            any_scope_state = { state_population > 0 region = sr:region_oceania }
+        }
+    }
+}
+
+nesnd_small_state_country = {
+    hidden_trigger = {
+        is_country_alive = yes
+        NOT = {
+            is_country_type = decentralized
+        }
+        NOR = {
+            has_variable = nesnd_india_revolt_actor
+            has_variable = nesnd_india_imperial_line
+            c:MUG ?= this
+            c:BHT ?= this
+            c:DRA ?= this
+            c:TZ1 ?= this
+            c:YU1 ?= this
+        }
+        OR = {
+            nesnd_india_prince = yes
+            nesnd_small_southern_identity = yes
+            has_variable = nesnd_small_indian_line
+        }
+        nesnd_small_territory = yes
+    }
+}
+
+nesnd_small_safe = {
+    hidden_trigger = {
+        nesnd_small_state_country = yes
+        NOT = {
+            has_variable = nesnd_small_provisional
+        }
+    }
+    in_default = no
+    net_fixed_income >= 0
+    has_revolution = no
+}
+
+nesnd_small_case_free = {
+    custom_tooltip = {
+        text = nesnd_small_no_regional_crisis_tt
+        NOT = {
+            any_scope_state = {
+                nesnd_india_uprising_land = yes
+                state_region = {
+                    nesnd_india_subcontinent_region = yes
+                    OR = {
+                        nesnd_india_case_stage_value = 1
+                        nesnd_india_case_stage_value = 2
+                        nesnd_india_case_stage_value = 3
+                    }
+                }
+            }
+        }
+    }
+}
+
+nesnd_small_political = {
+    government_legitimacy >= 50
+    OR = {
+        ig:ig_landowners = {
+            is_in_government = yes
+        }
+        ig:ig_industrialists = {
+            is_in_government = yes
+        }
+        ig:ig_intelligentsia = {
+            is_in_government = yes
+        }
+        ig:ig_armed_forces = {
+            is_in_government = yes
+        }
+    }
+}
+
+nesnd_small_high_autonomy = {
+    is_subject = yes
+    OR = {
+        is_subject_type = subject_type_protectorate
+        is_subject_type = subject_type_tributary
+        is_subject_type = subject_type_dominion
+        is_subject_type = subject_type_personal_union
+        is_subject_type = subject_type_chartered_company
+    }
+}
+
+nesnd_small_known_subject = {
+    OR = {
+        nesnd_small_high_autonomy = yes
+        is_subject_type = subject_type_puppet
+        is_subject_type = subject_type_vassal
+        is_subject_type = subject_type_colony
+        is_subject_type = subject_type_crown_land
+    }
+}
+
+# A prince of India or a country on the Indian line. Decides the name of the economy journal and its reward.
+nesnd_small_prince_line = {
+    OR = {
+        nesnd_india_prince = yes
+        has_variable = nesnd_small_indian_line
+    }
+}
+
+nesnd_small_profitable_building = {
+    occupancy >= 0.75
+    weekly_profit > 0
+    is_subsidized = no
+    nesnd_small_production_type = yes
+    trigger_if = {
+        limit = {
+            owner = {
+                has_modifier = nesnd_small_own_market
+            }
+        }
+        building_has_goods_shortage = no
+    }
+}
+
+# The three conditions the economy bar counts month by month. The journal outcome repeats them with their own tooltips.
+nesnd_small_economy_qualified = {
+    in_default = no
+    nesnd_small_transport >= 0.75
+    nesnd_small_production >= nesnd_small_scale
+}
+
+nesnd_small_type_agro = {
+    OR = {
+        is_building_type = building_rye_farm
+        is_building_type = building_wheat_farm
+        is_building_type = building_rice_farm
+        is_building_type = building_maize_farm
+        is_building_type = building_millet_farm
+        is_building_type = building_livestock_ranch
+        is_building_type = building_vineyard
+        is_building_type = building_coffee_plantation
+        is_building_type = building_cotton_plantation
+        is_building_type = building_dye_plantation
+        is_building_type = building_opium_plantation
+        is_building_type = building_tea_plantation
+        is_building_type = building_tobacco_plantation
+        is_building_type = building_sugar_plantation
+        is_building_type = building_banana_plantation
+        is_building_type = building_silk_plantation
+    }
+}
+
+nesnd_small_type_mine = {
+    OR = {
+        is_building_type = building_coal_mine
+        is_building_type = building_iron_mine
+        is_building_type = building_lead_mine
+        is_building_type = building_sulfur_mine
+        is_building_type = building_gold_mine
+    }
+}
+
+nesnd_small_type_forest = {
+    OR = {
+        is_building_type = building_logging_camp
+        is_building_type = building_fishing_wharf
+    }
+}
+
+nesnd_small_type_manufacture = {
+    OR = {
+        is_building_type = building_food_industry
+        is_building_type = building_textile_mill
+        is_building_type = building_furniture_manufactory
+        is_building_type = building_glassworks
+        is_building_type = building_tooling_workshop
+        is_building_type = building_paper_mill
+        is_building_type = building_chemical_plant
+        is_building_type = building_explosives_factory
+        is_building_type = building_synthetics_plant
+        is_building_type = building_steel_mill
+        is_building_type = building_motor_industry
+        is_building_type = building_shipyard
+        is_building_type = building_automotive_industry
+        is_building_type = building_electrics_industry
+        is_building_type = building_arms_industry
+        is_building_type = building_artillery_foundry
+        is_building_type = building_munition_plant
+    }
+}
+
+nesnd_small_production_type = {
+    OR = {
+        nesnd_small_type_agro = yes
+        nesnd_small_type_mine = yes
+        nesnd_small_type_forest = yes
+        nesnd_small_type_manufacture = yes
+    }
+}
+
+nesnd_small_can_focus_industry = {
+    NOT = {
+        has_law_or_variant = law_type:law_traditionalism
+    }
+    authority > 0
+    NOT = {
+        has_modifier = nesnd_small_construction_mobilization
+    }
+}
+
+# nesnd_small_verification.txt
+nesnd_small_market_verification_valid = {
+ trigger_if = { limit = { exists = var:nesnd_small_verification_partner has_variable = nesnd_small_verification_regime has_variable = nesnd_small_verification_partner_regime }
+  nesnd_small_state_country = yes has_revolution = no nesnd_canon_regime = var:nesnd_small_verification_regime
+  save_temporary_scope_as = small_verifying_country
+  var:nesnd_small_verification_partner = { is_country_alive = yes nesnd_canon_regime = scope:small_verifying_country.var:nesnd_small_verification_partner_regime }
+  NOT = { has_war_with = var:nesnd_small_verification_partner }
+  trigger_if = { limit = { exists = var:nesnd_small_verification_overlord }
+   trigger_if = { limit = { exists = overlord } overlord = var:nesnd_small_verification_overlord } trigger_else = { always = no }
+  } trigger_else = { is_subject = no }
+  has_diplomatic_pact = { who = var:nesnd_small_verification_partner type = grant_own_market is_initiator = no }
+ } trigger_else = { always = no }
+}

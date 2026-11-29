@@ -1,4 +1,5 @@
-﻿# Must be called in JAP. Existing foreign-owned state intersections are never selected.
+﻿# nesnd_japan.txt
+# Must be called in JAP. Existing foreign-owned state intersections are never selected.
 nesnd_partition_japan = {
     set_variable = nesnd_jp_managed
     if = {
@@ -946,4 +947,476 @@ nesnd_eastern_expedition_open = {
 nesnd_eastern_expedition_concluded = {
     s:STATE_KYUSHU = { remove_claim = c:JAP }
     s:STATE_SHIKOKU = { remove_claim = c:JAP }
+}
+
+# nesnd_japan_lin_regency.txt
+# USM scope. Native recovery and expedition partition share this completion path.
+nesnd_japan_lin_clear_pending = {
+    remove_variable = nesnd_japan_lin_pending_officer
+    remove_variable = nesnd_japan_lin_pending_country
+    remove_variable = nesnd_japan_lin_pending_previous_ruler
+}
+
+nesnd_japan_lin_try_appoint = {
+    if = { limit = {
+            OR = {
+                has_variable = nesnd_japan_lin_pending_officer
+                has_variable = nesnd_japan_lin_pending_country
+            }
+            NOT = { nesnd_japan_lin_pending_identity_valid = yes }
+        }
+        nesnd_japan_lin_clear_pending = yes
+    }
+    if = { limit = { nesnd_japan_lin_can_be_appointed = yes }
+        c:JIM ?= { nesnd_jp_capture_court = yes }
+        clear_saved_scope = nesnd_japan_lin_candidate
+        clear_saved_scope = nesnd_japan_lin_recipient
+        clear_saved_scope = nesnd_japan_lin_previous_ruler
+        if = { limit = { NOT = { nesnd_japan_lin_pending_identity_valid = yes } }
+            random_scope_character = {
+                limit = { nesnd_japan_lin_candidate_eligible = yes }
+                save_scope_as = nesnd_japan_lin_candidate
+            }
+            if = { limit = {
+                    exists = scope:nesnd_japan_lin_candidate
+                    scope:nesnd_japan_lin_candidate ?= { nesnd_japan_lin_candidate_eligible = yes }
+                }
+                set_variable = { name = nesnd_japan_lin_pending_officer value = scope:nesnd_japan_lin_candidate }
+                set_variable = { name = nesnd_japan_lin_pending_country value = c:JIM }
+                remove_variable = nesnd_japan_lin_pending_previous_ruler
+                c:JIM = { ruler ?= { save_scope_as = nesnd_japan_lin_previous_ruler } }
+                if = { limit = { exists = scope:nesnd_japan_lin_previous_ruler }
+                    set_variable = { name = nesnd_japan_lin_pending_previous_ruler value = scope:nesnd_japan_lin_previous_ruler }
+                }
+            }
+        }
+        if = { limit = {
+                nesnd_japan_lin_pending_identity_valid = yes
+                nesnd_japan_lin_realm_ready = yes
+            }
+            var:nesnd_japan_lin_pending_officer = { save_scope_as = nesnd_japan_lin_candidate }
+            var:nesnd_japan_lin_pending_country = { save_scope_as = nesnd_japan_lin_recipient }
+            if = { limit = { hidden_trigger = { exists = var:nesnd_japan_lin_pending_previous_ruler } }
+                var:nesnd_japan_lin_pending_previous_ruler ?= { save_scope_as = nesnd_japan_lin_previous_ruler }
+            }
+            # Retry transfer only while the exact captured person still belongs to USM.
+            if = { limit = { scope:nesnd_japan_lin_candidate ?= { owner = c:USM } }
+                scope:nesnd_japan_lin_candidate = { transfer_character = scope:nesnd_japan_lin_recipient }
+            }
+            if = { limit = {
+                    nesnd_japan_lin_pending_identity_valid = yes
+                    nesnd_japan_lin_realm_ready = yes
+                    scope:nesnd_japan_lin_candidate ?= {
+                        is_character_alive = yes
+                        owner = scope:nesnd_japan_lin_recipient
+                        is_in_exile_pool = no
+                        is_heir_of_own_country = no
+                    }
+                }
+                if = { limit = { scope:nesnd_japan_lin_candidate = { is_ruler_of_own_country = no } }
+                    scope:nesnd_japan_lin_candidate = { set_character_as_ruler = yes }
+                }
+                if = { limit = {
+                        scope:nesnd_japan_lin_candidate ?= {
+                            is_character_alive = yes
+                            owner = scope:nesnd_japan_lin_recipient
+                            is_ruler_of_own_country = yes
+                        }
+                    }
+                    scope:nesnd_japan_lin_recipient = { nesnd_jp_establish_regency = yes }
+                    scope:nesnd_japan_lin_candidate = { set_variable = nesnd_japan_lin_commissioned }
+                    set_variable = nesnd_japan_lin_commission_completed
+                    set_variable = { name = nesnd_japan_lin_regency_country value = scope:nesnd_japan_lin_recipient }
+                    set_variable = { name = nesnd_japan_lin_commissioned_officer value = scope:nesnd_japan_lin_candidate }
+                    scope:nesnd_japan_lin_recipient = {
+                        set_variable = nesnd_japan_lin_regency_appointed
+                        set_variable = nesnd_japan_lin_regency_active
+                        set_variable = { name = nesnd_japan_lin_regent value = scope:nesnd_japan_lin_candidate }
+                        if = { limit = { exists = scope:nesnd_japan_lin_previous_ruler }
+                            set_variable = { name = nesnd_japan_lin_previous_ruler value = scope:nesnd_japan_lin_previous_ruler }
+                        }
+                    }
+                    nesnd_japan_lin_clear_pending = yes
+                }
+            }
+        }
+    }
+}
+
+# Recipient scope: revoke only this module's commission, never change ruler,
+# country, law, identity or succession. The appointment-once marker is retained.
+nesnd_japan_lin_clear_recipient = {
+    if = {
+        limit = { exists = var:nesnd_japan_lin_regent }
+        var:nesnd_japan_lin_regent ?= { remove_variable = nesnd_japan_lin_commissioned }
+    }
+    remove_variable = nesnd_japan_lin_regency_active
+    remove_variable = nesnd_japan_lin_regent
+    remove_variable = nesnd_japan_lin_previous_ruler
+}
+
+# Sponsor scope: exact stored recipient; do not find or seize a replacement tag.
+nesnd_japan_lin_maintain_commission = {
+    if = {
+        limit = {
+            c:USM ?= this
+            has_variable = nesnd_japan_lin_regency_country
+            NOT = {
+                exists = var:nesnd_japan_lin_regency_country
+                var:nesnd_japan_lin_regency_country ?= { nesnd_japan_lin_regency_is_active = yes }
+            }
+        }
+        var:nesnd_japan_lin_regency_country ?= { nesnd_japan_lin_clear_recipient = yes }
+        remove_variable = nesnd_japan_lin_regency_country
+        remove_variable = nesnd_japan_lin_commissioned_officer
+    }
+}
+
+# nesnd_japan_recovery.txt
+nesnd_japan_capture_territory = {
+    if = {
+        limit = {
+            c:JAP ?= {
+                is_country_alive = yes
+                NOT = {
+                    has_variable = nesnd_japan_recovery_created
+                }
+            }
+            NOT = {
+                has_global_variable = nesnd_japan_partitioned
+            }
+        }
+        every_country = {
+            every_scope_state = {
+                limit = {
+                    hidden_trigger = { has_variable = nesnd_japan_before_annex }
+                }
+                remove_variable = nesnd_japan_before_annex
+            }
+        }
+        c:JAP = {
+            every_scope_state = {
+                set_variable = nesnd_japan_before_annex
+            }
+        }
+    }
+}
+
+# Close the current one-shot disposition; no automatic retry is queued.
+nesnd_japan_recovery_close_request = {
+    remove_variable = nesnd_japan_recovery_pending
+    remove_variable = nesnd_japan_recovery_queued
+}
+nesnd_japan_recovery_request = {
+    # The queued event owns this request until it finishes; do not unlock it early.
+    if = {
+        limit = { NOT = { has_variable = nesnd_japan_recovery_queued } }
+        if = {
+            limit = {
+                c:USM ?= this
+                is_country_alive = yes
+                has_variable = tag_WUU_var
+                has_variable = nesnd_japan_recovery_pending
+                NOT = { has_global_variable = nesnd_japan_partitioned }
+            }
+            set_variable = nesnd_japan_recovery_queued
+            trigger_event = { id = nesnd_japan_recovery.1 days = 1 }
+        }
+        else = { nesnd_japan_recovery_close_request = yes }
+    }
+}
+
+nesnd_japan_recovery_init_identity = {
+    nesnd_jp_new_realm = yes
+    remove_variable = tag_WUU_var
+    remove_variable = nesnd_ming_court
+    remove_variable = ce_usm_restoration_of_ming_var
+    remove_variable = ce_usm_republican_revolution_tag
+    remove_variable = usm_rebel_winner_of_the_civil_war
+    remove_variable = usm_government_winner_civilwar
+    remove_variable = nesnd_japan_unity_entered
+    remove_variable = nesnd_japan_unified
+    remove_variable = emperor_var
+    save_scope_as = nesnd_japan_new_country
+    add_primary_culture = cu:japanese
+    add_primary_culture = cu:nesnd_jp_saigoku
+    every_primary_culture = {
+        limit = {
+            NOR = {
+                this = cu:japanese
+                this = cu:nesnd_jp_saigoku
+            }
+        }
+        save_scope_as = nesnd_japan_inherited_culture
+        scope:nesnd_japan_new_country = {
+            remove_primary_culture = scope:nesnd_japan_inherited_culture
+        }
+    }
+    activate_law = law_type:law_monarchy
+    activate_law = law_type:law_autocracy
+    set_variable = nesnd_japan_recovery_created
+}
+
+nesnd_japan_recovery_commit = {
+    if = {
+        limit = {
+            has_global_variable = nesnd_japan_partitioned
+        }
+        remove_variable = nesnd_japan_recovery_pending
+
+    }
+    if = {
+        limit = {
+            nesnd_japan_recovery_safe_context = yes
+        }
+        if = {
+            limit = {
+                NOT = {
+                    c:JAP ?= {
+                        is_country_alive = yes
+                    }
+                }
+                nesnd_japan_recovery_anchor_states = yes
+            }
+            clear_saved_scope = nesnd_recovery_toyotomi
+            clear_saved_scope = nesnd_recovery_tokugawa
+            clear_saved_scope = nesnd_recovery_yamato
+            if = {
+                limit = {
+                    any_scope_character = {
+                        nesnd_character_of_dynasty = { HOUSE = house_toyotomi }
+                        is_character_alive = yes
+                        is_ruler_of_own_country = no
+                        is_heir_of_own_country = no
+                        is_in_exile_pool = no
+                    }
+                }
+                random_scope_character = {
+                    limit = {
+                        nesnd_character_of_dynasty = { HOUSE = house_toyotomi }
+                        is_character_alive = yes
+                        is_ruler_of_own_country = no
+                        is_heir_of_own_country = no
+                        is_in_exile_pool = no
+                    }
+                    save_scope_as = nesnd_recovery_toyotomi
+                }
+            }
+            if = {
+                limit = {
+                    any_scope_character = {
+                        nesnd_character_of_dynasty = { HOUSE = house_tokugawa }
+                        is_character_alive = yes
+                        is_ruler_of_own_country = no
+                        is_heir_of_own_country = no
+                        is_in_exile_pool = no
+                    }
+                }
+                random_scope_character = {
+                    limit = {
+                        nesnd_character_of_dynasty = { HOUSE = house_tokugawa }
+                        is_character_alive = yes
+                        is_ruler_of_own_country = no
+                        is_heir_of_own_country = no
+                        is_in_exile_pool = no
+                    }
+                    save_scope_as = nesnd_recovery_tokugawa
+                }
+            }
+            if = {
+                limit = {
+                    any_scope_character = {
+                        nesnd_character_of_dynasty = { HOUSE = house_yamato }
+                        is_character_alive = yes
+                        is_ruler_of_own_country = no
+                        is_heir_of_own_country = no
+                        is_in_exile_pool = no
+                    }
+                }
+                random_scope_character = {
+                    limit = {
+                        nesnd_character_of_dynasty = { HOUSE = house_yamato }
+                        is_character_alive = yes
+                        is_ruler_of_own_country = no
+                        is_heir_of_own_country = no
+                        is_in_exile_pool = no
+                    }
+                    save_scope_as = nesnd_recovery_yamato
+                }
+            }
+            create_country = {
+                tag = JAP
+                origin = c:USM
+                state = s:STATE_CHUGOKU.region_state:USM
+                on_created = {
+                    nesnd_japan_recovery_init_identity = yes
+                    set_capital = STATE_CHUGOKU
+                    set_variable = nesnd_toyotomi_remnant
+                    if = {
+                        limit = {
+                            exists = scope:nesnd_recovery_toyotomi
+                            scope:nesnd_recovery_toyotomi = {
+                                is_character_alive = yes
+                                owner = c:USM
+                                is_ruler_of_own_country = no
+                                is_heir_of_own_country = no
+                            }
+                        }
+                        scope:nesnd_recovery_toyotomi = {
+                            transfer_character = c:JAP
+                            set_character_as_ruler = yes
+                        }
+                    }
+                    else = {
+                        create_character = {
+                            culture = cu:japanese
+                            age = 30
+                            ruler = yes
+                            interest_group = ig_landowners
+                            ideology = ideology_moderate
+                            on_created = {
+                                set_variable = house_toyotomi set_variable = { name = dynasty_var value = flag:house_toyotomi } set_variable = { name = dynasty_var value = flag:house_toyotomi }
+                            }
+                        }
+                    }
+                    if = {
+                        limit = {
+                            exists = scope:nesnd_recovery_tokugawa
+                            scope:nesnd_recovery_tokugawa = {
+                                is_character_alive = yes
+                                owner = c:USM
+                                is_ruler_of_own_country = no
+                                is_heir_of_own_country = no
+                            }
+                        }
+                        scope:nesnd_recovery_tokugawa = {
+                            transfer_character = c:JAP
+                        }
+                    }
+                    if = {
+                        limit = {
+                            exists = scope:nesnd_recovery_yamato
+                            scope:nesnd_recovery_yamato = {
+                                is_character_alive = yes
+                                owner = c:USM
+                                is_ruler_of_own_country = no
+                                is_heir_of_own_country = no
+                            }
+                        }
+                        scope:nesnd_recovery_yamato = {
+                            transfer_character = c:JAP
+                        }
+                    }
+                }
+            }
+        }
+        if = {
+            limit = {
+                c:JAP ?= {
+                    is_country_alive = yes
+                    has_variable = nesnd_japan_recovery_created
+                }
+            }
+            every_scope_state = {
+                limit = {
+                    controller = owner
+                    NOR = {
+                        state_region = s:STATE_KYUSHU
+                        state_region = s:STATE_SHIKOKU
+                    }
+                    OR = {
+                        has_variable = nesnd_japan_before_annex
+                        state_region = s:STATE_KANTO
+                        state_region = s:STATE_KYOTO
+                        state_region = s:STATE_KANSAI
+                        state_region = s:STATE_CHUGOKU
+                        state_region = s:STATE_TOHOKU
+                        state_region = s:STATE_TOKAI
+                        state_region = s:STATE_HOKUSHINETSU
+                        state_region = s:STATE_HOKKAIDO
+                    }
+                }
+                set_state_owner = c:JAP
+            }
+            c:JAP = {
+                nesnd_partition_japan = yes
+            }
+        }
+        if = {
+            limit = {
+                has_global_variable = nesnd_japan_partitioned
+            }
+            remove_variable = nesnd_japan_recovery_pending
+
+        }
+
+    }
+
+}
+
+nesnd_japan_register_annex_target = {
+    if = {
+        limit = {
+            c:USM ?= this
+            is_country_alive = yes
+            has_variable = tag_WUU_var
+            NOT = {
+                has_global_variable = nesnd_japan_partitioned
+            }
+            c:JAP ?= {
+                is_country_alive = yes
+                NOT = {
+                    has_variable = nesnd_japan_recovery_created
+                }
+            }
+        }
+        set_variable = {
+            name = nesnd_japan_annex_expected_country
+            value = c:JAP
+        }
+        nesnd_japan_capture_territory = yes
+    }
+}
+
+nesnd_japan_confirm_native_annex = {
+    if = {
+        limit = {
+            c:USM ?= this
+            is_country_alive = yes
+            has_variable = tag_WUU_var
+            NOT = {
+                has_global_variable = nesnd_japan_partitioned
+            }
+            hidden_trigger = { exists = var:nesnd_japan_jingnan_play }
+            scope:diplomatic_play ?= var:nesnd_japan_jingnan_play
+            exists = scope:nesnd_japan_annex_callback_target
+            hidden_trigger = { exists = var:nesnd_japan_annex_expected_country }
+            scope:nesnd_japan_annex_callback_target = var:nesnd_japan_annex_expected_country
+            NOT = {
+                c:JAP ?= {
+                    is_country_alive = yes
+                }
+            }
+        }
+        set_variable = nesnd_japan_recovery_pending
+        remove_variable = nesnd_japan_annex_expected_country
+        nesnd_japan_recovery_request = yes
+    }
+}
+
+nesnd_japan_clear_unused_registration = {
+    if = {
+        limit = {
+            c:USM ?= this
+            has_variable = nesnd_japan_annex_expected_country
+            NOT = {
+                has_variable = nesnd_japan_recovery_pending
+            }
+            c:JAP ?= {
+                is_country_alive = yes
+            }
+            NOT = { nesnd_japan_fighting_jingnan = yes }
+        }
+        remove_variable = nesnd_japan_annex_expected_country
+    }
 }

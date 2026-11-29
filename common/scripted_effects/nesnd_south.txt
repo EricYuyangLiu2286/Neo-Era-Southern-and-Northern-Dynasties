@@ -1,0 +1,2289 @@
+﻿# nesnd_south_accords.txt
+nesnd_south_withdraw_accord = {
+    remove_variable = nesnd_south_accord_active
+    remove_variable = nesnd_south_accepts_integration
+    remove_variable = nesnd_south_accepts_japan_concession
+    set_variable = nesnd_south_accord_broken
+    c:USM ?= { if = { limit = { NOT = { this = prev } } change_relations = { country = prev value = -15 } } }
+}
+
+# nesnd_south_holdouts.txt
+# Character scope, called only with a saved fallen country. Confirm relocation before annexation.
+nesnd_ming_relocate_royal = {
+    if = { limit = { exists = scope:nesnd_court_flight_host }
+        transfer_character = scope:nesnd_court_flight_host
+    }
+    if = { limit = {
+            trigger_if = { limit = { exists = scope:nesnd_court_flight_host exists = owner }
+                owner = scope:nesnd_court_flight_host
+            } trigger_else = { always = no }
+        }
+        nesnd_ming_give_guest_role = yes
+    }
+    else = { exile_character_with_role_cleanup = yes }
+    if = { limit = {
+            is_in_exile_pool = no
+            trigger_if = { limit = { exists = owner } owner = scope:nesnd_court_fallen }
+            trigger_else = { always = no }
+        }
+        scope:nesnd_court_fallen = { set_variable = nesnd_ming_flight_blocked }
+    }
+}
+# Country scope. A guest emperor is protected too, without making his host a new court.
+nesnd_ming_escape_fallen_court = {
+    save_scope_as = nesnd_court_fallen
+        save_scope_as = usm_opposition_lost_scope
+    clear_saved_scope = nesnd_fleeing_emperor
+    clear_saved_scope = nesnd_fleeing_heir
+    clear_saved_scope = nesnd_court_flight_host
+    remove_variable = nesnd_ming_flight_blocked
+    if = { limit = {
+            trigger_if = { limit = { exists = var:nesnd_ming_court_monarch }
+                var:nesnd_ming_court_monarch = { nesnd_ming_local_royal_for_flight = yes }
+            } trigger_else = { always = no }
+        }
+        var:nesnd_ming_court_monarch = { save_scope_as = nesnd_fleeing_emperor }
+    }
+    else_if = { limit = {
+            trigger_if = { limit = { hidden_trigger = { exists = var:nesnd_ming_claimant_ref } }
+                var:nesnd_ming_claimant_ref = { nesnd_ming_local_royal_for_flight = yes has_variable = nesnd_ming_claimant }
+            } trigger_else = { always = no }
+        }
+        var:nesnd_ming_claimant_ref = { save_scope_as = nesnd_fleeing_emperor }
+    }
+    else_if = { limit = {
+            has_variable = nesnd_ming_court
+            trigger_if = { limit = { exists = ruler } ruler = { nesnd_ming_local_royal_for_flight = yes } }
+            trigger_else = { always = no }
+        }
+        ruler = { save_scope_as = nesnd_fleeing_emperor }
+    }
+    else_if = { limit = { any_scope_character = { nesnd_ming_local_royal_for_flight = yes has_variable = nesnd_ming_claimant } }
+        random_scope_character = { limit = { nesnd_ming_local_royal_for_flight = yes custom_tooltip = { text = nesnd_ui_ming_claimant_tt has_variable = nesnd_ming_claimant } } save_scope_as = nesnd_fleeing_emperor }
+    }
+    if = { limit = { exists = scope:nesnd_fleeing_emperor }
+        # Snapshot the heir before moving the ruler, which can cause an immediate succession.
+        if = { limit = {
+                trigger_if = { limit = { hidden_trigger = { exists = var:nesnd_ming_heir_ref } }
+                    var:nesnd_ming_heir_ref = { nesnd_ming_local_royal_for_flight = yes }
+                } trigger_else = { always = no }
+            }
+            var:nesnd_ming_heir_ref = { save_scope_as = nesnd_fleeing_heir }
+        }
+        else_if = { limit = { has_variable = nesnd_ming_court any_scope_character = { nesnd_ming_local_royal_for_flight = yes is_heir_of_own_country = yes } }
+            random_scope_character = { limit = { nesnd_ming_local_royal_for_flight = yes is_heir_of_own_country = yes } save_scope_as = nesnd_fleeing_heir }
+        }
+        if = { limit = { any_country = { nesnd_ming_flight_host = yes } }
+            random_country = { limit = { nesnd_ming_flight_host = yes } save_scope_as = nesnd_court_flight_host }
+        }
+        scope:nesnd_fleeing_emperor = { set_variable = nesnd_ming_claimant nesnd_ming_relocate_royal = yes }
+        scope:nesnd_fleeing_heir ?= { nesnd_ming_relocate_royal = yes }
+        if = { limit = {
+                trigger_if = { limit = { exists = scope:nesnd_court_flight_host }
+                    scope:nesnd_fleeing_emperor = {
+                        trigger_if = { limit = { exists = owner } owner = scope:nesnd_court_flight_host }
+                        trigger_else = { always = no }
+                    }
+                } trigger_else = { always = no }
+            }
+            scope:nesnd_court_flight_host = {
+                set_variable = { name = nesnd_ming_claimant_ref value = scope:nesnd_fleeing_emperor }
+                set_variable = nesnd_ming_royals_retained
+                if = { limit = { exists = scope:nesnd_fleeing_heir }
+                    if = { limit = {
+                            scope:nesnd_fleeing_heir = {
+                                trigger_if = { limit = { exists = owner } owner = scope:nesnd_court_flight_host }
+                                trigger_else = { always = no }
+                            }
+                        }
+                        set_variable = { name = nesnd_ming_heir_ref value = scope:nesnd_fleeing_heir }
+                    }
+                }
+                if = { limit = { OR = { c:HNA ?= this c:SIH ?= this } }
+                    set_variable = nesnd_ming_court
+                    set_variable = { name = nesnd_ming_court_monarch value = scope:nesnd_fleeing_emperor }
+                }
+            }
+        }
+    }
+    if = { limit = { NOT = { has_variable = nesnd_ming_flight_blocked } }
+        remove_variable = nesnd_ming_court
+        remove_variable = nesnd_ming_court_monarch
+    }
+}
+
+nesnd_south_court_collapse = {
+    if = { limit = { has_variable = nesnd_ming_court nesnd_south_capital_defeat = yes }
+        save_scope_as = nesnd_court_fallen
+        save_scope_as = usm_opposition_lost_scope
+        nesnd_ming_escape_fallen_court = yes
+        if = { limit = { NOT = { has_variable = nesnd_ming_flight_blocked } }
+        remove_variable = nesnd_capital_surrender_pending
+        remove_variable = nesnd_south_defeat_confirmed
+        # Remaining living characters follow annexation; the emperor and heir have already left.
+        every_scope_character = { limit = { is_character_alive = yes is_in_exile_pool = no } transfer_character = c:USM }
+        nesnd_usm_mark_annex_origin = yes
+        c:USM = { annex_as_civil_war = scope:nesnd_court_fallen nesnd_notify_southern_collapse = yes }
+        if = { limit = { is_country_alive = no has_variable = nesnd_usm_annex_had_mainland } c:USM = { nesnd_usm_integrate_recovered_mainland = yes } }
+        }
+    }
+}
+nesnd_holdout_mark_answer = {
+    set_variable = { name = nesnd_holdout_answered_round value = nesnd_holdout_round_value }
+    remove_variable = nesnd_holdout_choice_pending
+}
+nesnd_holdout_choose_resistance = {
+    if = { limit = { nesnd_holdout_peace_eligible = yes nesnd_holdout_offer_ticket_live = yes }
+        nesnd_holdout_mark_answer = yes
+        set_variable = nesnd_holdout_resistance_pending
+        nesnd_holdout_record_open_break = yes
+        remove_variable = nesnd_holdout_north_awaited
+        remove_variable = nesnd_holdout_north_clock
+    }
+}
+nesnd_holdout_surrender_to_wu = {
+    if = { limit = { nesnd_holdout_can_submit_to_wu = yes nesnd_holdout_offer_ticket_live = yes }
+        save_scope_as = nesnd_court_fallen
+        save_scope_as = usm_opposition_lost_scope
+        nesnd_ming_escape_fallen_court = yes
+        if = { limit = { NOT = { has_variable = nesnd_ming_flight_blocked } }
+                every_scope_character = { limit = { is_character_alive = yes is_in_exile_pool = no } transfer_character = c:USM }
+        nesnd_usm_mark_annex_origin = yes
+        c:USM = { annex_as_civil_war = scope:nesnd_court_fallen nesnd_notify_southern_collapse = yes }
+        if = { limit = { is_country_alive = no }
+            if = { limit = { hidden_trigger = { has_variable = nesnd_usm_annex_had_mainland } } c:USM = { nesnd_usm_integrate_recovered_mainland = yes } }
+            set_variable = nesnd_holdout_resolved
+            nesnd_holdout_mark_answer = yes
+        }
+        }
+    }
+}
+nesnd_holdout_request_north = {
+    if = { limit = { nesnd_holdout_can_seek_north = yes nesnd_holdout_offer_ticket_live = yes }
+        save_scope_as = nesnd_holdout_sender
+        save_scope_value_as = { name = nesnd_holdout_request_round value = nesnd_holdout_round_value }
+        nesnd_holdout_mark_answer = yes
+        set_variable = nesnd_holdout_north_awaited
+        set_variable = { name = nesnd_holdout_north_clock months = 4 }
+        c:CNE = { trigger_event = { id = nesnd_south_holdouts.2 days = 3 popup = yes } }
+    }
+}
+# USM opens the next play only when the previous play is gone. Eligible resisting members join before countdown.
+nesnd_holdout_reopen_war = {
+    if = { limit = {
+            c:USM ?= this nesnd_south_remnant_window = yes
+            is_at_war = no is_active_in_diplomatic_play = no is_subject = no
+            NOT = { has_variable = nesnd_holdout_war_retry_clock }
+            NOT = { any_diplomatic_play = { nesnd_south_named_play = yes } }
+            NOT = { nesnd_south_defeat_resolution_pending = yes }
+            NOT = { any_country = { has_variable = nesnd_holdout_north_awaited has_variable = nesnd_holdout_north_clock } }
+            any_country = { nesnd_holdout_can_resume_war = yes }
+        }
+        set_variable = { name = nesnd_holdout_war_retry_clock days = 30 }
+        clear_saved_scope = nesnd_holdout_leader
+        clear_saved_scope = nesnd_holdout_new_play
+        random_country = { limit = { nesnd_holdout_can_resume_war = yes } save_scope_as = nesnd_holdout_leader }
+        every_country = { limit = { nesnd_holdout_can_resume_war = yes } add_to_list = nesnd_resuming_defenders }
+        if = { limit = { exists = scope:nesnd_holdout_leader }
+            create_diplomatic_play = { name = usm_civilwar_play target_country = scope:nesnd_holdout_leader type = dp_usm_civil_war }
+            random_diplomatic_play = { limit = { nesnd_south_named_play = yes target_is = scope:nesnd_holdout_leader is_war = no }
+                save_scope_as = nesnd_holdout_new_play
+            }
+        }
+        if = { limit = { exists = scope:nesnd_holdout_new_play }
+            if = { limit = { NOT = { has_global_variable = nesnd_south_war_round } } set_global_variable = { name = nesnd_south_war_round value = 1 } }
+            change_global_variable = { name = nesnd_south_war_round add = 1 }
+            remove_global_variable = nesnd_south_settled
+            set_variable = { name = nesnd_war_opening_grace months = 2 }
+            scope:nesnd_holdout_new_play = { set_variable = this_is_nanming_civilwar_var }
+            every_in_list = {
+                list = nesnd_resuming_defenders
+                if = { limit = { exists = var:nesnd_jingnan_patron }
+                    var:nesnd_jingnan_patron = { nesnd_call_jingnan_participant = { PLAY = scope:nesnd_holdout_new_play } }
+                }
+                nesnd_call_jingnan_participant = { PLAY = scope:nesnd_holdout_new_play }
+            }
+            scope:nesnd_holdout_new_play = { nesnd_start_jingnan_war = yes }
+        }
+        clear_saved_scope = nesnd_holdout_leader
+        clear_saved_scope = nesnd_holdout_new_play
+    }
+}
+nesnd_south_holdout_country_tick = {
+    if = { limit = { exists = var:nesnd_jingnan_patron nesnd_south_defender_in_campaign_war = yes }
+        save_scope_as = nesnd_protection_applicant
+        var:nesnd_jingnan_patron = {
+            if = { limit = {
+                    scope:nesnd_protection_applicant.var:nesnd_jingnan_locked_play ?= {
+                        war ?= {
+                            is_on_defending_side = scope:nesnd_protection_applicant
+                            is_on_defending_side = scope:nesnd_protection_applicant.var:nesnd_jingnan_patron
+                        }
+                    }
+                }
+                create_diplomatic_pact = { country = scope:nesnd_protection_applicant type = protectorate }
+                scope:nesnd_protection_applicant = {
+                    if = { limit = { is_direct_subject_of = prev }
+                        set_variable = nesnd_holdout_resolved
+                        trigger_event = { id = nesnd_south_holdouts.4 days = 1 popup = yes }
+                    }
+                    remove_variable = nesnd_jingnan_patron
+                }
+            }
+        }
+    }
+    if = { limit = { nesnd_south_campaign_holdout = yes nesnd_south_remnant_window = yes }
+        if = { limit = { nesnd_south_defender_in_campaign_war = yes }
+            set_variable = { name = nesnd_holdout_enrolled_round value = nesnd_south_round_value }
+        }
+        # Historic opposition/court + Ming allegiance survives the loss of the original war leader.
+        # A country that never entered the actual war will not have an enrolled-round receipt.
+        else_if = { limit = { nesnd_holdout_can_recover_round = yes }
+            set_variable = { name = nesnd_holdout_enrolled_round value = nesnd_south_round_value }
+        }
+        # Legacy flags without a case-specific defeat cannot turn a later foreign war into a Wu annexation.
+        if = { limit = { OR = { has_variable = nesnd_south_defeat_confirmed has_variable = nesnd_capital_surrender_pending }
+                NOT = { nesnd_south_capital_defeat = yes } }
+            remove_variable = nesnd_south_defeat_confirmed
+            remove_variable = nesnd_capital_surrender_pending
+        }
+        if = { limit = { has_variable = nesnd_holdout_resistance_pending is_subject = no NOT = { has_variable = nesnd_holdout_resolved } }
+            nesnd_holdout_record_open_break = yes
+        }
+        if = { limit = { is_subject_of = c:USM }
+            set_variable = nesnd_holdout_resolved
+        }
+        if = { limit = { has_variable = nesnd_holdout_north_awaited NOT = { has_variable = nesnd_holdout_north_clock } }
+            remove_variable = nesnd_holdout_north_awaited
+            set_variable = nesnd_holdout_resistance_pending
+        }
+        if = { limit = { nesnd_holdout_abandoned_answer = yes }
+            set_variable = { name = nesnd_holdout_recovered_answer_round value = nesnd_holdout_round_value }
+            remove_variable = nesnd_holdout_answered_round
+        }
+        if = { limit = { nesnd_holdout_offer_due = yes }
+            save_scope_value_as = { name = nesnd_holdout_offer_round value = nesnd_holdout_round_value }
+            set_variable = { name = nesnd_holdout_choice_pending value = nesnd_holdout_round_value months = 4 }
+            trigger_event = { id = nesnd_south_holdouts.1 days = 1 popup = yes }
+        }
+
+    }
+}
+nesnd_south_holdout_wu_tick = {
+    if = { limit = { c:USM ?= this nesnd_south_remnant_window = yes }
+        if = { limit = { nesnd_any_campaign_country = { CONDITION = nesnd_holdout_unresolved_country } }
+            remove_global_variable = nesnd_south_settled
+            if = { limit = { NOT = { has_journal_entry = nesnd_south_holdout_campaign } } add_journal_entry = { type = nesnd_south_holdout_campaign } }
+        }
+        nesnd_holdout_reopen_war = yes
+        if = { limit = { nesnd_south_campaign_peace = yes
+                NOT = { nesnd_any_campaign_country = { CONDITION = nesnd_holdout_unresolved_country } }
+            }
+            if = { limit = { NOT = { has_global_variable = nesnd_south_settled } }
+                if = { limit = { NOT = { any_country = { is_country_alive = yes has_variable = usm_opposition_country NOT = { is_subject_of = root } NOT = { c:JAP ?= this } } } }
+                    if = { limit = { NOT = { has_variable = usm_government_winner_civilwar } }
+                        set_variable = usm_government_winner_civilwar
+                        trigger_event = { id = usm_civilwar.8 popup = yes }
+                    }
+                }
+                else = { set_global_variable = usm_civilwar_status_quo }
+                set_global_variable = nesnd_south_settled
+            }
+        }
+    }
+}
+
+# A declared decision to resist changes relations once. It does not cancel a truce or punish a country for merely considering its choices.
+nesnd_holdout_record_open_break = {
+    if = { limit = { exists = c:USM NOT = { has_variable = nesnd_holdout_open_break } }
+        set_variable = nesnd_holdout_open_break
+        if = { limit = { "relations(c:USM)" > -25 } set_relations = { country = c:USM value = -25 } }
+    }
+}
+
+# USM scope; the full "continue the war" bar on ce_usm_suppress_rebellion calls this.
+# A running Jingnan play absorbs every unreached opponent. Otherwise one new play targets the opponent with the
+# largest GDP that is free of other wars and plays (any opponent if none is free), and the rest join it.
+# Joining uses the same call as the opening war; the weekly holdout pulse enrols each caller once the play is a war.
+nesnd_continue_war_open = {
+    if = { limit = { c:USM ?= this nesnd_south_wu_survives = yes nesnd_any_campaign_country = { CONDITION = nesnd_continue_war_candidate } }
+        clear_saved_scope = nesnd_continue_war_play
+        c:HNA ?= { add_to_temporary_list = nesnd_continue_war_governments }
+        c:SIH ?= { add_to_temporary_list = nesnd_continue_war_governments }
+        c:GNG ?= { add_to_temporary_list = nesnd_continue_war_governments }
+        c:PHI ?= { add_to_temporary_list = nesnd_continue_war_governments }
+        c:DEI ?= { add_to_temporary_list = nesnd_continue_war_governments }
+        c:YN1 ?= { add_to_temporary_list = nesnd_continue_war_governments }
+        clear_saved_scope = nesnd_continue_war_target
+        # A truce from an earlier round does not stop the war: end it in both directions first.
+        every_in_list = { list = nesnd_continue_war_governments limit = { nesnd_continue_war_candidate = yes has_truce_with = root }
+            end_truce = root
+            root = { end_truce = prev }
+        }
+        if = { limit = { any_diplomatic_play = { nesnd_south_named_play = yes } }
+            random_diplomatic_play = { limit = { nesnd_south_named_play = yes } save_scope_as = nesnd_continue_war_play }
+        }
+        else = {
+            if = { limit = { nesnd_any_campaign_country = { CONDITION = nesnd_continue_war_free_candidate } }
+                ordered_in_list = { list = nesnd_continue_war_governments limit = { nesnd_continue_war_candidate = yes is_at_war = no is_active_in_diplomatic_play = no } order_by = gdp
+                    save_scope_as = nesnd_continue_war_target
+                }
+            }
+            else = {
+                ordered_in_list = { list = nesnd_continue_war_governments limit = { nesnd_continue_war_candidate = yes } order_by = gdp save_scope_as = nesnd_continue_war_target }
+            }
+            if = { limit = { exists = scope:nesnd_continue_war_target }
+                create_diplomatic_play = { name = usm_civilwar_play target_country = scope:nesnd_continue_war_target type = dp_usm_civil_war }
+                random_diplomatic_play = { limit = { nesnd_south_named_play = yes target_is = scope:nesnd_continue_war_target is_war = no }
+                    set_variable = this_is_nanming_civilwar_var
+                    save_scope_as = nesnd_continue_war_play
+                }
+            }
+            if = { limit = { exists = scope:nesnd_continue_war_play }
+                if = { limit = { NOT = { has_global_variable = nesnd_south_war_round } } set_global_variable = { name = nesnd_south_war_round value = 1 } }
+                change_global_variable = { name = nesnd_south_war_round add = 1 }
+                remove_global_variable = nesnd_south_settled
+                set_variable = { name = nesnd_war_opening_grace months = 2 }
+            }
+        }
+        if = { limit = { exists = scope:nesnd_continue_war_play }
+            every_in_list = { list = nesnd_continue_war_governments limit = { nesnd_continue_war_candidate = yes }
+                nesnd_call_jingnan_participant = { PLAY = scope:nesnd_continue_war_play }
+            }
+            if = { limit = { scope:nesnd_continue_war_play = { is_war = no } exists = scope:nesnd_continue_war_target }
+                scope:nesnd_continue_war_play = { nesnd_start_jingnan_war = yes }
+            }
+        }
+        clear_saved_scope = nesnd_continue_war_play
+        clear_saved_scope = nesnd_continue_war_target
+    }
+}
+
+# nesnd_south_initialization.txt
+# Country scope. Safe before add_journal_entry and while a JE is being attached.
+# Existing pressure/progress survive ordinary refresh and legacy-save repair.
+nesnd_south_initialize = {
+    if = { limit = { NOT = { has_variable = usm_conflicts_within_tracker } }
+        set_variable = { name = usm_conflicts_within_tracker value = 0 }
+    }
+}
+
+# nesnd_south_order.txt
+# Country scope: the winner of the civil war. Called from the journal "Life under the Rites" when it opens and every month.
+# Not after a peaceful settlement and not during a stalemate.
+nesnd_south_order_grant = {
+    if = {
+        limit = {
+            has_global_variable = nesnd_south_settled
+            NOT = { has_global_variable = usm_civilwar_status_quo }
+            NOT = { has_variable = nesnd_south_peaceful }
+            NOT = { has_variable = nesnd_south_order_done }
+        }
+        set_variable = nesnd_south_order_done
+        set_variable = { name = nesnd_order_base_fresh years = 10 }
+        if = { limit = { has_variable = tag_WUU_var }
+            set_variable = nesnd_wu_fence_started
+            set_social_hierarchy = nesnd_wu_fence_hierarchy
+            activate_law = law_type:law_nesnd_wu_southeast_fence
+        }
+        else = {
+            set_variable = nesnd_ming_gate_started
+            set_social_hierarchy = nesnd_ming_gate_hierarchy
+            activate_law = law_type:law_nesnd_ming_high_gate
+        }
+    }
+}
+# Country scope: the court after a peaceful settlement, on completing the journal.
+nesnd_south_order_zheng_reward = {
+    add_modifier = { name = nesnd_south_zheng_settlement years = 20 }
+    nesnd_south_order_ultimatums = yes
+}
+nesnd_south_order_ming_reward = {
+    add_modifier = { name = nesnd_south_ming_settlement years = 20 }
+    s:STATE_HENAN ?= { add_claim = root }
+    s:STATE_SHANDONG ?= { add_claim = root }
+    s:STATE_HANZHONG ?= { add_claim = root }
+    s:STATE_NORTHERN_ANHUI ?= { add_claim = root }
+    s:STATE_SOUTHERN_ANHUI ?= { add_claim = root }
+    s:STATE_ZHILI ?= { add_claim = root }
+    s:STATE_BEIJING ?= { add_claim = root }
+    s:STATE_SHENGJING ?= { add_claim = root }
+    s:STATE_SOUTHERN_MANCHURIA ?= { add_claim = root }
+    s:STATE_NORTHERN_MANCHURIA ?= { add_claim = root }
+    s:STATE_OUTER_MANCHURIA ?= { add_claim = root }
+    s:STATE_AMUR ?= { add_claim = root }
+    nesnd_south_order_ultimatums = yes
+}
+# Country scope. Every mainland province that is still a subject of the court is told to merge.
+nesnd_south_order_ultimatums = {
+    every_country = {
+        limit = { nesnd_tilt_mainland = yes is_country_alive = yes is_subject_of = root NOT = { has_variable = nesnd_order_ultimatum_sent } }
+        set_variable = nesnd_order_ultimatum_sent
+        set_variable = { name = nesnd_order_sender value = root }
+        trigger_event = { id = nesnd_south_order.1 days = 7 popup = yes }
+    }
+}
+# Province scope, on refusing. scope:nesnd_order_sender is the court.
+nesnd_south_order_war = {
+    save_scope_as = nesnd_order_target
+    add_modifier = { name = nesnd_south_defied_ultimatum years = 10 }
+    if = { limit = { is_subject = yes } make_independent = yes }
+    scope:nesnd_order_sender = {
+        create_diplomatic_play = {
+            name = dp_nesnd_order_unification target_country = scope:nesnd_order_target type = dp_nesnd_order_unification war = yes
+            add_war_goal = { holder = scope:nesnd_order_target target_country = scope:nesnd_order_sender type = humiliation }
+        }
+    }
+}
+
+# nesnd_south_peace.txt
+nesnd_south_capture_snapshot = {
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_snapshot_taken
+			}
+		}
+		set_global_variable = nesnd_south_snapshot_taken
+		every_country = {
+			limit = {
+				OR = {
+					c:USM ?= this
+					nesnd_south_political_member = yes
+				}
+			}
+			nesnd_south_measure_readiness = yes
+			set_variable = {
+				name = nesnd_south_snapshot_stance
+				value = nesnd_board_stance_value
+			}
+			set_variable = {
+				name = nesnd_south_snapshot_ready
+				value = nesnd_south_ready_value
+			}
+			set_variable = {
+				name = nesnd_south_snapshot_army
+				value = army_power_projection
+			}
+			set_variable = {
+				name = nesnd_south_snapshot_navy
+				value = naval_power_projection
+			}
+			set_variable = {
+				name = nesnd_south_snapshot_balance
+				value = net_fixed_income
+			}
+		}
+	}
+}
+
+nesnd_south_war_readiness_outcome = {
+	nesnd_south_capture_snapshot = yes
+	every_country = {
+		limit = {
+			OR = {
+				c:USM ?= this
+				has_variable = usm_opposition_country
+				AND = {
+					is_subject_of = c:USM
+					nesnd_board_stance_value = 2
+				}
+			}
+			has_variable = nesnd_south_snapshot_ready
+			NOT = {
+				has_variable = nesnd_south_preparation_rewarded
+			}
+		}
+		set_variable = nesnd_south_preparation_rewarded
+		if = {
+			limit = {
+				nesnd_preview_c_south_snapshot_ready_value >= 70
+			}
+			add_modifier = {
+				name = nesnd_south_prepared_mobilization
+				months = 12
+			}
+		}
+		else_if = {
+			limit = {
+				nesnd_preview_c_south_snapshot_ready_value < 30
+			}
+			add_modifier = {
+				name = nesnd_south_hasty_mobilization
+				months = 12
+			}
+		}
+	}
+}
+
+
+# nesnd_south_politics.txt
+nesnd_south_politics_initialize = {
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_naval_total
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_naval_total
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_peace_months
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_peace_months
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_ming_strength
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_ming_strength
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_wu_strength
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_wu_strength
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_military_total
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_military_total
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_active_weight
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_active_weight
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_finance
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_finance
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_domestic
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_domestic
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_military
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_military
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_mainland_members
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_mainland_members
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_mainland_ming
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_mainland_ming
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_mainland_wu
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_mainland_wu
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_overseas_members
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_overseas_members
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_overseas_ming
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_overseas_ming
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_overseas_wu
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_overseas_wu
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_japan_members
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_japan_members
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_japan_ming
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_japan_ming
+			value = 0
+		}
+	}
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = nesnd_south_japan_wu
+			}
+		}
+		set_global_variable = {
+			name = nesnd_south_japan_wu
+			value = 0
+		}
+	}
+}
+
+nesnd_south_measure_domestic = {
+	hidden_effect = {
+		save_scope_as = nesnd_south_measured_country
+		set_variable = {
+			name = nesnd_south_gov_total
+			value = 0
+		}
+		set_variable = {
+			name = nesnd_south_gov_good
+			value = 0
+		}
+		every_interest_group = {
+			limit = {
+				is_in_government = yes
+			}
+			scope:nesnd_south_measured_country ?= {
+				change_variable = {
+					name = nesnd_south_gov_total
+					add = prev.ig_clout
+				}
+			}
+			if = {
+				limit = {
+					ig_approval >= 0
+				}
+				scope:nesnd_south_measured_country ?= {
+					change_variable = {
+						name = nesnd_south_gov_good
+						add = prev.ig_clout
+					}
+				}
+			}
+		}
+	}
+}
+
+nesnd_south_measure_politics = {
+	hidden_effect = {
+		nesnd_south_politics_initialize = yes
+		set_global_variable = {
+			name = nesnd_south_naval_total
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_ming_strength
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_wu_strength
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_military_total
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_active_weight
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_finance
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_domestic
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_military
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_mainland_members
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_mainland_ming
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_mainland_wu
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_overseas_members
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_overseas_ming
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_overseas_wu
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_japan_members
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_japan_ming
+			value = 0
+		}
+		set_global_variable = {
+			name = nesnd_south_japan_wu
+			value = 0
+		}
+		c:USM ?= {
+			nesnd_south_measure_readiness = yes
+			set_global_variable = {
+				name = nesnd_south_military_total
+				value = army_power_projection
+			}
+			set_global_variable = {
+				name = nesnd_south_naval_total
+				value = naval_power_projection
+			}
+			set_global_variable = {
+				name = nesnd_south_finance
+				value = nesnd_south_finance_value
+			}
+			set_global_variable = {
+				name = nesnd_south_domestic
+				value = nesnd_south_domestic_value
+			}
+			nesnd_ming_validate_dynasty = yes
+		}
+		every_country = {
+			limit = {
+				nesnd_south_political_member = yes
+			}
+			set_variable = nesnd_south_member
+			change_global_variable = {
+				name = nesnd_south_military_total
+				add = army_power_projection
+			}
+			change_global_variable = {
+				name = nesnd_south_naval_total
+				add = naval_power_projection
+			}
+			if = {
+				limit = {
+					nesnd_south_mainland_member = yes
+				}
+				change_global_variable = {
+					name = nesnd_south_mainland_members
+					add = nesnd_south_vote_weight
+				}
+				if = {
+					limit = {
+						nesnd_board_stance_value = 1
+					}
+					change_global_variable = {
+						name = nesnd_south_mainland_ming
+						add = nesnd_south_vote_weight
+					}
+				}
+				if = {
+					limit = {
+						nesnd_board_stance_value = 2
+					}
+					change_global_variable = {
+						name = nesnd_south_mainland_wu
+						add = nesnd_south_vote_weight
+					}
+				}
+			}
+			if = {
+				limit = {
+					nesnd_south_overseas_member = yes
+				}
+				change_global_variable = {
+					name = nesnd_south_overseas_members
+					add = nesnd_south_vote_weight
+				}
+				if = {
+					limit = {
+						nesnd_board_stance_value = 1
+					}
+					change_global_variable = {
+						name = nesnd_south_overseas_ming
+						add = nesnd_south_vote_weight
+					}
+				}
+				if = {
+					limit = {
+						nesnd_board_stance_value = 2
+					}
+					change_global_variable = {
+						name = nesnd_south_overseas_wu
+						add = nesnd_south_vote_weight
+					}
+				}
+			}
+			if = {
+				limit = {
+					nesnd_south_japan_member = yes
+				}
+				change_global_variable = {
+					name = nesnd_south_japan_members
+					add = nesnd_south_vote_weight
+				}
+				if = {
+					limit = {
+						nesnd_board_stance_value = 1
+					}
+					change_global_variable = {
+						name = nesnd_south_japan_ming
+						add = nesnd_south_vote_weight
+					}
+				}
+				if = {
+					limit = {
+						nesnd_board_stance_value = 2
+					}
+					change_global_variable = {
+						name = nesnd_south_japan_wu
+						add = nesnd_south_vote_weight
+					}
+				}
+			}
+		}
+		if = {
+			limit = {
+				nesnd_preview_g_south_mainland_members_value > 0
+			}
+			change_global_variable = {
+				name = nesnd_south_active_weight
+				add = 50
+			}
+			change_global_variable = {
+				name = nesnd_south_ming_strength
+				add = {
+					value = nesnd_preview_g_south_mainland_ming_value
+					divide = nesnd_preview_g_south_mainland_members_divisor
+					multiply = 50
+				}
+			}
+			change_global_variable = {
+				name = nesnd_south_wu_strength
+				add = {
+					value = nesnd_preview_g_south_mainland_wu_value
+					divide = nesnd_preview_g_south_mainland_members_divisor
+					multiply = 50
+				}
+			}
+		}
+		if = {
+			limit = {
+				nesnd_preview_g_south_overseas_members_value > 0
+			}
+			change_global_variable = {
+				name = nesnd_south_active_weight
+				add = 30
+			}
+			change_global_variable = {
+				name = nesnd_south_ming_strength
+				add = {
+					value = nesnd_preview_g_south_overseas_ming_value
+					divide = nesnd_preview_g_south_overseas_members_divisor
+					multiply = 30
+				}
+			}
+			change_global_variable = {
+				name = nesnd_south_wu_strength
+				add = {
+					value = nesnd_preview_g_south_overseas_wu_value
+					divide = nesnd_preview_g_south_overseas_members_divisor
+					multiply = 30
+				}
+			}
+		}
+		if = {
+			limit = {
+				nesnd_preview_g_south_japan_members_value > 0
+			}
+			change_global_variable = {
+				name = nesnd_south_active_weight
+				add = 20
+			}
+			change_global_variable = {
+				name = nesnd_south_ming_strength
+				add = {
+					value = nesnd_preview_g_south_japan_ming_value
+					divide = nesnd_preview_g_south_japan_members_divisor
+					multiply = 20
+				}
+			}
+			change_global_variable = {
+				name = nesnd_south_wu_strength
+				add = {
+					value = nesnd_preview_g_south_japan_wu_value
+					divide = nesnd_preview_g_south_japan_members_divisor
+					multiply = 20
+				}
+			}
+		}
+		if = {
+			limit = {
+				nesnd_preview_g_south_active_weight_value > 0
+			}
+			change_global_variable = {
+				name = nesnd_south_ming_strength
+				multiply = 40
+			}
+			change_global_variable = {
+				name = nesnd_south_ming_strength
+				divide = nesnd_preview_g_south_active_weight_divisor
+			}
+			change_global_variable = {
+				name = nesnd_south_wu_strength
+				multiply = 40
+			}
+			change_global_variable = {
+				name = nesnd_south_wu_strength
+				divide = nesnd_preview_g_south_active_weight_divisor
+			}
+		}
+		c:USM ?= {
+			set_global_variable = {
+				name = nesnd_south_military
+				value = nesnd_south_wu_military_value
+			}
+			if = {
+				limit = {
+					has_law_or_variant = law_type:law_monarchy
+					exists = ruler
+					ruler = {
+						nesnd_ming_authorized_dynast = yes
+						has_variable = nesnd_ming_claimant
+						is_character_alive = yes
+					}
+					NOT = {
+						has_variable = tag_WUU_var
+					}
+				}
+				change_global_variable = {
+					name = nesnd_south_ming_strength
+					add = 20
+				}
+			}
+			change_global_variable = {
+				name = nesnd_south_wu_strength
+				add = nesnd_preview_g_south_military_value
+			}
+			change_global_variable = {
+				name = nesnd_south_ming_strength
+				add = nesnd_preview_g_south_finance_value
+			}
+			change_global_variable = {
+				name = nesnd_south_ming_strength
+				add = nesnd_preview_g_south_domestic_value
+			}
+			change_global_variable = {
+				name = nesnd_south_wu_strength
+				add = nesnd_preview_g_south_finance_value
+			}
+			change_global_variable = {
+				name = nesnd_south_wu_strength
+				add = nesnd_preview_g_south_domestic_value
+			}
+			
+		}
+	}
+}
+
+# nesnd_south_readiness.txt
+# Country scope. Save an explicit country for inner building/ship/market scopes.
+nesnd_south_measure_readiness = {
+	hidden_effect = {
+		save_scope_as = nesnd_ready_country
+		nesnd_south_measure_domestic = yes
+		set_variable = nesnd_ready_known
+		set_variable = {
+			name = nesnd_ready_finance
+			value = nesnd_south_finance_value
+		}
+		set_variable = {
+			name = nesnd_ready_domestic
+			value = nesnd_south_domestic_value
+		}
+		set_variable = {
+			name = nesnd_ready_barrack_levels
+			value = 0
+		}
+		set_variable = {
+			name = nesnd_ready_barrack_staffed
+			value = 0
+		}
+		set_variable = {
+			name = nesnd_ready_ships
+			value = 0
+		}
+		set_variable = {
+			name = nesnd_ready_ships_ready
+			value = 0
+		}
+		set_variable = {
+			name = nesnd_ready_actual_crew
+			value = 0
+		}
+		every_scope_building = {
+			limit = {
+				is_building_type = building_barrack
+			}
+			scope:nesnd_ready_country ?= {
+				change_variable = {
+					name = nesnd_ready_barrack_levels
+					add = prev.level
+				}
+				change_variable = {
+					name = nesnd_ready_barrack_staffed
+					add = {
+						value = prev.level
+						multiply = prev.occupancy
+					}
+				}
+			}
+		}
+		every_scope_ship = {
+			scope:nesnd_ready_country ?= {
+				change_variable = {
+					name = nesnd_ready_ships
+					add = 1
+				}
+				change_variable = {
+					name = nesnd_ready_actual_crew
+					add = prev.crew
+				}
+			}
+			if = {
+				limit = {
+					crew_percent >= 0.7
+				}
+				scope:nesnd_ready_country ?= {
+					change_variable = {
+						name = nesnd_ready_ships_ready
+						add = 1
+					}
+				}
+			}
+		}
+		set_variable = {
+			name = nesnd_ready_army_ratio
+			value = 0
+		}
+		set_variable = {
+			name = nesnd_ready_navy_ratio
+			value = 0
+		}
+		if = {
+			limit = {
+				nesnd_preview_c_ready_barrack_levels_value > 0
+			}
+			set_variable = {
+				name = nesnd_ready_army_ratio
+				value = {
+					value = nesnd_preview_c_ready_barrack_staffed_value
+					divide = nesnd_preview_c_ready_barrack_levels_divisor
+				}
+			}
+		}
+		if = {
+			limit = {
+				nesnd_preview_c_ready_ships_value > 0
+			}
+			set_variable = {
+				name = nesnd_ready_navy_ratio
+				value = {
+					value = nesnd_preview_c_ready_ships_ready_value
+					divide = nesnd_preview_c_ready_ships_divisor
+				}
+			}
+		}
+		set_variable = {
+			name = nesnd_ready_military
+			value = 0
+		}
+		if = {
+			limit = {
+				nesnd_preview_c_ready_barrack_levels_value > 0
+				nesnd_preview_c_ready_ships_value > 0
+			}
+			change_variable = {
+				name = nesnd_ready_military
+				add = {
+					value = nesnd_preview_c_ready_army_ratio_value
+					multiply = 25
+				}
+			}
+			change_variable = {
+				name = nesnd_ready_military
+				add = {
+					value = nesnd_preview_c_ready_navy_ratio_value
+					multiply = 10
+				}
+			}
+		}
+		else_if = {
+			limit = {
+				nesnd_preview_c_ready_barrack_levels_value > 0
+			}
+			change_variable = {
+				name = nesnd_ready_military
+				add = {
+					value = nesnd_preview_c_ready_army_ratio_value
+					multiply = 35
+				}
+			}
+		}
+		else_if = {
+			limit = {
+				nesnd_preview_c_ready_ships_value > 0
+			}
+			change_variable = {
+				name = nesnd_ready_military
+				add = {
+					value = nesnd_preview_c_ready_navy_ratio_value
+					multiply = 35
+				}
+			}
+		}
+		set_variable = {
+			name = nesnd_ready_supply
+			value = 0
+		}
+		if = {
+			limit = {
+				exists = capital
+				capital ?= {
+					exists = market
+				}
+			}
+			capital.market ?= {
+				mg:paper = {
+					if = {
+						limit = {
+							market_goods_pricier <= 0.5
+							trigger_if = {
+								limit = {
+									exists = scope:nesnd_ready_country
+								}
+								NOT = {
+									country_has_local_shortage = scope:nesnd_ready_country
+								}
+							}
+							trigger_else = {
+								always = no
+							}
+						}
+						scope:nesnd_ready_country ?= {
+							change_variable = {
+								name = nesnd_ready_supply
+								add = 8
+							}
+						}
+					}
+				}
+				mg:tools = {
+					if = {
+						limit = {
+							market_goods_pricier <= 0.5
+							trigger_if = {
+								limit = {
+									exists = scope:nesnd_ready_country
+								}
+								NOT = {
+									country_has_local_shortage = scope:nesnd_ready_country
+								}
+							}
+							trigger_else = {
+								always = no
+							}
+						}
+						scope:nesnd_ready_country ?= {
+							change_variable = {
+								name = nesnd_ready_supply
+								add = 8
+							}
+						}
+					}
+				}
+				mg:small_arms = {
+					if = {
+						limit = {
+							market_goods_pricier <= 0.5
+							trigger_if = {
+								limit = {
+									exists = scope:nesnd_ready_country
+								}
+								NOT = {
+									country_has_local_shortage = scope:nesnd_ready_country
+								}
+							}
+							trigger_else = {
+								always = no
+							}
+						}
+						scope:nesnd_ready_country ?= {
+							change_variable = {
+								name = nesnd_ready_supply
+								add = 9
+							}
+						}
+					}
+				}
+			}
+		}
+		set_variable = {
+			name = nesnd_ready_total
+			value = nesnd_preview_c_ready_finance_value
+		}
+		change_variable = {
+			name = nesnd_ready_total
+			add = nesnd_preview_c_ready_military_value
+		}
+		change_variable = {
+			name = nesnd_ready_total
+			add = nesnd_preview_c_ready_supply_value
+		}
+		change_variable = {
+			name = nesnd_ready_total
+			add = nesnd_preview_c_ready_domestic_value
+		}
+		clamp_variable = {
+			name = nesnd_ready_total
+			min = 0
+			max = 100
+		}
+		set_variable = {
+			name = nesnd_ready_naval_projection
+			value = naval_power_projection
+		}
+	}
+}
+
+# nesnd_south_reconciliation.txt
+# Called weekly and immediately before monthly progression.
+nesnd_south_reset_broken_deadlock = {
+ if = { limit = { c:USM ?= this has_variable = nesnd_south_deadlock_started NOT = { nesnd_south_deadlock_context = yes } }
+  remove_variable = nesnd_south_deadlock_started
+  remove_variable = nesnd_south_deadlock_minimum
+  remove_variable = nesnd_south_deadlock_review
+ }
+}
+# Wu scope, monthly. Only the standstill clock is left here; the paid reconciliation was removed on 2026-11-17.
+nesnd_south_deadlock_month = {
+ nesnd_south_reset_broken_deadlock = yes
+    if = { limit = { c:USM ?= this NOT = { has_global_variable = nesnd_south_settled } }
+        if = { limit = { nesnd_south_deadlock_context = yes NOT = { has_variable = nesnd_south_deadlock_started } }
+            set_variable = nesnd_south_deadlock_started
+            set_variable = { name = nesnd_south_deadlock_minimum months = 24 }
+        }
+        if = { limit = { nesnd_south_deadlock_context = yes has_variable = nesnd_south_deadlock_started NOT = { has_variable = nesnd_south_deadlock_minimum } NOT = { has_variable = nesnd_south_deadlock_review } }
+            set_variable = { name = nesnd_south_deadlock_review months = 12 }
+            trigger_event = { id = nesnd_court_followup.19 popup = yes }
+        }
+    }
+}
+nesnd_south_accept_inconclusive_order = {
+    if = { limit = { nesnd_south_deadlock_context = yes has_variable = nesnd_south_deadlock_started NOT = { has_variable = nesnd_south_deadlock_minimum } }
+        set_variable = nesnd_south_inconclusive_settlement
+        set_global_variable = nesnd_south_settled
+    }
+}
+
+# nesnd_south_restoration.txt
+# Reads exact royal references; never infers a claimant from a surname.
+nesnd_mark_original_ming_refs = {
+    if = {
+        limit = { NOT = { any_character = { is_character_alive = yes has_variable = nesnd_original_ming_emperor } } }
+        if = {
+            limit = { exists = var:nesnd_ming_claimant_ref }
+            var:nesnd_ming_claimant_ref = {
+                if = {
+                    limit = { is_character_alive = yes nesnd_ming_authorized_dynast = yes }
+                    set_variable = nesnd_original_ming_emperor
+                    set_global_variable = nesnd_ming_original_identity_recorded
+                }
+            }
+        }
+    }
+    if = {
+        limit = { NOT = { any_character = { is_character_alive = yes has_variable = nesnd_original_ming_emperor } } }
+        if = {
+            limit = { exists = var:nesnd_ming_refuge_claimant }
+            var:nesnd_ming_refuge_claimant = {
+                if = {
+                    limit = { is_character_alive = yes nesnd_ming_authorized_dynast = yes }
+                    set_variable = nesnd_original_ming_emperor
+                    set_global_variable = nesnd_ming_original_identity_recorded
+                }
+            }
+        }
+    }
+    if = {
+        limit = { NOT = { any_character = { is_character_alive = yes has_variable = nesnd_original_ming_heir } } }
+        if = {
+            limit = { exists = var:nesnd_ming_heir_ref }
+            var:nesnd_ming_heir_ref = {
+                if = {
+                    limit = { is_character_alive = yes nesnd_ming_authorized_dynast = yes }
+                    set_variable = nesnd_original_ming_heir
+                    set_global_variable = nesnd_ming_original_identity_recorded
+                }
+            }
+        }
+    }
+    if = {
+        limit = { NOT = { any_character = { is_character_alive = yes has_variable = nesnd_original_ming_heir } } }
+        if = {
+            limit = { exists = var:nesnd_ming_refuge_heir }
+            var:nesnd_ming_refuge_heir = {
+                if = {
+                    limit = { is_character_alive = yes nesnd_ming_authorized_dynast = yes }
+                    set_variable = nesnd_original_ming_heir
+                    set_global_variable = nesnd_ming_original_identity_recorded
+                }
+            }
+        }
+    }
+}
+nesnd_import_original_ming_identity = {
+    if = { limit = { NOT = { has_global_variable = nesnd_ming_original_identity_recorded } } c:USM ?= { nesnd_mark_original_ming_refs = yes } }
+    if = { limit = { NOT = { has_global_variable = nesnd_ming_original_identity_recorded } } c:HNA ?= { nesnd_mark_original_ming_refs = yes } }
+    if = { limit = { NOT = { has_global_variable = nesnd_ming_original_identity_recorded } } c:SIH ?= { nesnd_mark_original_ming_refs = yes } }
+}
+nesnd_record_original_ming_identity = {
+    if = {
+        limit = { exists = var:nesnd_ming_claimant_ref }
+        if = {
+            limit = { var:nesnd_ming_claimant_ref = { is_character_alive = yes nesnd_ming_authorized_dynast = yes } }
+            every_character = {
+                limit = { OR = { has_variable = nesnd_original_ming_emperor has_variable = nesnd_original_ming_heir } }
+                remove_variable = nesnd_original_ming_emperor
+                remove_variable = nesnd_original_ming_heir
+            }
+            nesnd_mark_original_ming_refs = yes
+        }
+    }
+}
+nesnd_ming_preserve_unhosted_royals = {
+    if = {
+        limit = { c:USM ?= this has_variable = tag_WUU_var }
+        every_scope_character = {
+            limit = { is_character_alive = yes is_ruler_of_own_country = no OR = { has_variable = nesnd_original_ming_emperor has_variable = nesnd_original_ming_heir } }
+            exile_character_with_role_cleanup = yes
+        }
+    }
+}
+nesnd_select_original_ming_royal = {
+    clear_saved_scope = nesnd_postwar_original_royal
+    if = {
+        limit = { any_character = { has_variable = nesnd_original_ming_emperor nesnd_postwar_original_royal_available = yes } }
+        random_character = { limit = { has_variable = nesnd_original_ming_emperor nesnd_postwar_original_royal_available = yes } save_scope_as = nesnd_postwar_original_royal }
+    }
+    else_if = {
+        limit = { any_character = { has_variable = nesnd_original_ming_heir nesnd_postwar_original_royal_available = yes } }
+        random_character = { limit = { has_variable = nesnd_original_ming_heir nesnd_postwar_original_royal_available = yes } save_scope_as = nesnd_postwar_original_royal }
+    }
+}
+# Character scope, with an explicit saved winner. Native exile/void recruitment keeps the same person.
+nesnd_postwar_transfer_royal = {
+    if = {
+        limit = { exists = scope:nesnd_postwar_winner is_character_alive = yes }
+        save_scope_as = nesnd_postwar_moved_royal
+        clear_saved_scope = nesnd_postwar_previous_host
+        owner ?= { save_scope_as = nesnd_postwar_previous_host }
+        if = { limit = { is_in_void = yes } free_character_from_void = yes }
+        if = { limit = { is_in_exile_pool = yes } transfer_character = scope:nesnd_postwar_winner }
+        else_if = {
+            limit = { exists = owner }
+            if = { limit = { NOT = { owner = scope:nesnd_postwar_winner } } transfer_character = scope:nesnd_postwar_winner }
+        }
+        else = { transfer_character = scope:nesnd_postwar_winner }
+        if = {
+            limit = { exists = owner }
+            if = {
+                limit = { owner = scope:nesnd_postwar_winner }
+                if = { limit = { has_modifier = in_exile_modifier } remove_modifier = in_exile_modifier }
+                if = { limit = { has_role = character_role_nesnd_ming_refuge } remove_character_role = character_role_nesnd_ming_refuge }
+                if = {
+                    limit = { exists = scope:nesnd_postwar_previous_host }
+                    scope:nesnd_postwar_previous_host = {
+                        if = { limit = { exists = var:nesnd_ming_refuge_claimant } if = { limit = { var:nesnd_ming_refuge_claimant = scope:nesnd_postwar_moved_royal } remove_variable = nesnd_ming_refuge_claimant } }
+                        if = { limit = { exists = var:nesnd_ming_refuge_heir } if = { limit = { var:nesnd_ming_refuge_heir = scope:nesnd_postwar_moved_royal } remove_variable = nesnd_ming_refuge_heir } }
+                        if = { limit = { NOT = { exists = var:nesnd_ming_refuge_claimant } NOT = { exists = var:nesnd_ming_refuge_heir } } remove_variable = nesnd_ming_refuge_received }
+                    }
+                }
+            }
+        }
+    }
+}
+nesnd_postwar_clear_constitution = {
+    remove_variable = tag_WUU_var
+    remove_variable = nesnd_postwar_great_han
+    remove_variable = nesnd_ming_interregnum
+    remove_variable = nesnd_ming_court
+    remove_variable = nesnd_ming_court_monarch
+    remove_variable = ce_usm_restoration_of_ming_var
+    remove_variable = ce_usm_republican_revolution_tag
+    remove_variable = usm_dominion_of_ming_var
+}
+nesnd_postwar_restore_original_ming = {
+    if = {
+        limit = { nesnd_rebel_can_commit_settlement = yes OR = { c:SIH ?= this c:HNA ?= this } }
+        save_scope_as = nesnd_postwar_winner
+        nesnd_ming_refresh_royal_identity = yes
+        nesnd_ming_find_ning_dynast = yes
+        if = { limit = { NOT = { exists = scope:nesnd_ming_available_dynast } } nesnd_ming_generate_ning_dynast = yes }
+        clear_saved_scope = nesnd_postwar_original_royal
+        if = { limit = { exists = scope:nesnd_ming_available_dynast } scope:nesnd_ming_available_dynast = { save_scope_as = nesnd_postwar_original_royal } }
+        if = {
+            limit = { exists = scope:nesnd_postwar_original_royal }
+            if = {
+                limit = { scope:nesnd_postwar_original_royal = { nesnd_ming_recruitable_royal = yes } }
+                if = { limit = { exists = ruler } set_variable = { name = nesnd_ming_local_ruler_ref value = ruler } }
+                activate_law = law_type:law_monarchy
+                scope:nesnd_postwar_original_royal = {
+                    nesnd_postwar_transfer_royal = yes
+                    if = { limit = { owner ?= scope:nesnd_postwar_winner is_character_alive = yes } set_character_as_ruler = yes }
+                }
+                if = {
+                    limit = { ruler ?= scope:nesnd_postwar_original_royal }
+                    nesnd_postwar_clear_constitution = yes
+                    set_variable = ce_usm_restoration_of_ming_var
+                    set_variable = nesnd_restoration_side
+                    nesnd_ming_preserve_local_patron = yes
+                    nesnd_sih_former_ruler_to_ig = yes
+                    clear_saved_scope = nesnd_postwar_original_heir
+                    if = {
+                        limit = { any_character = { has_variable = nesnd_original_ming_heir nesnd_postwar_original_royal_available = yes NOT = { this = scope:nesnd_postwar_original_royal } } }
+                        random_character = { limit = { has_variable = nesnd_original_ming_heir nesnd_postwar_original_royal_available = yes NOT = { this = scope:nesnd_postwar_original_royal } } save_scope_as = nesnd_postwar_original_heir nesnd_postwar_transfer_royal = yes }
+                    }
+                    if = { limit = { exists = scope:nesnd_postwar_original_heir } if = { limit = { scope:nesnd_postwar_original_heir = { owner ?= scope:nesnd_postwar_winner is_character_alive = yes } } set_heir = scope:nesnd_postwar_original_heir } }
+                    add_modifier = { name = USM_not_wuu_post_war_modifier months = 120 }
+                    nesnd_commit_rebel_settlement = yes
+                }
+            }
+        }
+    }
+}
+# Shu founds Great Han. With nesnd_han_by_wei, Wei Jian takes the throne and Liu Zhongming dies in an "accident".
+# Otherwise Xiao Huli's party enthrones Liu Zhongming, or a Liu kinsman when Liu is no longer at court.
+nesnd_postwar_sih_great_han = {
+    if = {
+        limit = { c:SIH ?= this nesnd_rebel_can_commit_settlement = yes }
+        clear_saved_scope = nesnd_postwar_local_sovereign
+        clear_saved_scope = nesnd_han_liu
+        random_scope_character = { limit = { has_template = USM_liu_zhongming is_character_alive = yes } save_scope_as = nesnd_han_liu }
+        if = {
+            limit = { has_variable = nesnd_han_by_wei }
+            random_scope_character = { limit = { has_template = USM_wei_jian is_character_alive = yes } save_scope_as = nesnd_postwar_local_sovereign }
+        }
+        else_if = {
+            limit = { exists = scope:nesnd_han_liu }
+            scope:nesnd_han_liu = { save_scope_as = nesnd_postwar_local_sovereign }
+        }
+        else = {
+            # A Liu kinsman: given name and age drawn from Sichuan's common names.
+            random_list = {
+                1 = { create_character = { first_name = nesnd_given_chengen last_name = Liu culture = cu:ce_sichuan age = 32 noble = yes save_scope_as = nesnd_postwar_local_sovereign } }
+                1 = { create_character = { first_name = nesnd_given_mingyuan last_name = Liu culture = cu:ce_sichuan age = 38 noble = yes save_scope_as = nesnd_postwar_local_sovereign } }
+                1 = { create_character = { first_name = nesnd_given_wenbin last_name = Liu culture = cu:ce_sichuan age = 45 noble = yes save_scope_as = nesnd_postwar_local_sovereign } }
+            }
+        }
+        if = {
+            limit = { exists = scope:nesnd_postwar_local_sovereign }
+            activate_law = law_type:law_monarchy
+            scope:nesnd_postwar_local_sovereign = { set_character_as_ruler = yes }
+            if = {
+                limit = { has_variable = nesnd_han_by_wei exists = scope:nesnd_han_liu }
+                scope:nesnd_han_liu = { if = { limit = { is_character_alive = yes is_ruler_of_own_country = no } kill_character = yes } }
+            }
+            remove_variable = nesnd_han_by_wei
+            nesnd_postwar_clear_constitution = yes
+            set_variable = nesnd_postwar_great_han
+            nesnd_commit_rebel_settlement = yes
+            # Shu is now the Ming throne's successor state (tag USM). Each non-Chinese direct subject decides whether to stay.
+            every_country = {
+                limit = { is_direct_subject_of = root capital ?= { NOT = { nesnd_south_chinese_state = yes } } }
+                trigger_event = { id = nesnd_sih_jingnan.10 days = 1 popup = yes }
+            }
+        }
+    }
+}
+nesnd_postwar_hna_republic = {
+    if = {
+        limit = { c:HNA ?= this nesnd_rebel_can_commit_settlement = yes }
+        nesnd_postwar_clear_constitution = yes
+        set_variable = ce_usm_republican_revolution_tag
+        activate_law = law_type:law_presidential_republic
+        add_modifier = { name = nesnd_hna_republic_gentry_opposition months = 120 }
+        nesnd_commit_rebel_settlement = yes
+    }
+}
+nesnd_postwar_gng_restore_ming = {
+    if = {
+        limit = { c:GNG ?= this nesnd_rebel_can_commit_settlement = yes }
+        save_scope_as = nesnd_postwar_winner
+        nesnd_ming_refresh_royal_identity = yes
+        clear_saved_scope = nesnd_postwar_local_sovereign
+        if = { limit = { nesnd_postwar_ruling_dynast = yes ruler = { has_variable = nesnd_ming_huai_line } } ruler = { save_scope_as = nesnd_postwar_local_sovereign } }
+        else_if = { limit = { any_scope_character = { is_character_alive = yes is_heir_of_own_country = yes nesnd_ming_authorized_dynast = yes has_variable = nesnd_ming_huai_line } } random_scope_character = { limit = { is_character_alive = yes is_heir_of_own_country = yes nesnd_ming_authorized_dynast = yes has_variable = nesnd_ming_huai_line } save_scope_as = nesnd_postwar_local_sovereign } }
+        if = {
+            limit = { NOT = { exists = scope:nesnd_postwar_local_sovereign } }
+            nesnd_ming_find_huai_dynast = yes
+            if = { limit = { NOT = { exists = scope:nesnd_ming_available_dynast } } nesnd_ming_generate_huai_dynast = yes }
+            if = { limit = { exists = scope:nesnd_ming_available_dynast } scope:nesnd_ming_available_dynast = { nesnd_postwar_transfer_royal = yes save_scope_as = nesnd_postwar_local_sovereign } }
+        }
+        if = {
+            limit = { exists = scope:nesnd_postwar_local_sovereign }
+            activate_law = law_type:law_monarchy
+            scope:nesnd_postwar_local_sovereign = { if = { limit = { is_character_alive = yes owner = root } set_character_as_ruler = yes } }
+            if = {
+                limit = { ruler ?= scope:nesnd_postwar_local_sovereign }
+                nesnd_postwar_clear_constitution = yes
+                set_variable = ce_usm_restoration_of_ming_var
+                set_variable = nesnd_restoration_side
+                add_modifier = { name = USM_not_wuu_post_war_modifier months = 120 }
+                nesnd_commit_rebel_settlement = yes
+            }
+        }
+    }
+}
+
+# nesnd_south_settlement.txt
+nesnd_commit_rebel_settlement = {
+    # Called within the guarded option, after the constitutional/royal selection.
+    ruler ?= { save_scope_as = nesnd_selected_postwar_ruler }
+    # Foreign interveners owed a settlement (nesnd_jingnan_aid.1), marked before the flags are cleared below.
+    nesnd_jingnan_aid_mark_due = yes
+    if = { limit = { exists = c:USM NOT = { c:USM ?= this } }
+        c:USM = { every_scope_character = { limit = { is_character_alive = yes } transfer_character = root } }
+        annex_as_civil_war = c:USM
+    }
+    change_tag = USM
+    remove_variable = nesnd_ming_interregnum
+    remove_global_variable = usm_civilwar_status_quo
+    remove_variable = tag_WUU_var
+    if = { limit = { exists = scope:nesnd_selected_postwar_ruler }
+        scope:nesnd_selected_postwar_ruler = {
+            if = { limit = { is_character_alive = yes owner = root } set_character_as_ruler = yes }
+        }
+    }
+    set_variable = nesnd_postwar_constitution_decided
+    set_variable = nesnd_rebel_settlement_seen
+    set_variable = usm_rebel_winner_of_the_civil_war
+    # Every victorious settlement opens the generic "Unify the South" journal.
+    set_variable = nesnd_south_unifier
+    set_global_variable = nesnd_south_settled
+    remove_variable = nesnd_rebel_settlement_waiting
+    remove_variable = nesnd_rebel_settlement_pending
+    nesnd_jingnan_aid_clear_flags = yes
+    nesnd_notify_jingyin_origin = yes
+
+    trigger_event = { id = usm_civilwar.7 popup = yes }
+    nesnd_jingnan_aid_offer = yes
+
+}
+nesnd_south_settlement_retry = {
+    if = {
+        limit = { nesnd_rebel_unclaimed_total_victory = yes }
+        set_variable = nesnd_rebel_settlement_waiting
+        if = { limit = { nesnd_rebel_can_offer_settlement = yes } trigger_event = { id = usm_civilwar.10 popup = yes } }
+    }
+    else_if = { limit = { has_variable = nesnd_rebel_settlement_waiting is_country_alive = yes }
+        if = { limit = { has_global_variable = nesnd_south_settled NOT = { AND = { has_variable = nesnd_ming_court has_global_variable = usm_civilwar_status_quo } } }
+            remove_variable = nesnd_rebel_settlement_waiting
+            remove_variable = nesnd_rebel_settlement_pending
+        } else_if = { limit = { nesnd_rebel_can_offer_settlement = yes }
+            trigger_event = { id = usm_civilwar.10 popup = yes }
+        } else_if = { limit = {
+                NOT = { has_variable = nesnd_rebel_settlement_pending }
+                NOT = { c:USM ?= { has_variable = nesnd_war_opening_grace } }
+                NOT = { any_diplomatic_play = { has_variable = this_is_nanming_civilwar_var } }
+                trigger_if = { limit = { exists = c:USM } NOT = { any_country = { is_country_alive = yes has_variable = usm_opposition_country has_war_with = c:USM } } }
+            } trigger_event = { id = usm_civilwar.9 popup = yes } }
+    }
+    if = { limit = { nesnd_postwar_allegiance_eligible = yes NOT = { has_variable = nesnd_postwar_allegiance_pending } }
+        trigger_event = { id = usm_civilwar.11 popup = yes }
+    }
+}
+
+# nesnd_south_tilt.txt
+# Political balance of the Wu subjects: enrolment, monthly bookkeeping, fixing of positions, and the four endings.
+# The war itself (court in exile, restoration and republican journals, collapse, holdouts) is not handled here.
+
+# Wu scope, from the opening of ce_usm_conflicts_within.
+nesnd_south_tilt_enrol = {
+    if = { limit = { c:USM ?= this NOT = { has_variable = nesnd_tilt_month } }
+        set_variable = { name = nesnd_tilt_month value = 0 }
+        
+        set_variable = { name = nesnd_pledge_milli value = 0 }
+        # Default stance before the opening event nesnd_south_tilt.1, where an AI court follows the Zheng 9 times in 10 (author 2026-11-17).
+        set_variable = { name = nesnd_south_stance value = 2 }
+        set_variable = { name = nesnd_tilt_events_done value = 1 }
+        trigger_event = { id = nesnd_south_tilt.1 popup = yes }
+        # Starting balances (2026-11-17): the overseas states start neutral, so the Zheng side holds about 30% of the
+        # south at the start instead of 85% (WORK/reports/2026-11-17-observer-1839b/sim/start_values.txt, option C).
+        c:SIH ?= { nesnd_south_tilt_enrol_one = { START = -30 LEGACY = -1 } }
+        c:HNA ?= { nesnd_south_tilt_enrol_one = { START = -30 LEGACY = -1 } }
+        c:GNG ?= { nesnd_south_tilt_enrol_one = { START = -30 LEGACY = -1 } }
+        c:PHI ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:YN1 ?= { nesnd_south_tilt_enrol_one = { START = 11 LEGACY = 0 } }
+        c:DEI ?= { nesnd_south_tilt_enrol_one = { START = 14 LEGACY = 0 } }
+        c:BUR ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:DAI ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:SIA ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:CHP ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:CMI ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:LUA ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:CAM ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:BRU ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:BLG ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:LAN ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:JMB ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:SAK ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:ACE ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:SRK ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:YOG ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:BAL ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:BNJ ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+        c:KTI ?= { nesnd_south_tilt_enrol_one = { START = 8 LEGACY = 0 } }
+    }
+}
+# Subject scope.
+nesnd_south_tilt_enrol_one = {
+    if = { limit = { is_country_alive = yes is_subject_of = c:USM NOT = { has_variable = nesnd_tilt_enrolled } }
+        set_variable = nesnd_tilt_enrolled
+        set_variable = { name = nesnd_tilt_value value = $START$ }
+        set_variable = { name = nesnd_tilt_start value = $START$ }
+        set_variable = { name = nesnd_tilt_prev value = $START$ }
+        set_variable = { name = nesnd_tilt_delta value = 0 }
+        set_variable = { name = nesnd_tilt_legacy value = $LEGACY$ }
+        nesnd_south_tilt_set_stance = yes
+        add_journal_entry = { type = nesnd_south_allegiance }
+    }
+}
+# Subject scope. The journal's immediate block; enrolment has normally set everything already.
+nesnd_south_tilt_start = {
+    if = { limit = { NOT = { has_variable = nesnd_tilt_value } }
+        set_variable = nesnd_tilt_enrolled
+        set_variable = { name = nesnd_tilt_value value = 0 }
+        set_variable = { name = nesnd_tilt_prev value = 0 }
+        set_variable = { name = nesnd_tilt_delta value = 0 }
+        set_variable = { name = nesnd_tilt_legacy value = 0 }
+    }
+}
+# Subject scope, monthly. The bar is the single writer; these variables only mirror it for the board and for triggers.
+nesnd_south_tilt_sync = {
+    if = { limit = { has_journal_entry = nesnd_south_allegiance }
+        # The journal's bar starts at 0: the starting balance is written into it once, on the first pulse, from the
+        # saved start (setting it from the journal's immediate block did not take: observer game of 2026-11-17).
+        # On that pulse the variables take the start directly and the bar is not read back (journal-state.md: write the
+        # bar absolutely, never read it back in the same cycle). In a game already under way the bar is left alone.
+        if = { limit = { hidden_trigger = { NOT = { has_variable = nesnd_tilt_seeded } } hidden_trigger = { has_variable = nesnd_tilt_start } c:USM ?= { nesnd_tilt_month_value <= 2 } }
+            set_variable = nesnd_tilt_seeded
+            je:nesnd_south_allegiance ?= { set_bar_progress = { name = nesnd_south_tilt_bar value = owner.var:nesnd_tilt_start } }
+            set_variable = { name = nesnd_tilt_value value = var:nesnd_tilt_start }
+            set_variable = { name = nesnd_tilt_prev value = var:nesnd_tilt_start }
+            set_variable = { name = nesnd_tilt_delta value = 0 }
+        }
+        else = {
+            if = { limit = { hidden_trigger = { NOT = { has_variable = nesnd_tilt_seeded } } } set_variable = nesnd_tilt_seeded }
+            set_variable = { name = nesnd_tilt_prev value = nesnd_tilt_now }
+            set_variable = { name = nesnd_tilt_value value = nesnd_tilt_bar_now }
+            set_variable = { name = nesnd_tilt_delta value = { value = nesnd_tilt_now subtract = var:nesnd_tilt_prev } }
+        }
+        nesnd_south_tilt_set_stance = yes
+        if = { limit = { nesnd_tilt_group_indo = yes nesnd_tilt_now > 16 } set_variable = nesnd_tilt_returning }
+        else_if = { limit = { hidden_trigger = { has_variable = nesnd_tilt_returning } nesnd_tilt_now < 12 } remove_variable = nesnd_tilt_returning }
+    }
+}
+# The board and the war-side scripts still read nesnd_south_stance: 1 Ming, 2 Wu, 3 neutral.
+nesnd_south_tilt_set_stance = {
+    if = { limit = { nesnd_tilt_zone_ming = yes } set_variable = { name = nesnd_south_stance value = 1 } }
+    else_if = { limit = { nesnd_tilt_zone_wu = yes } set_variable = { name = nesnd_south_stance value = 2 } }
+    else = { set_variable = { name = nesnd_south_stance value = 3 } }
+}
+nesnd_south_tilt_cleanup_country = {
+    remove_variable = nesnd_tilt_enrolled remove_variable = nesnd_tilt_value remove_variable = nesnd_tilt_prev
+    remove_variable = nesnd_tilt_start remove_variable = nesnd_tilt_seeded
+    remove_variable = nesnd_tilt_delta remove_variable = nesnd_tilt_legacy remove_variable = nesnd_tilt_declared
+    remove_variable = nesnd_tilt_declare_cooldown remove_variable = nesnd_tilt_appease remove_variable = nesnd_tilt_envoy remove_variable = nesnd_tilt_concession remove_variable = nesnd_tilt_returning
+}
+
+# Wu scope, monthly pulse of ce_usm_conflicts_within. Every event is worth 4 pressure; 25 events fill the bar in July 1839.
+nesnd_south_tilt_month = {
+    nesnd_south_initialize = yes
+    if = { limit = { NOT = { has_variable = nesnd_tilt_month } } nesnd_south_tilt_enrol = yes }
+    change_variable = { name = nesnd_tilt_month add = 1 }
+    nesnd_south_tilt_dispatch = yes
+    # After month 42 the count keeps the same pace (24 per 42 months) with no event behind it, so pressure taken away by
+    # court events only delays the lock (author, 2026-11-17: an observer game stuck at 91 with the count capped at 25).
+    if = { limit = { nesnd_tilt_month_value >= 42 nesnd_tilt_events_done_value >= 24 }
+        set_variable = { name = nesnd_tilt_events_done value = { value = nesnd_tilt_month_value multiply = 24 divide = 42 floor = yes add = 1 min = 25 } }
+    }
+    # Events give 4 each; the court events and the First Minister's case add their lasting share on top.
+    set_variable = { name = usm_conflicts_within_tracker value = { value = nesnd_tilt_events_done_value multiply = 4 add = nesnd_south_pressure_extra_value } }
+    clamp_variable = { name = usm_conflicts_within_tracker min = 0 max = 100 }
+    # Reform pledge: the share of subjects that back the court's own side.
+    # The inputs are kept in variables (readable from any save) and written to debug.log each month, so a test game
+    # shows how the pledge actually grew (added 2026-11-17 after two games filled it by month 27 against the estimate).
+    set_variable = { name = nesnd_tilt_dbg_wu value = nesnd_tilt_court_strength }
+    set_variable = { name = nesnd_tilt_dbg_ming value = 0 }
+    set_variable = { name = nesnd_tilt_dbg_total value = nesnd_tilt_strength }
+    every_country = {
+        limit = { nesnd_tilt_member = yes }
+        save_temporary_scope_value_as = { name = nesnd_tilt_member_strength value = nesnd_tilt_strength }
+        prev = { change_variable = { name = nesnd_tilt_dbg_total add = scope:nesnd_tilt_member_strength } }
+        if = {
+            limit = { nesnd_tilt_zone_wu = yes }
+            prev = { change_variable = { name = nesnd_tilt_dbg_wu add = scope:nesnd_tilt_member_strength } }
+        }
+        else_if = {
+            limit = { nesnd_tilt_zone_ming = yes }
+            prev = { change_variable = { name = nesnd_tilt_dbg_ming add = scope:nesnd_tilt_member_strength } }
+        }
+    }
+    set_variable = {
+        name = nesnd_tilt_dbg_gain
+        value = {
+            value = var:nesnd_tilt_dbg_wu
+            subtract = var:nesnd_tilt_dbg_ming
+            if = { limit = { nesnd_board_stance_value = 1 } multiply = -150 }
+            else = { multiply = 60 }
+            divide = var:nesnd_tilt_dbg_total
+            floor = yes
+        }
+    }
+    change_variable = { name = nesnd_pledge_milli add = var:nesnd_tilt_dbg_gain }
+    clamp_variable = { name = nesnd_pledge_milli min = 0 max = 1000 }
+    debug_log = "NESND_PLEDGE [TimeKeeper.GetCurrentDate.GetString] month=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_month').GetValue|0] stance=[THIS.GetCountry.MakeScope.Var('nesnd_south_stance').GetValue|0] wu=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_wu').GetValue|1] ming=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_ming').GetValue|1] total=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_total').GetValue|1] gain=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_gain').GetValue|0] pledge=[THIS.GetCountry.MakeScope.Var('nesnd_pledge_milli').GetValue|0] pressure=[THIS.GetCountry.MakeScope.Var('usm_conflicts_within_tracker').GetValue|0]"
+    every_country = {
+        limit = { nesnd_tilt_member = yes }
+        set_variable = { name = nesnd_tilt_dbg_army value = army_size }
+        set_variable = { name = nesnd_tilt_dbg_army_all value = army_size_including_conscripts }
+        debug_log = "NESND_TILT [THIS.GetCountry.GetNameNoFormatting] balance=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_value').GetValue|0] army_size=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_army').GetValue|0] with_conscripts=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_army_all').GetValue|0]"
+    }
+    set_variable = { name = nesnd_tilt_dbg_army value = army_size }
+    set_variable = { name = nesnd_tilt_dbg_army_all value = army_size_including_conscripts }
+    debug_log = "NESND_TILT [THIS.GetCountry.GetNameNoFormatting] (court) army_size=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_army').GetValue|0] with_conscripts=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_army_all').GetValue|0]"
+    if = { limit = { var:nesnd_pledge_milli >= 1000 } set_global_variable = nesnd_south_peace_forced }
+    # The existing assassination case keeps its own start until batch 2 moves it.
+    
+    nesnd_refresh_south_display = yes
+}
+# Hook for the event chain (batches 2 and 3). In batch 1 the month only advances the pressure.
+nesnd_south_tilt_fire_event = {
+    clear_saved_scope = nesnd_tilt_subject
+    random_subject_or_below = { limit = { nesnd_tilt_member = yes } save_scope_as = nesnd_tilt_subject }
+    # Salt licences only for the three mainland provinces; the kingdoms and sultanates only get the envoy and the disaster.
+    if = { limit = { exists = scope:nesnd_tilt_subject scope:nesnd_tilt_subject = { nesnd_tilt_mainland = yes } }
+        random_list = {
+            1 = { trigger_event = { id = nesnd_south_tilt.50 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.51 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.52 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.53 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.54 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.56 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.57 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.55 popup = yes } }
+        }
+    }
+    else_if = { limit = { exists = scope:nesnd_tilt_subject scope:nesnd_tilt_subject = { nesnd_tilt_chinese_admin = yes } }
+        random_list = {
+            1 = { trigger_event = { id = nesnd_south_tilt.50 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.51 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.52 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.53 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.54 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.56 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.57 popup = yes } }
+        }
+    }
+    else_if = { limit = { exists = scope:nesnd_tilt_subject }
+        random_list = {
+            1 = { trigger_event = { id = nesnd_south_tilt.54 popup = yes } }
+            1 = { trigger_event = { id = nesnd_south_tilt.57 popup = yes } }
+        }
+    }
+}
+
+# Wu scope, completion of ce_usm_conflicts_within. The subjects' own journals answer the global variable.
+nesnd_south_lock = {
+    if = { limit = { c:USM ?= this NOT = { has_global_variable = nesnd_south_locked } }
+        set_global_variable = nesnd_south_locked
+        nesnd_notify_foreign_countries = yes
+        c:JAP ?= { trigger_event = { id = usm_civilwar.23 days = 1 popup = yes } }
+        trigger_event = { id = nesnd_south_tilt.101 days = 10 }
+    }
+}
+
+# Subject scope. The author's follow-up notices (flavorUSM.8, .9, .10: Wu taking Sichuan, Yunnan, Guangxi) wait for these
+# marks. They used to be set by the old choice event usm_civilwar.1.
+nesnd_south_mark_opposition = {
+    if = { limit = { c:SIH ?= this } set_global_variable = sih_anti_wuu_choice_1 set_global_variable = sih_anti_wuu_choice_2 }
+    if = { limit = { c:GNG ?= this } set_global_variable = sih_anti_gng_choice }
+}
+# Subject scope. A country that did not answer in time takes the plain course of its zone.
+nesnd_south_default_fate = {
+    if = { limit = { NOT = { has_variable = nesnd_fate } }
+        if = { limit = { nesnd_tilt_zone_wu = yes } set_variable = { name = nesnd_fate value = 6 } }
+        else_if = { limit = { nesnd_tilt_zone_neutral = yes } set_variable = { name = nesnd_fate value = 5 } }
+        else_if = { limit = { has_global_variable = nesnd_south_peace_forced } set_variable = { name = nesnd_fate value = 5 } }
+        else_if = { limit = { nesnd_tilt_mainland = yes }
+            set_variable = { name = nesnd_fate value = 1 }
+            set_variable = usm_opposition_country nesnd_south_mark_opposition = yes
+        }
+        else = { set_variable = { name = nesnd_fate value = 4 } }
+    }
+}
+
+# Wu scope, ten days after the positions were fixed, and again every week while the play could not be opened.
+nesnd_south_resolve = {
+    if = { limit = {
+            c:USM ?= this
+            has_global_variable = nesnd_south_locked
+            NOT = { has_variable = nesnd_south_resolved }
+            NOT = { has_global_variable = usm_civilwar_occured }
+            NOT = { has_global_variable = nesnd_south_settled }
+        }
+        every_country = { limit = { nesnd_tilt_member = yes } nesnd_south_default_fate = yes }
+        # A full reform pledge decides the outcome by the court's own side alone, whatever the subjects' balances are.
+        if = { limit = { has_global_variable = nesnd_south_peace_forced nesnd_board_stance_value = 1 } nesnd_south_peace_ming = yes }
+        else_if = { limit = { has_global_variable = nesnd_south_peace_forced } nesnd_south_peace_wu = yes }
+        # With Shu, Chu and Huai all gone there is nobody to fight: the court's own side prevails without a war.
+        else_if = { limit = { nesnd_tilt_no_rebel_left = yes nesnd_board_stance_value = 1 } nesnd_south_peace_ming = yes }
+        else_if = { limit = { nesnd_tilt_no_rebel_left = yes } nesnd_south_peace_wu = yes }
+        # Full pressure without a full pledge always means the civil war. If no province has risen of its own accord,
+        # the mainland province that stands furthest from Wu does.
+        else = {
+            if = { limit = { NOT = { any_country = { is_country_alive = yes has_variable = usm_opposition_country } } }
+                ordered_country = {
+                    limit = { nesnd_tilt_member = yes nesnd_tilt_mainland = yes is_subject_of = c:USM }
+                    order_by = { value = nesnd_tilt_now multiply = -1 }
+                    set_variable = { name = nesnd_fate value = 1 }
+                    set_variable = usm_opposition_country nesnd_south_mark_opposition = yes
+                }
+            }
+            every_country = { limit = { nesnd_tilt_member = yes } nesnd_south_apply_fate = { PEACE = no } }
+            nesnd_ming_prepare_accession = yes
+            nesnd_open_southern_war = yes
+            # usm_civilwar.2 gives Wu ce_usm_suppress_rebellion; this path opens the war itself, so the event's own
+            # nesnd_open_southern_war call does nothing (2026-11-17: Wu went through a whole war without the journal).
+            if = { limit = { has_global_variable = usm_civilwar_occured } set_variable = nesnd_south_resolved
+                if = { limit = { NOT = { has_journal_entry = ce_usm_suppress_rebellion } } trigger_event = { id = usm_civilwar.2 popup = yes } }
+            }
+            else = { trigger_event = { id = nesnd_south_tilt.101 days = 7 } }
+        }
+    }
+}
+
+# Subject scope. PEACE = yes when no civil war follows: those seeking independence then fight for it one by one,
+# and those who turned to a foreign power stay where they are.
+nesnd_south_apply_fate = {
+    if = { limit = { has_variable = nesnd_fate NOT = { has_variable = nesnd_fate_applied } }
+        set_variable = nesnd_fate_applied
+        if = { limit = { var:nesnd_fate = 3 }
+            if = { limit = { always = $PEACE$ }
+                var:nesnd_fate_patron ?= { trigger_event = { id = nesnd_south_tilt.120 days = 3 popup = yes } }
+            }
+            else_if = { limit = { exists = var:nesnd_fate_patron var:nesnd_fate_patron = { is_country_alive = yes } }
+                save_scope_as = nesnd_fate_client
+                make_independent = yes
+                var:nesnd_fate_patron = { create_diplomatic_pact = { country = scope:nesnd_fate_client type = protectorate } }
+                clear_saved_scope = nesnd_fate_client
+            }
+        }
+        else_if = { limit = { OR = { var:nesnd_fate = 4 var:nesnd_fate = 7 } }
+            if = { limit = { var:nesnd_fate = 7 } nesnd_south_self_rule = yes }
+            # Overseas breakaways always have to fight for it. Shu, Chu and Huai going their own way fight only when
+            # the south is settled without a war; during the civil war they simply leave.
+            if = { limit = { OR = { var:nesnd_fate = 4 always = $PEACE$ } is_direct_subject_of = c:USM }
+                nesnd_south_secession_war = yes
+                if = { limit = { always = $PEACE$ } c:USM = { set_variable = nesnd_south_peace_secession } }
+            }
+            else_if = { limit = { is_subject_of = c:USM } make_independent = yes }
+        }
+        else_if = { limit = { var:nesnd_fate = 5 is_subject_of = c:USM } nesnd_indochina_stand_aside = yes }
+        else_if = { limit = { var:nesnd_fate = 6 }
+            set_variable = nesnd_south_loyal_pending
+            add_modifier = { name = USM_loyal_subject months = 120 }
+        }
+    }
+}
+
+# Subject scope. The subject breaks away and the court goes to war at once. Both sides have a demand: the court takes
+# Shu, Chu or Huai back whole (annexation) and the overseas subjects back as subjects (a puppet as a puppet, everyone
+# else as a dominion); the breakaway demands the court's humiliation.
+nesnd_south_secession_war = {
+    save_scope_as = nesnd_fate_seceder
+    if = { limit = { OR = { is_subject_type = subject_type_puppet is_subject_type = subject_type_colony } } set_variable = nesnd_fate_was_puppet }
+    make_independent = yes
+    c:USM ?= {
+        save_scope_as = nesnd_fate_court
+        if = { limit = { scope:nesnd_fate_seceder = { nesnd_tilt_mainland = yes } }
+            create_diplomatic_play = {
+                name = dp_nesnd_order_unification target_country = scope:nesnd_fate_seceder type = dp_nesnd_order_unification war = yes
+                add_war_goal = { holder = scope:nesnd_fate_seceder target_country = scope:nesnd_fate_court type = humiliation }
+            }
+        }
+        else_if = { limit = { scope:nesnd_fate_seceder = { has_variable = nesnd_fate_was_puppet } }
+            create_diplomatic_play = {
+                name = dp_nesnd_south_resubjugation_puppet target_country = scope:nesnd_fate_seceder type = dp_nesnd_south_resubjugation_puppet war = yes
+                add_war_goal = { holder = scope:nesnd_fate_seceder target_country = scope:nesnd_fate_court type = humiliation }
+            }
+        }
+        else = {
+            create_diplomatic_play = {
+                name = dp_nesnd_south_resubjugation target_country = scope:nesnd_fate_seceder type = dp_nesnd_south_resubjugation war = yes
+                add_war_goal = { holder = scope:nesnd_fate_seceder target_country = scope:nesnd_fate_court type = humiliation }
+            }
+        }
+    }
+    remove_variable = nesnd_fate_was_puppet
+    clear_saved_scope = nesnd_fate_seceder
+    clear_saved_scope = nesnd_fate_court
+}
+
+# Subject scope: the three provinces going their own way.
+nesnd_south_self_rule = {
+    if = { limit = { c:SIH ?= this }
+        activate_law = law_type:law_monarchy
+        random_scope_character = {
+            limit = { has_template = USM_liu_zhongming is_character_alive = yes is_ruler_of_own_country = no }
+            set_character_as_ruler = yes
+        }
+        set_variable = nesnd_postwar_great_han
+    }
+    else_if = { limit = { c:HNA ?= this }
+        set_variable = ce_usm_republican_revolution_tag
+        activate_law = law_type:law_presidential_republic
+        activate_law = law_type:law_nesnd_keju_voting
+        trigger_event = { id = nesnd_south_tilt.130 popup = yes }
+    }
+    else_if = { limit = { c:GNG ?= this }
+        trigger_event = { id = nesnd_south_tilt.131 popup = yes }
+    }
+}
+nesnd_south_huai_theocracy = {
+    every_scope_character = {
+        limit = { OR = { has_template = USM_zhu_zhongying has_template = USM_zhu_jingyin } is_character_alive = yes }
+        kill_character = { hidden = yes }
+    }
+    clear_saved_scope = nesnd_huai_usurper
+    if = { limit = { any_scope_character = { has_template = nesnd_yang_xiuqing is_character_alive = yes } }
+        random_scope_character = { limit = { has_template = nesnd_yang_xiuqing is_character_alive = yes } save_scope_as = nesnd_huai_usurper }
+    }
+    else = { create_character = { template = nesnd_yang_xiuqing save_scope_as = nesnd_huai_usurper } }
+    activate_law = law_type:law_theocracy
+    activate_law = law_type:law_nesnd_keju_voting
+    scope:nesnd_huai_usurper ?= { set_character_as_ruler = yes }
+    clear_saved_scope = nesnd_huai_usurper
+}
+
+# Wu scope. The old lord of Wu dies, his son takes the throne and the Ming emperor abdicates.
+# Called only once the outcome is certain: from nesnd_open_southern_war after the play exists, or from the peaceful ending.
+nesnd_south_accession = {
+    if = { limit = { c:USM ?= this NOT = { has_variable = tag_WUU_var } }
+        every_scope_character = {
+            limit = { has_template = USM_zheng_qin is_character_alive = yes }
+            kill_character = { hidden = yes }
+        }
+        clear_saved_scope = nesnd_wu_ruler
+        if = { limit = { any_country = { any_scope_character = { has_template = USM_zheng_Ju OR = { owner = root is_ruler_of_own_country = no } is_character_alive = yes } } }
+            random_country = {
+                limit = { any_scope_character = { has_template = USM_zheng_Ju OR = { owner = root is_ruler_of_own_country = no } is_character_alive = yes } }
+                random_scope_character = {
+                    limit = { has_template = USM_zheng_Ju OR = { owner = root is_ruler_of_own_country = no } is_character_alive = yes }
+                    transfer_character = root
+                    save_scope_as = nesnd_wu_ruler
+                }
+            }
+        }
+        else_if = { limit = { NOT = { has_global_variable = nesnd_born_usm_zheng_ju } year < 1890 }
+            create_character = { template = USM_zheng_Ju save_scope_as = nesnd_wu_ruler }
+        }
+        if = { limit = { exists = scope:nesnd_wu_ruler } scope:nesnd_wu_ruler = { set_character_as_ruler = yes } }
+        else = {
+            create_character = { last_name = "ce_Zheng" first_name = "name_yuan" age = 35 culture = cu:ce_wuu interest_group = ig_industrialists ideology = ideology_reformer ruler = yes }
+        }
+        set_variable = tag_WUU_var
+        if = { limit = { has_modifier = nesnd_south_regency } remove_modifier = nesnd_south_regency }
+        nesnd_ming_mark_retained_royals = yes
+        set_variable = ce_usm_conflict_evoked
+        remove_variable = flavor_USM_crisis_intro
+        set_variable = nesnd_accession_executed
+        clear_saved_scope = nesnd_wu_ruler
+        trigger_event = { id = nesnd_south_tilt.110 popup = yes }
+    }
+}
+
+# Wu scope. Nobody stands against the Zheng: Wu is founded without a war.
+nesnd_south_peace_wu = {
+    set_variable = nesnd_south_resolved
+    set_variable = nesnd_south_peaceful
+    set_variable = nesnd_south_peace_committed
+    every_country = { limit = { nesnd_tilt_member = yes } nesnd_south_apply_fate = { PEACE = yes } }
+    nesnd_ming_prepare_accession = yes
+    nesnd_south_accession = yes
+    set_global_variable = nesnd_south_settled
+    set_variable = usm_government_winner_civilwar
+    add_modifier = { name = USM_wuu_post_war_modifier months = 360 is_decaying = yes }
+    nesnd_south_grant_loyal_rewards = yes
+}
+# Wu scope. The court stood by the Ming house and no subject sides with the Zheng: the southern office is purged.
+nesnd_south_peace_ming = {
+    set_variable = nesnd_south_resolved
+    set_variable = nesnd_south_peaceful
+    set_variable = nesnd_south_peace_committed
+    set_variable = nesnd_ming_preserved
+    every_country = { limit = { has_variable = usm_opposition_country } remove_variable = usm_opposition_country }
+    every_country = { limit = { nesnd_tilt_member = yes } nesnd_south_apply_fate = { PEACE = yes } }
+    every_country = {
+        every_scope_character = {
+            limit = { OR = { has_template = USM_zheng_qin has_template = USM_zheng_Ju } is_character_alive = yes is_ruler_of_own_country = no }
+            kill_character = { hidden = yes }
+        }
+    }
+    random_scope_character = {
+        limit = { has_template = USM_deng_mingyu is_character_alive = yes }
+        set_as_interest_group_leader = yes
+    }
+    remove_variable = flavor_USM_crisis_intro
+    if = { limit = { has_modifier = nesnd_south_regency } remove_modifier = nesnd_south_regency }
+    set_global_variable = nesnd_south_settled
+    trigger_event = { id = nesnd_south_tilt.111 popup = yes }
+}
+
+# Wu scope. Loyal subjects are rewarded after the war (usm_civilwar.8) or at the peaceful founding.
+nesnd_south_grant_loyal_rewards = {
+    every_country = {
+        limit = { has_variable = nesnd_south_loyal_pending is_subject_of = root }
+        remove_variable = nesnd_south_loyal_pending
+        if = { limit = { OR = { is_subject_type = subject_type_puppet is_subject_type = subject_type_colony } } change_subject_type = subject_type_dominion }
+        else_if = { limit = { is_subject_type = subject_type_dominion } change_subject_type = subject_type_protectorate }
+        add_modifier = { name = nesnd_south_loyal_autonomy months = 120 }
+    }
+}
+
+# ---- Event chain, buttons and links (batches 2-4) ----
+# Subject scope. A timed monthly source named after the event slot.
+nesnd_tilt_give = {
+    if = { limit = { nesnd_tilt_member = yes }
+        set_variable = { name = nesnd_tilt_ev_$SLOT$ value = $VALUE$ months = $MONTHS$ }
+    }
+}
+# The generic pool rotates through four slots so that overlapping events do not overwrite each other.
+nesnd_tilt_give_generic = {
+    if = { limit = { NOT = { has_variable = nesnd_tilt_evg_1 } } set_variable = { name = nesnd_tilt_evg_1 value = $VALUE$ months = 6 } }
+    else_if = { limit = { NOT = { has_variable = nesnd_tilt_evg_2 } } set_variable = { name = nesnd_tilt_evg_2 value = $VALUE$ months = 6 } }
+    else_if = { limit = { NOT = { has_variable = nesnd_tilt_evg_3 } } set_variable = { name = nesnd_tilt_evg_3 value = $VALUE$ months = 6 } }
+    else = { set_variable = { name = nesnd_tilt_evg_4 value = $VALUE$ months = 6 } }
+}
+# Wu scope, monthly. A special event due this month always happens; otherwise a generic one fills in when the count is behind.
+nesnd_south_tilt_dispatch = {
+    if = { limit = { var:nesnd_tilt_month = 27 NOT = { has_variable = nesnd_tilt_special_8 } }
+        set_variable = nesnd_tilt_special_8
+        change_variable = { name = nesnd_tilt_events_done add = 1 }
+        set_variable = nesnd_chen_case_due
+        trigger_event = { id = nesnd_chen.2 days = 0 }
+    }
+        else_if = { limit = { var:nesnd_tilt_month = 3 NOT = { has_variable = nesnd_tilt_special_2 } }
+            set_variable = nesnd_tilt_special_2
+            change_variable = { name = nesnd_tilt_events_done add = 1 }
+            trigger_event = { id = nesnd_south_tilt.2 popup = yes }
+        }
+        else_if = { limit = { var:nesnd_tilt_month = 6 NOT = { has_variable = nesnd_tilt_special_3 } }
+            set_variable = nesnd_tilt_special_3
+            change_variable = { name = nesnd_tilt_events_done add = 1 }
+            trigger_event = { id = nesnd_south_tilt.3 popup = yes }
+        }
+        else_if = { limit = { var:nesnd_tilt_month = 12 NOT = { has_variable = nesnd_tilt_special_4 } }
+            set_variable = nesnd_tilt_special_4
+            change_variable = { name = nesnd_tilt_events_done add = 1 }
+            trigger_event = { id = nesnd_south_tilt.4 popup = yes }
+        }
+        else_if = { limit = { var:nesnd_tilt_month = 15 NOT = { has_variable = nesnd_tilt_special_5 } }
+            set_variable = nesnd_tilt_special_5
+            change_variable = { name = nesnd_tilt_events_done add = 1 }
+            trigger_event = { id = nesnd_south_tilt.5 popup = yes }
+        }
+        else_if = { limit = { var:nesnd_tilt_month = 21 NOT = { has_variable = nesnd_tilt_special_6 } }
+            set_variable = nesnd_tilt_special_6
+            change_variable = { name = nesnd_tilt_events_done add = 1 }
+            trigger_event = { id = nesnd_south_tilt.6 popup = yes }
+        }
+        else_if = { limit = { var:nesnd_tilt_month = 24 NOT = { has_variable = nesnd_tilt_special_7 } }
+            set_variable = nesnd_tilt_special_7
+            change_variable = { name = nesnd_tilt_events_done add = 1 }
+            trigger_event = { id = nesnd_south_tilt.7 popup = yes }
+        }
+        else_if = { limit = { var:nesnd_tilt_month = 30 NOT = { has_variable = nesnd_tilt_special_9 } }
+            set_variable = nesnd_tilt_special_9
+            change_variable = { name = nesnd_tilt_events_done add = 1 }
+            trigger_event = { id = nesnd_south_tilt.9 popup = yes }
+        }
+        else_if = { limit = { nesnd_tilt_events_done_value < nesnd_tilt_events_due }
+            change_variable = { name = nesnd_tilt_events_done add = 1 }
+            nesnd_south_tilt_fire_event = yes
+        }
+}
+# Wu scope: appease the subject closest to the line on the wrong side of it.
+nesnd_south_appease = {
+    clear_saved_scope = nesnd_appease_target
+    if = { limit = { nesnd_board_stance_value = 1 }
+        ordered_country = {
+            limit = { nesnd_tilt_member = yes NOT = { nesnd_tilt_zone_ming = yes } NOT = { has_variable = nesnd_tilt_appease } }
+            order_by = { value = nesnd_tilt_now multiply = -1 }
+            save_scope_as = nesnd_appease_target
+        }
+        scope:nesnd_appease_target ?= { set_variable = { name = nesnd_tilt_appease value = -1 months = 6 } }
+    }
+    else = {
+        ordered_country = {
+            limit = { nesnd_tilt_member = yes NOT = { nesnd_tilt_zone_wu = yes } NOT = { has_variable = nesnd_tilt_appease } }
+            order_by = nesnd_tilt_now
+            save_scope_as = nesnd_appease_target
+        }
+        scope:nesnd_appease_target ?= { set_variable = { name = nesnd_tilt_appease value = 1 months = 6 } }
+    }
+    set_variable = { name = nesnd_appease_cooldown months = 6 }
+    clear_saved_scope = nesnd_appease_target
+}
+# Wu scope, weekly: Wu and its subjects fight better against a great power or a breakaway subject.
+nesnd_south_wartime_refresh = {
+	c:USM ?= {
+		nesnd_south_wartime_refresh_one = yes
+		every_subject_or_below = {
+			nesnd_south_wartime_refresh_one = yes
+		}
+	}
+}
+nesnd_south_wartime_refresh_one = {
+	if = {
+		limit = {
+			is_at_war = yes
+			OR = {
+				any_enemy_in_war = {
+					country_rank >= rank_value:great_power
+				}
+				any_scope_war = {
+					diplomatic_play ?= {
+						OR = {
+							is_diplomatic_play_type = dp_independence
+							is_diplomatic_play_type = dp_nesnd_southern_independence
+							is_diplomatic_play_type = dp_nesnd_south_resubjugation
+							is_diplomatic_play_type = dp_nesnd_south_resubjugation_puppet
+							is_diplomatic_play_type = dp_nesnd_order_unification
+						}
+					}
+				}
+			}
+		}
+		if = {
+			limit = {
+				has_modifier = nesnd_south_wartime
+			}
+			remove_modifier = nesnd_south_wartime
+		}
+		add_modifier = {
+			name = nesnd_south_wartime
+			months = 2
+		}
+	}
+}

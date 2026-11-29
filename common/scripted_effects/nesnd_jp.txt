@@ -1,0 +1,845 @@
+﻿# nesnd_jp_development.txt
+nesnd_jp_initialize = {
+    if = {
+        limit = { OR = { hidden_trigger = { has_variable = heir_heikatsu_spawned } any_character = { nesnd_jp_is_heikatsu = yes } } }
+        set_global_variable = nesnd_jp_heikatsu_ever_created
+    }
+
+    if = { limit = { nesnd_jp_country = yes }
+        set_variable = nesnd_jp_managed
+        if = { limit = { NOT = { has_variable = nesnd_jp_statistics_ready } hidden_trigger = { NOT = { has_variable = nesnd_jp_statistics_pending } } }
+            set_variable = { name = nesnd_jp_statistics_pending days = 3 }
+            trigger_event = { id = nesnd_jp_court.3 days = 2 }
+        }
+        if = { limit = { hidden_trigger = { NOT = { has_variable = nesnd_jp_schema } } }
+            set_variable = { name = nesnd_jp_schema value = 1 }
+            if = { limit = { c:JAP ?= this any_scope_state = { hidden_trigger = { has_variable = nesnd_jp_political_receipt_JAP } } } set_variable = nesnd_jp_political_done }
+            if = { limit = { c:JTK ?= this any_scope_state = { hidden_trigger = { has_variable = nesnd_jp_political_receipt_JTK } } } set_variable = nesnd_jp_political_done }
+            if = { limit = { c:JIM ?= this any_scope_state = { hidden_trigger = { has_variable = nesnd_jp_political_receipt_JIM } } } set_variable = nesnd_jp_political_done }
+            set_variable = { name = nesnd_jp_war_months value = 0 }
+            set_variable = { name = nesnd_jp_sol_previous value = average_sol }
+        }
+        if = { limit = { c:JIM ?= this }
+            add_primary_culture = cu:japanese
+            add_primary_culture = cu:ce_wuu
+            set_variable = nesnd_jp_jiangnan_policy
+        }
+    }
+}
+# 国民团结高于 50 时各融合度人口的激进化减缓，低于 50 时加快。档位变化时才重挂修正。
+nesnd_jp_clear_unity_mood = {
+    if = { limit = { has_modifier = nesnd_jp_unity_concord } remove_modifier = nesnd_jp_unity_concord }
+    if = { limit = { has_modifier = nesnd_jp_unity_discord } remove_modifier = nesnd_jp_unity_discord }
+    if = { limit = { hidden_trigger = { has_variable = nesnd_jp_mood_step } } remove_variable = nesnd_jp_mood_step }
+}
+nesnd_jp_update_unity_mood = {
+    if = {
+        limit = { OR = { NOT = { has_variable = nesnd_jp_mood_step } NOT = { var:nesnd_jp_mood_step = nesnd_jp_mood_step_value } } }
+        nesnd_jp_clear_unity_mood = yes
+        set_variable = { name = nesnd_jp_mood_step value = nesnd_jp_mood_step_value }
+        if = { limit = { var:nesnd_jp_mood_step > 0 } add_modifier = { name = nesnd_jp_unity_concord multiplier = { value = var:nesnd_jp_mood_step divide = 10 } } }
+        else_if = { limit = { var:nesnd_jp_mood_step < 0 } add_modifier = { name = nesnd_jp_unity_discord multiplier = { value = var:nesnd_jp_mood_step divide = -10 } } }
+    }
+}
+nesnd_jp_cohesion_monthly = {
+    if = { limit = { nesnd_jp_cohesion_live = yes has_variable = nesnd_jp_statistics_ready }
+        nesnd_jp_initialize = yes
+        # 本月的团结增减已由进度条 nesnd_jp_cohesion_bar 先行计入；这里记下本月的生活水平与战月，供下月进度条使用。
+        set_variable = { name = nesnd_jp_sol_previous value = average_sol }
+        if = { limit = { is_at_war = yes } change_variable = { name = nesnd_jp_war_months add = 1 } }
+        else = { set_variable = { name = nesnd_jp_war_months value = 0 } }
+        nesnd_jp_update_unity_mood = yes
+        if = { limit = { nesnd_jp_cohesion_value < 25 }
+            if = { limit = { NOT = { has_modifier = nesnd_jp_divided_councils } } add_modifier = { name = nesnd_jp_divided_councils } }
+        } else = { if = { limit = { has_modifier = nesnd_jp_divided_councils } remove_modifier = nesnd_jp_divided_councils } }
+        nesnd_jp_settle_culture_plan = yes
+        nesnd_jp_reset_culture_plan = yes
+        nesnd_jp_prepare_culture_plan = yes
+    } else = { nesnd_jp_reset_culture_plan = yes }
+}
+
+# Mode 0 is also a completed draw. Loading a save or refreshing the other
+# Japanese journals must not replace a quiet month with another draw.
+nesnd_jp_reset_culture_plan = {
+    if = { limit = { hidden_trigger = { has_variable = nesnd_jp_next_mode } } remove_variable = nesnd_jp_next_mode }
+    if = { limit = { hidden_trigger = { has_variable = nesnd_jp_next_realm } } remove_variable = nesnd_jp_next_realm }
+    if = { limit = { hidden_trigger = { has_variable = nesnd_jp_next_state } } remove_variable = nesnd_jp_next_state }
+    if = { limit = { hidden_trigger = { has_variable = nesnd_jp_next_target } } remove_variable = nesnd_jp_next_target }
+    if = { limit = { hidden_trigger = { has_variable = nesnd_jp_next_pop } } remove_variable = nesnd_jp_next_pop }
+    if = { limit = { hidden_trigger = { has_variable = nesnd_jp_next_source_culture } } remove_variable = nesnd_jp_next_source_culture }
+}
+
+nesnd_jp_prepare_culture_plan = {
+    if = {
+        limit = {
+            nesnd_jp_cohesion_live = yes
+            has_variable = nesnd_jp_statistics_ready
+            hidden_trigger = {
+                NOT = { has_variable = nesnd_jp_next_mode }
+            }
+        }
+        set_variable = {
+            name = nesnd_jp_next_mode
+            value = 0
+        }
+        set_variable = {
+            name = nesnd_jp_next_realm
+            value = country_definition
+        }
+        save_scope_as = nesnd_jp_plan_owner
+        if = {
+            limit = {
+                nesnd_jp_cohesion_value < 25
+            }
+            if = {
+                limit = {
+                    nesnd_jp_drift_toward_japanese = yes
+                }
+                nesnd_jp_select_drift = {
+                    SOURCE_CHECK = nesnd_han_heritage_culture
+                    TARGET_HERITAGE = japanese
+                }
+            }
+            else = {
+                nesnd_jp_select_drift = {
+                    SOURCE_CHECK = nesnd_jp_heritage_culture
+                    TARGET_HERITAGE = han
+                }
+            }
+        }
+        else_if = {
+            limit = {
+                nesnd_jp_cohesion_value > 75
+            }
+            if = {
+                limit = {
+                    nesnd_jp_jiangnan_policy = yes
+                }
+                nesnd_jp_select_exchange = {
+                    TARGET_CHECK = nesnd_han_heritage_culture
+                    TARGET_HERITAGE = han
+                }
+            }
+            else = {
+                nesnd_jp_select_exchange = {
+                    TARGET_CHECK = nesnd_jp_heritage_culture
+                    TARGET_HERITAGE = japanese
+                }
+            }
+        }
+        clear_saved_scope = nesnd_jp_plan_owner
+    }
+}
+
+# State scope, with scope:nesnd_jp_plan_owner saved.
+nesnd_jp_pick_target = {
+    if = {
+        limit = {
+            scope:nesnd_jp_plan_owner = {
+                any_primary_culture = {
+                    has_discrimination_trait = heritage_$HERITAGE$
+                }
+            }
+        }
+        scope:nesnd_jp_plan_owner = {
+            random_primary_culture = {
+                limit = {
+                    has_discrimination_trait = heritage_$HERITAGE$
+                }
+                scope:nesnd_jp_plan_owner = {
+                    set_variable = {
+                        name = nesnd_jp_next_target
+                        value = prev
+                    }
+                }
+            }
+        }
+    }
+    else_if = {
+        limit = {
+            any_scope_culture = {
+                has_discrimination_trait = heritage_$HERITAGE$
+            }
+        }
+        random_scope_culture = {
+            limit = {
+                has_discrimination_trait = heritage_$HERITAGE$
+            }
+            scope:nesnd_jp_plan_owner = {
+                set_variable = {
+                    name = nesnd_jp_next_target
+                    value = prev
+                }
+            }
+        }
+    }
+    else = {
+        if = {
+            limit = {
+                cu:japanese = {
+                    has_discrimination_trait = heritage_$HERITAGE$
+                }
+            }
+            scope:nesnd_jp_plan_owner = {
+                set_variable = {
+                    name = nesnd_jp_next_target
+                    value = cu:japanese
+                }
+            }
+        }
+        else = {
+            random_list = {
+                50 = {
+                    scope:nesnd_jp_plan_owner = {
+                        set_variable = {
+                            name = nesnd_jp_next_target
+                            value = cu:han
+                        }
+                    }
+                }
+                50 = {
+                    scope:nesnd_jp_plan_owner = {
+                        set_variable = {
+                            name = nesnd_jp_next_target
+                            value = cu:ce_wuu
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+nesnd_jp_select_drift = {
+    random_scope_state = {
+        limit = {
+            state_population > 0
+            any_scope_pop = {
+                culture = {
+                    is_primary_culture_of = scope:nesnd_jp_plan_owner
+                    $SOURCE_CHECK$ = yes
+                }
+            }
+        }
+        scope:nesnd_jp_plan_owner = {
+            set_variable = {
+                name = nesnd_jp_next_state
+                value = prev
+            }
+        }
+        random_scope_pop = {
+            limit = {
+                culture = {
+                    is_primary_culture_of = scope:nesnd_jp_plan_owner
+                    $SOURCE_CHECK$ = yes
+                }
+            }
+            scope:nesnd_jp_plan_owner = {
+                set_variable = {
+                    name = nesnd_jp_next_mode
+                    value = 1
+                }
+                set_variable = {
+                    name = nesnd_jp_next_pop
+                    value = prev
+                }
+                set_variable = {
+                    name = nesnd_jp_next_source_culture
+                    value = prev.culture
+                }
+            }
+        }
+        nesnd_jp_pick_target = {
+            HERITAGE = $TARGET_HERITAGE$
+        }
+    }
+}
+
+nesnd_jp_select_exchange = {
+    if = {
+        limit = {
+            any_scope_state = {
+                state_population > 0
+                any_scope_pop = {
+                    NOT = {
+                        culture = {
+                            $TARGET_CHECK$ = yes
+                        }
+                    }
+                }
+            }
+        }
+        random_list = {
+            70 = { }
+            30 = {
+                random_scope_state = {
+                    limit = {
+                        state_population > 0
+                        any_scope_pop = {
+                            NOT = {
+                                culture = {
+                                    $TARGET_CHECK$ = yes
+                                }
+                            }
+                        }
+                    }
+                    scope:nesnd_jp_plan_owner = {
+                        set_variable = {
+                            name = nesnd_jp_next_state
+                            value = prev
+                        }
+                        set_variable = {
+                            name = nesnd_jp_next_mode
+                            value = 2
+                        }
+                    }
+                    nesnd_jp_pick_target = {
+                        HERITAGE = $TARGET_HERITAGE$
+                    }
+                }
+            }
+        }
+    }
+}
+
+# Executes only the plan saved last month; the journal preview reads the same variables.
+# Culture filters use heritage triggers; settlement passes the saved target scope to change_pop_culture.
+nesnd_jp_settle_culture_plan = {
+    if = {
+        limit = {
+            nesnd_jp_culture_plan_valid = yes
+        }
+        var:nesnd_jp_next_target = {
+            save_scope_as = nesnd_jp_target_culture
+        }
+        if = {
+            limit = {
+                var:nesnd_jp_next_target = {
+                    nesnd_jp_heritage_culture = yes
+                }
+            }
+            nesnd_jp_settle_to = {
+                TARGET_CHECK = nesnd_jp_heritage_culture
+                FRACTION = nesnd_jp_conversion_fraction_jp_heritage
+            }
+        }
+        else_if = {
+            limit = {
+                var:nesnd_jp_next_target = {
+                    nesnd_han_heritage_culture = yes
+                }
+            }
+            nesnd_jp_settle_to = {
+                TARGET_CHECK = nesnd_han_heritage_culture
+                FRACTION = nesnd_jp_conversion_fraction_han_heritage
+            }
+        }
+        clear_saved_scope = nesnd_jp_target_culture
+    }
+}
+
+nesnd_jp_settle_to = {
+    if = {
+        limit = {
+            var:nesnd_jp_next_mode = 1
+        }
+        var:nesnd_jp_next_pop = {
+            change_pop_culture = {
+                target = scope:nesnd_jp_target_culture
+                value = 0.25
+            }
+        }
+    }
+    else = {
+        var:nesnd_jp_next_state = {
+            set_variable = {
+                name = nesnd_jp_conversion_fraction
+                value = $FRACTION$
+            }
+            every_scope_pop = {
+                limit = {
+                    NOT = {
+                        culture = {
+                            $TARGET_CHECK$ = yes
+                        }
+                    }
+                }
+                change_pop_culture = {
+                    target = scope:nesnd_jp_target_culture
+                    value = state.var:nesnd_jp_conversion_fraction
+                }
+            }
+            remove_variable = nesnd_jp_conversion_fraction
+        }
+    }
+}
+nesnd_jp_bootstrap = {
+    if = { limit = { nesnd_jp_country = yes }
+        nesnd_jp_initialize = yes
+        nesnd_jp_prepare_culture_plan = yes
+        nesnd_jp_ensure_establishment = yes
+
+        nesnd_jp_ensure_industry = yes
+        nesnd_jp_ensure_nation = yes
+        nesnd_jp_ensure_politics = yes
+        nesnd_jp_ensure_foreign = yes
+    }
+}
+
+# nesnd_jp_establishment.txt
+nesnd_jp_finish_establishment = {
+    if = { limit = { nesnd_jp_establishment_needed = yes nesnd_jp_establishment_ready = yes }
+        set_variable = nesnd_jp_established
+        if = { limit = { NOT = { has_modifier = nesnd_jp_settled_administration } }
+            add_modifier = { name = nesnd_jp_settled_administration months = 60 }
+        }
+    }
+}
+nesnd_jp_ensure_establishment = {
+    if = { limit = { nesnd_jp_establishment_needed = yes has_variable = nesnd_jp_statistics_ready }
+        if = { limit = { hidden_trigger = { NOT = { has_variable = nesnd_jp_establishment_opened } } nesnd_jp_establishment_ready = yes }
+            set_variable = nesnd_jp_established
+        }
+    }
+}
+
+# nesnd_jp_foreign.txt
+nesnd_jp_clear_request = {
+    remove_variable = nesnd_jp_request_clock
+    remove_variable = nesnd_jp_request_partner
+    remove_variable = nesnd_jp_request_kind
+    remove_variable = nesnd_jp_request_quote
+}
+nesnd_jp_send_request = {
+    if = { limit = { nesnd_jp_can_send_request = yes exists = scope:jp_partner }
+        if = { limit = { scope:jp_partner = { is_country_alive = yes } NOT = { has_war_with = scope:jp_partner } NOT = { this = scope:jp_partner } }
+            save_scope_as = jp_sender
+
+            save_scope_value_as = { name = jp_sender_regime value = nesnd_jp_regime }            if = { limit = { is_subject = yes } overlord = { save_scope_as = jp_sender_patron } }
+            else = { save_scope_as = jp_sender_patron }
+            scope:jp_partner = {
+                if = { limit = { is_subject = yes } overlord = { save_scope_as = jp_partner_patron } }
+                else = { save_scope_as = jp_partner_patron }
+                save_scope_value_as = { name = jp_partner_regime value = nesnd_jp_regime }
+                save_scope_value_as = { name = jp_partner_realm_revision value = nesnd_jp_realm_revision }
+            }
+            add_treasury = { value = nesnd_jp_negotiation_cost multiply = -1 }
+            set_variable = { name = nesnd_jp_request_number value = { value = nesnd_jp_request_number add = 1 } }
+            save_scope_value_as = { name = jp_request_number value = nesnd_jp_request_number }
+            set_variable = { name = nesnd_jp_request_kind value = $KIND$ }
+            set_variable = { name = nesnd_jp_request_quote value = nesnd_jp_industrial_grant }
+
+            set_variable = { name = nesnd_jp_request_partner value = scope:jp_partner }
+            set_variable = { name = nesnd_jp_request_clock days = 45 }
+            set_variable = { name = nesnd_jp_request_cooldown months = 6 }
+            scope:jp_partner = { trigger_event = { id = nesnd_jp_foreign.1 days = 1 popup = yes } }
+        }
+    }
+}
+nesnd_jp_ensure_foreign = {
+    if = { limit = { has_variable = nesnd_jp_request_partner hidden_trigger = { NOT = { has_variable = nesnd_jp_request_clock } } }
+
+        nesnd_jp_clear_request = yes
+    }
+    if = { limit = { hidden_trigger = { has_variable = nesnd_jp_political_permission } }
+        if = { limit = { is_subject = yes }
+            if = { limit = { hidden_trigger = { exists = var:nesnd_jp_permission_patron } }
+                if = { limit = { NOT = { overlord = var:nesnd_jp_permission_patron } } remove_variable = nesnd_jp_political_permission remove_variable = nesnd_jp_permission_patron }
+            } else = { remove_variable = nesnd_jp_political_permission }
+        } else = { remove_variable = nesnd_jp_permission_patron }
+    }
+    if = { limit = { has_variable = nesnd_jp_union_authorized NOT = { nesnd_jp_authorized_union = yes } } remove_variable = nesnd_jp_union_authorized remove_variable = nesnd_jp_union_patron }
+}
+nesnd_jp_refuse_request = {
+    if = { limit = { nesnd_jp_reply_valid = yes }
+        scope:jp_sender = {
+            if = { limit = { OR = { nesnd_jp_request_kind = 1 nesnd_jp_request_kind = 2 } }
+                add_liberty_desire = 10
+                create_diplomatic_catalyst = { type = catalyst_autonomy_increase_denied target = scope:jp_partner }
+                set_variable = { name = nesnd_jp_diplomatic_humiliation months = 12 }
+            }
+            change_relations = { country = scope:jp_partner value = -10 }
+
+
+            trigger_event = { id = nesnd_jp_foreign.3 popup = yes }
+            nesnd_jp_clear_request = yes
+        }
+    }
+}
+nesnd_jp_accept_request = {
+    if = { limit = { nesnd_jp_can_accept_request = yes }
+        # Root is the answering country; all actor effects explicitly return to the requester.
+
+        if = { limit = { scope:jp_sender = { nesnd_jp_request_kind = 4 } }
+            add_treasury = { value = scope:jp_sender.nesnd_jp_request_quote multiply = -1 }
+            scope:jp_sender = {
+                add_treasury = nesnd_jp_request_quote
+                add_modifier = { name = nesnd_jp_foreign_workshops months = 12 }
+                set_variable = { name = nesnd_jp_capital_aid_lock years = 3 }
+            }
+        }
+        scope:jp_sender = {
+            if = { limit = { nesnd_jp_request_kind = 1 }
+                increase_autonomy = yes add_liberty_desire = -30
+                create_bidirectional_truce = { country = scope:jp_partner months = 60 }
+                create_diplomatic_catalyst = { type = catalyst_autonomy_change_imposed target = scope:jp_partner }
+            }
+            else_if = { limit = { nesnd_jp_request_kind = 2 }
+                make_independent = yes
+                create_bidirectional_truce = { country = scope:jp_partner months = 60 }
+                set_variable = { name = nesnd_jp_sovereign_months value = 0 }
+            }
+            else_if = { limit = { nesnd_jp_request_kind = 3 }
+                set_variable = nesnd_jp_political_permission
+                set_variable = { name = nesnd_jp_permission_patron value = scope:jp_partner }
+            }
+            else_if = { limit = { nesnd_jp_request_kind = 5 } nesnd_jp_korean_settlement = yes }
+            else_if = { limit = { nesnd_jp_request_kind = 7 }
+                set_variable = nesnd_jp_union_authorized
+                set_variable = { name = nesnd_jp_union_patron value = scope:jp_partner }
+            }
+            # Union needs the explicit consent represented by this option, plus valid sovereignty.
+            if = { limit = { nesnd_jp_request_kind = 6 }
+                nesnd_jp_inherit_partner = yes
+                annex = scope:jp_partner
+            } else = {
+                change_relations = { country = scope:jp_partner value = 25 }
+                save_scope_value_as = { name = jp_reply_kind value = nesnd_jp_request_kind }
+                trigger_event = { id = nesnd_jp_foreign.2 popup = yes }
+            }
+            nesnd_jp_clear_request = yes
+            nesnd_jp_bootstrap = yes
+        }
+    }
+}
+
+nesnd_jp_inherit_partner = {
+    if = { limit = { exists = scope:jp_partner }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_mining_done } } set_variable = nesnd_jp_mining_done }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_arsenals_done } } set_variable = nesnd_jp_arsenals_done }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_metal_cities_done } } set_variable = nesnd_jp_metal_cities_done }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_cash_crops_done } } set_variable = nesnd_jp_cash_crops_done }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_textiles_done } } set_variable = nesnd_jp_textiles_done }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_consumer_goods_done } } set_variable = nesnd_jp_consumer_goods_done }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_living_standards_done } } set_variable = nesnd_jp_living_standards_done }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_food_supply_done } } set_variable = nesnd_jp_food_supply_done }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_food_cities_done } } set_variable = nesnd_jp_food_cities_done }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_food_processing_done } } set_variable = nesnd_jp_food_processing_done }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_army_done } } set_variable = nesnd_jp_army_done }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_diplomacy_done } } set_variable = nesnd_jp_diplomacy_done }
+        if = { limit = { scope:jp_partner = { has_variable = nesnd_jp_nation_done } } set_variable = nesnd_jp_nation_done }
+    }
+}
+
+nesnd_jp_new_realm = {
+    nesnd_jp_reset_culture_plan = yes
+    nesnd_jp_clear_request = yes
+    remove_variable = nesnd_jp_established
+    remove_variable = nesnd_jp_establishment_opened
+    if = { limit = { has_modifier = nesnd_jp_settled_administration } remove_modifier = nesnd_jp_settled_administration }
+    set_variable = { name = nesnd_jp_request_number value = { value = nesnd_jp_request_number add = 1 } }
+    set_variable = { name = nesnd_jp_realm_revision value = { value = nesnd_jp_realm_revision add = 1 } }
+    remove_variable = nesnd_jp_political_permission
+    remove_variable = nesnd_jp_permission_patron
+    remove_variable = nesnd_jp_union_authorized
+    remove_variable = nesnd_jp_union_patron
+    remove_variable = nesnd_jp_statistics_ready
+    remove_variable = nesnd_jp_statistics_pending
+    set_variable = { name = nesnd_jp_sovereign_months value = 0 }
+}
+
+# nesnd_jp_imperial_court.txt
+# Country scope, JIM. Save the imperial household before replacing its actual ruler.
+nesnd_jp_capture_court = {
+    if = { limit = { c:JIM ?= this country_has_monarchy_law = yes }
+        if = { limit = { ruler ?= { nesnd_character_of_dynasty = { HOUSE = house_yamato } is_character_alive = yes } }
+            ruler = { save_scope_as = nesnd_jp_saved_emperor }
+            set_variable = { name = nesnd_jp_emperor value = scope:nesnd_jp_saved_emperor }
+            set_variable = { name = emperor_var value = scope:nesnd_jp_saved_emperor }
+            if = { limit = { heir ?= { nesnd_character_of_dynasty = { HOUSE = house_yamato } is_character_alive = yes } }
+                heir = { save_scope_as = nesnd_jp_saved_imperial_heir }
+                set_variable = { name = nesnd_jp_imperial_heir value = scope:nesnd_jp_saved_imperial_heir }
+            }
+        }
+    }
+}
+nesnd_jp_establish_regency = {
+    if = { limit = { c:JIM ?= this country_has_monarchy_law = yes ruler ?= { has_template = USM_lin_hanhan is_character_alive = yes } }
+        ruler = { save_scope_as = nesnd_jp_actual_lin set_variable = nesnd_japan_lin_commissioned }
+        set_variable = { name = nesnd_japan_lin_regent value = scope:nesnd_jp_actual_lin }
+        set_variable = nesnd_japan_lin_regency_appointed
+        set_variable = nesnd_japan_lin_regency_active
+        set_variable = nesnd_jp_lin_v2
+        set_variable = nesnd_jp_jiangnan_policy
+        add_primary_culture = cu:ce_wuu
+        nesnd_jp_refresh_court = yes
+    }
+}
+nesnd_jp_refresh_court = {
+    if = { limit = { c:JIM ?= this country_has_monarchy_law = yes }
+        if = { limit = { ruler ?= { has_template = USM_lin_hanhan is_character_alive = yes } hidden_trigger = { has_variable = nesnd_jp_lin_v2 } }
+            if = { limit = { NOT = { nesnd_jp_emperor_valid = yes } }
+                if = { limit = { hidden_trigger = { exists = var:nesnd_jp_imperial_heir } }
+                    if = { limit = { var:nesnd_jp_imperial_heir = { is_character_alive = yes owner = c:JIM nesnd_character_of_dynasty = { HOUSE = house_yamato } is_in_exile_pool = no } }
+                        var:nesnd_jp_imperial_heir = { save_scope_as = nesnd_jp_saved_emperor }
+                        set_variable = { name = nesnd_jp_emperor value = scope:nesnd_jp_saved_emperor }
+                        remove_variable = nesnd_jp_imperial_heir
+                    }
+                }
+                if = { limit = { NOT = { nesnd_jp_emperor_valid = yes } any_scope_character = { nesnd_character_of_dynasty = { HOUSE = house_yamato } is_character_alive = yes is_in_exile_pool = no is_ruler_of_own_country = no } }
+                    random_scope_character = { limit = { nesnd_character_of_dynasty = { HOUSE = house_yamato } is_character_alive = yes is_in_exile_pool = no is_ruler_of_own_country = no } save_scope_as = nesnd_jp_saved_emperor }
+                    set_variable = { name = nesnd_jp_emperor value = scope:nesnd_jp_saved_emperor }
+                }
+                if = { limit = { NOT = { nesnd_jp_emperor_valid = yes } }
+                    clear_saved_scope = nesnd_jp_saved_emperor
+                    create_character = {
+                        first_name = "nesnd_japan_yamato_successor_name" last_name = Yamato culture = cu:japanese age = 25 interest_group = ig_landowners ideology = ideology_moderate
+                        on_created = { set_variable = house_yamato set_variable = { name = dynasty_var value = flag:house_yamato } set_variable = { name = dynasty_var value = flag:house_yamato } set_variable = nesnd_jp_court_successor }
+                    }
+                    random_scope_character = { limit = { hidden_trigger = { has_variable = nesnd_jp_court_successor } is_character_alive = yes } save_scope_as = nesnd_jp_saved_emperor remove_variable = nesnd_jp_court_successor }
+                    if = { limit = { exists = scope:nesnd_jp_saved_emperor } set_variable = { name = nesnd_jp_emperor value = scope:nesnd_jp_saved_emperor } }
+                }
+            }
+            if = { limit = { nesnd_jp_emperor_valid = yes }
+                var:nesnd_jp_emperor = {
+                    save_scope_as = nesnd_jp_saved_emperor
+                    if = { limit = { NOT = { has_role = character_role_emperor_of_japan } } add_character_role = character_role_emperor_of_japan }
+                }
+                set_variable = { name = emperor_var value = scope:nesnd_jp_saved_emperor }
+                if = { limit = { NOT = { heir ?= scope:nesnd_jp_saved_emperor } } set_heir = scope:nesnd_jp_saved_emperor }
+            }
+        } else = {
+            if = { limit = { has_variable = nesnd_japan_lin_regency_active } nesnd_japan_lin_clear_recipient = yes }
+            if = { limit = { ruler ?= { nesnd_character_of_dynasty = { HOUSE = house_yamato } is_character_alive = yes } }
+                ruler = {
+                    save_scope_as = nesnd_jp_saved_emperor
+                    if = { limit = { has_role = character_role_emperor_of_japan } remove_character_role = character_role_emperor_of_japan }
+                }
+                set_variable = { name = nesnd_jp_emperor value = scope:nesnd_jp_saved_emperor }
+                set_variable = { name = emperor_var value = scope:nesnd_jp_saved_emperor }
+                if = { limit = { hidden_trigger = { exists = var:nesnd_jp_imperial_heir } }
+                    if = { limit = { var:nesnd_jp_imperial_heir = { is_character_alive = yes owner = c:JIM is_in_exile_pool = no is_ruler_of_own_country = no nesnd_character_of_dynasty = { HOUSE = house_yamato } } }
+                        var:nesnd_jp_imperial_heir = { save_scope_as = jp_returned_imperial_heir }
+                        set_heir = scope:jp_returned_imperial_heir
+                    }
+                    remove_variable = nesnd_jp_imperial_heir
+                }
+            }
+        }
+    } else_if = { limit = { c:JIM ?= this has_variable = nesnd_japan_lin_regency_active } nesnd_japan_lin_clear_recipient = yes }
+}
+# USM country scope. This runs before the old commission cleanup.
+# Obsolete JAP regency migration removed; current appointments target JIM.
+
+# nesnd_jp_industry.txt
+nesnd_jp_ensure_industry = {
+    if = { limit = { NOT = { has_variable = nesnd_jp_mining_done } any_scope_state = { has_variable = nesnd_jp_mining_done } } set_variable = nesnd_jp_mining_done }
+    if = { limit = { NOT = { has_variable = nesnd_jp_arsenals_done } any_scope_state = { has_variable = nesnd_jp_arsenals_done } } set_variable = nesnd_jp_arsenals_done }
+    if = { limit = { NOT = { has_variable = nesnd_jp_metal_cities_done } any_scope_state = { has_variable = nesnd_jp_metal_cities_done } } set_variable = nesnd_jp_metal_cities_done }
+    if = { limit = { NOT = { has_variable = nesnd_jp_cash_crops_done } any_scope_state = { has_variable = nesnd_jp_cash_crops_done } } set_variable = nesnd_jp_cash_crops_done }
+    if = { limit = { NOT = { has_variable = nesnd_jp_textiles_done } any_scope_state = { has_variable = nesnd_jp_textiles_done } } set_variable = nesnd_jp_textiles_done }
+    if = { limit = { NOT = { has_variable = nesnd_jp_consumer_goods_done } any_scope_state = { has_variable = nesnd_jp_consumer_goods_done } } set_variable = nesnd_jp_consumer_goods_done }
+    if = { limit = { NOT = { has_variable = nesnd_jp_living_standards_done } any_scope_state = { has_variable = nesnd_jp_living_standards_done } } set_variable = nesnd_jp_living_standards_done }
+    if = { limit = { NOT = { has_variable = nesnd_jp_food_supply_done } any_scope_state = { has_variable = nesnd_jp_food_supply_done } } set_variable = nesnd_jp_food_supply_done }
+    if = { limit = { NOT = { has_variable = nesnd_jp_food_cities_done } any_scope_state = { has_variable = nesnd_jp_food_cities_done } } set_variable = nesnd_jp_food_cities_done }
+    if = { limit = { NOT = { has_variable = nesnd_jp_food_processing_done } any_scope_state = { has_variable = nesnd_jp_food_processing_done } } set_variable = nesnd_jp_food_processing_done }
+    if = { limit = { nesnd_jp_mining_available = yes }
+        if = { limit = { NOT = { has_variable = nesnd_jp_mining_opened } NOT = { has_journal_entry = nesnd_jp_mining } nesnd_jp_mining_ready = yes }
+            set_variable = nesnd_jp_mining_done capital ?= { set_variable = nesnd_jp_mining_done }
+        }
+    }
+    if = { limit = { nesnd_jp_arsenals_available = yes }
+        if = { limit = { NOT = { has_variable = nesnd_jp_arsenals_opened } NOT = { has_journal_entry = nesnd_jp_arsenals } nesnd_jp_arsenals_ready = yes }
+            set_variable = nesnd_jp_arsenals_done capital ?= { set_variable = nesnd_jp_arsenals_done }
+        }
+    }
+    if = { limit = { nesnd_jp_metal_cities_available = yes }
+        if = { limit = { NOT = { has_variable = nesnd_jp_metal_cities_opened } NOT = { has_journal_entry = nesnd_jp_metal_cities } nesnd_jp_metal_cities_ready = yes }
+            set_variable = nesnd_jp_metal_cities_done capital ?= { set_variable = nesnd_jp_metal_cities_done }
+        }
+    }
+    if = { limit = { nesnd_jp_cash_crops_available = yes }
+        if = { limit = { NOT = { has_variable = nesnd_jp_cash_crops_opened } NOT = { has_journal_entry = nesnd_jp_cash_crops } nesnd_jp_cash_crops_ready = yes }
+            set_variable = nesnd_jp_cash_crops_done capital ?= { set_variable = nesnd_jp_cash_crops_done }
+        }
+    }
+    if = { limit = { nesnd_jp_textiles_available = yes }
+        if = { limit = { NOT = { has_variable = nesnd_jp_textiles_opened } NOT = { has_journal_entry = nesnd_jp_textiles } nesnd_jp_textiles_ready = yes }
+            set_variable = nesnd_jp_textiles_done capital ?= { set_variable = nesnd_jp_textiles_done }
+        }
+    }
+    if = { limit = { nesnd_jp_consumer_goods_available = yes }
+        if = { limit = { NOT = { has_variable = nesnd_jp_consumer_goods_opened } NOT = { has_journal_entry = nesnd_jp_consumer_goods } nesnd_jp_consumer_goods_ready = yes }
+            set_variable = nesnd_jp_consumer_goods_done capital ?= { set_variable = nesnd_jp_consumer_goods_done }
+        }
+    }
+    if = { limit = { nesnd_jp_living_standards_available = yes }
+        if = { limit = { NOT = { has_variable = nesnd_jp_living_standards_opened } NOT = { has_journal_entry = nesnd_jp_living_standards } always = no }
+            set_variable = nesnd_jp_living_standards_done capital ?= { set_variable = nesnd_jp_living_standards_done }
+        }
+    }
+    if = { limit = { nesnd_jp_food_supply_available = yes }
+        if = { limit = { NOT = { has_variable = nesnd_jp_food_supply_opened } NOT = { has_journal_entry = nesnd_jp_food_supply } nesnd_jp_food_supply_ready = yes }
+            set_variable = nesnd_jp_food_supply_done capital ?= { set_variable = nesnd_jp_food_supply_done }
+        }
+    }
+    if = { limit = { nesnd_jp_food_cities_available = yes }
+        if = { limit = { NOT = { has_variable = nesnd_jp_food_cities_opened } NOT = { has_journal_entry = nesnd_jp_food_cities } nesnd_jp_food_cities_ready = yes }
+            set_variable = nesnd_jp_food_cities_done capital ?= { set_variable = nesnd_jp_food_cities_done }
+        }
+    }
+    if = { limit = { nesnd_jp_food_processing_available = yes }
+        if = { limit = { NOT = { has_variable = nesnd_jp_food_processing_opened } NOT = { has_journal_entry = nesnd_jp_food_processing } nesnd_jp_food_processing_ready = yes }
+            set_variable = nesnd_jp_food_processing_done capital ?= { set_variable = nesnd_jp_food_processing_done }
+        }
+    }
+}
+
+# nesnd_jp_korea.txt
+# 州作用域：移除本日志挂在州上的全部修正。州换到非日本国家手里时调用。
+nesnd_jp_clear_korean_state = {
+    if = {
+        limit = {
+            has_modifier = nesnd_jp_korea_samurai_rule
+        }
+        remove_modifier = nesnd_jp_korea_samurai_rule
+    }
+    if = {
+        limit = {
+            has_modifier = nesnd_jp_korea_governor
+        }
+        remove_modifier = nesnd_jp_korea_governor
+    }
+    if = {
+        limit = {
+            has_modifier = nesnd_jp_korea_councils
+        }
+        remove_modifier = nesnd_jp_korea_councils
+    }
+    if = {
+        limit = {
+            has_modifier = nesnd_jp_korea_model_zone
+        }
+        remove_modifier = nesnd_jp_korea_model_zone
+    }
+    if = {
+        limit = {
+            has_modifier = nesnd_jp_korea_daikan_autonomy
+        }
+        remove_modifier = nesnd_jp_korea_daikan_autonomy
+    }
+    if = {
+        limit = {
+            has_modifier = nesnd_jp_korea_independence_activity
+        }
+        remove_modifier = nesnd_jp_korea_independence_activity
+    }
+}
+
+# 国家作用域：任何结局与交还时收尾。移除国家修正 administration，以及本国各州上的 samurai_rule、governor、councils。
+nesnd_jp_close_korean_governance = {
+    if = {
+        limit = {
+            has_modifier = nesnd_jp_korea_administration
+        }
+        remove_modifier = nesnd_jp_korea_administration
+    }
+    every_scope_state = {
+        limit = {
+            OR = {
+                has_modifier = nesnd_jp_korea_samurai_rule
+                has_modifier = nesnd_jp_korea_governor
+                has_modifier = nesnd_jp_korea_councils
+            }
+        }
+        if = {
+            limit = {
+                has_modifier = nesnd_jp_korea_samurai_rule
+            }
+            remove_modifier = nesnd_jp_korea_samurai_rule
+        }
+        if = {
+            limit = {
+                has_modifier = nesnd_jp_korea_governor
+            }
+            remove_modifier = nesnd_jp_korea_governor
+        }
+        if = {
+            limit = {
+                has_modifier = nesnd_jp_korea_councils
+            }
+            remove_modifier = nesnd_jp_korea_councils
+        }
+    }
+}
+
+nesnd_jp_korean_settlement = {
+    if = {
+        limit = {
+            NOT = {
+                has_global_variable = nesnd_kr_open
+            }
+            exists = scope:jp_korea
+            exists = scope:jp_sender
+        }
+        if = {
+            limit = {
+                scope:jp_korea = {
+                    is_country_alive = yes
+                }
+                is_subject = no
+            }
+            set_variable = nesnd_jp_korea_settled
+            nesnd_jp_close_korean_governance = yes
+            every_scope_state = {
+                limit = {
+                    nesnd_jp_korea_southern_state = yes
+                }
+                set_state_owner = scope:jp_korea
+            }
+            s:STATE_BUSAN = {
+                remove_claim = scope:jp_sender
+            }
+            s:STATE_YANGHO = {
+                remove_claim = scope:jp_sender
+            }
+            if = {
+                limit = {
+                    NOT = {
+                        scope:jp_korea = scope:jp_partner
+                    }
+                }
+                change_relations = {
+                    country = scope:jp_korea
+                    value = 25
+                }
+            }
+        }
+    }
+}
+
+# nesnd_jp_nation.txt
+nesnd_jp_nation_sync = {
+    save_scope_as = jp_bar_owner
+    if = { limit = { has_journal_entry = nesnd_jp_nation exists = scope:jp_bar_owner }
+        je:nesnd_jp_nation = { set_bar_progress = { name = nesnd_jp_nation_bar value = scope:jp_bar_owner.nesnd_jp_nation_score } }
+    }
+}
+nesnd_jp_ensure_nation = {
+    if = { limit = { nesnd_jp_country = yes }
+        if = { limit = { NOT = { has_variable = nesnd_jp_nation_done } any_scope_state = { has_variable = nesnd_jp_nation_done } } set_variable = nesnd_jp_nation_done }
+        if = { limit = { has_variable = completed_je_meiji_army } set_variable = nesnd_jp_army_done }
+        if = { limit = { has_variable = completed_je_meiji_diplomacy } set_variable = nesnd_jp_diplomacy_done }
+        if = { limit = { nesnd_jp_nation_available = yes }
+            nesnd_jp_nation_sync = yes
+        }
+    }
+}
+nesnd_jp_nation_monthly = {
+    if = { limit = { nesnd_jp_nation_live = yes }
+        if = { limit = { NOT = { has_variable = nesnd_jp_sovereign_months } } set_variable = { name = nesnd_jp_sovereign_months value = 0 } }
+        if = { limit = { is_subject = no } change_variable = { name = nesnd_jp_sovereign_months add = 1 } }
+        else = { set_variable = { name = nesnd_jp_sovereign_months value = 0 } }
+        nesnd_jp_nation_sync = yes
+    }
+}

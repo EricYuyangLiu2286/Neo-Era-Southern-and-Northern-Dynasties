@@ -1,0 +1,1025 @@
+﻿# nesnd_qe1_agendas.txt
+nesnd_qe1_barracks_total = { value = 0 every_scope_state = { every_scope_building = { limit = { is_building_type = building_barrack } add = level } } }
+# 势力平衡点（nesnd_qe1_balance_bar）每月的三项来源，由进度条的 monthly_progress 累加；议程不在进行时都是 0。
+nesnd_qe1_agenda_economy_delta = { value = 0 if = { limit = { nesnd_qe1_agenda_live = yes nesnd_qe1_economy_ready = yes } value = -1 } }
+nesnd_qe1_agenda_army_delta = { value = 0 if = { limit = { nesnd_qe1_agenda_live = yes nesnd_qe1_army_ready = yes } value = 2 } }
+nesnd_qe1_agenda_ruler_delta = { value = 0 if = { limit = { nesnd_qe1_agenda_live = yes has_variable = nesnd_qe1_ruler_economic } value = -0.25 } else_if = { limit = { nesnd_qe1_agenda_live = yes has_variable = nesnd_qe1_ruler_military } value = 0.25 } }
+
+nesnd_qe1_military_budget = { value = total_income min = 10000 }
+nesnd_qe1_military_budget_debit = { value = nesnd_qe1_military_budget multiply = -1 }
+
+# nesnd_qe1_court.txt
+nesnd_qe1_crown_raw = {
+    value = 15
+    if = { limit = { has_law_or_variant = law_type:law_monarchy } add = 25 }
+    if = { limit = { has_law_or_variant = law_type:law_autocracy } add = 25 }
+    if = { limit = { has_law_or_variant = law_type:law_technocracy } add = 15 }
+    if = { limit = { has_law_or_variant = law_type:law_appointed_bureaucrats } add = 10 }
+    if = { limit = { bureaucracy >= 0 government_legitimacy >= 75 } add = 20 }
+    if = { limit = { OR = { has_variable = nesnd_qe1_patron_literati has_variable = nesnd_qe1_patron_army } } subtract = 10 }
+    # 朝争事件的一时偏向（events/nesnd_qe1_intrigue.txt），三年后失效。
+    if = { limit = { has_variable = nesnd_qe1_sway_crown } add = var:nesnd_qe1_sway_crown }
+    min = 5
+}
+nesnd_qe1_literati_raw = {
+    value = 15
+    add = { value = ig:ig_intelligentsia.ig_clout add = ig:ig_industrialists.ig_clout multiply = 100 }
+    if = { limit = { has_law_or_variant = law_type:law_elected_bureaucrats } add = 20 }
+    if = { limit = { has_law_or_variant = law_type:law_census_voting } add = 20 }
+    if = { limit = { has_law_or_variant = law_type:law_wealth_voting } add = 15 }
+    if = { limit = { has_law_or_variant = law_type:law_landed_voting } add = 5 }
+    if = { limit = { has_law_or_variant = law_type:law_presidential_republic } add = 20 }
+    if = { limit = { institution_investment_level = { institution = institution_schools value >= 3 } } add = 20 }
+    if = { limit = { bureaucracy < 0 } add = { value = nesnd_qe1_significant_cultures multiply = 2 max = 20 } }
+    if = { limit = { OR = { has_variable = nesnd_qe1_patron_crown has_variable = nesnd_qe1_patron_army } } subtract = 10 }
+    # 朝争事件的一时偏向（events/nesnd_qe1_intrigue.txt），三年后失效。
+    if = { limit = { has_variable = nesnd_qe1_sway_literati } add = var:nesnd_qe1_sway_literati }
+    min = 5
+}
+nesnd_qe1_army_raw = {
+    value = 15
+    add = { value = army_size divide = 4 max = 60 }
+    add = { value = ig:ig_armed_forces.ig_clout multiply = 60 }
+    if = { limit = { has_law_or_variant = law_type:law_professional_army } add = 10 }
+    if = { limit = { has_law_or_variant = law_type:law_militarized_police } add = 15 }
+    if = { limit = { has_variable = nesnd_qe1_military_winner } add = 15 }
+    if = { limit = { is_at_war = yes } add = 10 }
+    if = { limit = { OR = { has_variable = nesnd_qe1_patron_crown has_variable = nesnd_qe1_patron_literati } } subtract = 10 }
+    # 朝争事件的一时偏向（events/nesnd_qe1_intrigue.txt），三年后失效。
+    if = { limit = { has_variable = nesnd_qe1_sway_army } add = var:nesnd_qe1_sway_army }
+    min = 5
+}
+
+# 按眼下的扶持算出的三方份额。nesnd_qe1_compute_court 先用它判定扶持去留，摘掉扶持后再用它写进三条份额条。
+nesnd_qe1_preview_first_total = { value = nesnd_qe1_crown_raw add = nesnd_qe1_literati_raw add = nesnd_qe1_army_raw }
+nesnd_qe1_preview_first_crown = { value = nesnd_qe1_crown_raw divide = nesnd_qe1_preview_first_total multiply = 100 }
+nesnd_qe1_preview_first_literati = { value = nesnd_qe1_literati_raw divide = nesnd_qe1_preview_first_total multiply = 100 }
+nesnd_qe1_preview_first_army = { value = nesnd_qe1_army_raw divide = nesnd_qe1_preview_first_total multiply = 100 }
+nesnd_qe1_preview_raw_crown = {
+    value = nesnd_qe1_crown_raw
+    if = { limit = { OR = { has_variable = nesnd_qe1_patron_literati has_variable = nesnd_qe1_patron_army } } add = 10 }
+    if = { limit = { OR = { nesnd_qe1_preview_keep_literati = yes nesnd_qe1_preview_keep_army = yes } } subtract = 10 }
+    min = 5
+}
+nesnd_qe1_preview_raw_literati = {
+    value = nesnd_qe1_literati_raw
+    if = { limit = { OR = { has_variable = nesnd_qe1_patron_crown has_variable = nesnd_qe1_patron_army } } add = 10 }
+    if = { limit = { OR = { nesnd_qe1_preview_keep_crown = yes nesnd_qe1_preview_keep_army = yes } } subtract = 10 }
+    min = 5
+}
+nesnd_qe1_preview_raw_army = {
+    value = nesnd_qe1_army_raw
+    if = { limit = { OR = { has_variable = nesnd_qe1_patron_crown has_variable = nesnd_qe1_patron_literati } } add = 10 }
+    if = { limit = { OR = { nesnd_qe1_preview_keep_crown = yes nesnd_qe1_preview_keep_literati = yes } } subtract = 10 }
+    min = 5
+}
+nesnd_qe1_preview_final_total = { value = nesnd_qe1_preview_raw_crown add = nesnd_qe1_preview_raw_literati add = nesnd_qe1_preview_raw_army }
+
+# nesnd_qe1_frontier.txt
+# 西秦「边疆诸部」的数值。Root = country（西秦）。
+# 两条地区条的读数就是进度条 nesnd_qe1_fr_afg_bar / nesnd_qe1_fr_kaz_bar，由条的 monthly_progress 逐月累加（下面的 *_shown_* 各项）。日志不在时取开局值。
+
+nesnd_qe1_fr_afg_value = { value = 20 if = { limit = { has_journal_entry = nesnd_qe1_frontier_journal } value = "je:nesnd_qe1_frontier_journal.scripted_bar_progress(nesnd_qe1_fr_afg_bar)" } }
+nesnd_qe1_fr_kaz_value = { value = 10 if = { limit = { has_journal_entry = nesnd_qe1_frontier_journal } value = "je:nesnd_qe1_frontier_journal.scripted_bar_progress(nesnd_qe1_fr_kaz_bar)" } }
+
+# 分离时倒戈州占全国的比例：本国拥有的地区州数 ÷ 全国州数。
+nesnd_qe1_fr_state_count = { value = 0 every_scope_state = { add = 1 } min = 1 }
+nesnd_qe1_fr_afg_fraction = {
+	value = 0
+	every_scope_state = { limit = { nesnd_qe1_fr_afg_region = yes is_capital = no } add = 1 }
+	divide = nesnd_qe1_fr_state_count
+	add = 0.01
+}
+nesnd_qe1_fr_kaz_fraction = {
+	value = 0
+	every_scope_state = { limit = { nesnd_qe1_fr_kaz_region = yes is_capital = no } add = 1 }
+	divide = nesnd_qe1_fr_state_count
+	add = 0.01
+}
+
+# —— 两条共有的月度来源 ——
+nesnd_qe1_fr_base_afg = { value = 0.10 }
+nesnd_qe1_fr_base_kaz = { value = 0.05 }
+# 团结度：60 以上略降，以下每低 10 点每月多 0.2。
+nesnd_qe1_fr_unity_term = {
+	value = 0
+	if = {
+		limit = { has_variable = nesnd_qe1_unity }
+		value = 60
+		subtract = var:nesnd_qe1_unity
+		multiply = 0.02
+		min = -0.1
+	}
+}
+nesnd_qe1_fr_war_term = { value = 0 if = { limit = { is_at_war = yes } value = 0.1 } }
+nesnd_qe1_fr_law_term = {
+	value = 0
+	if = { limit = { has_law_or_variant = law_type:law_multicultural } add = -0.1 }
+	if = { limit = { has_law_or_variant = law_type:law_national_supremacy } add = 0.1 }
+}
+
+# —— 阿富汗条 ——
+nesnd_qe1_fr_afg_turmoil = {
+	value = 0
+	every_scope_state = { limit = { nesnd_qe1_fr_afg_region = yes turmoil >= 0.1 } add = this.turmoil }
+	divide = { value = 0 every_scope_state = { limit = { nesnd_qe1_fr_afg_region = yes } add = 1 } min = 1 }
+	multiply = 0.8
+}
+nesnd_qe1_fr_afg_persia = {
+	value = 0
+	if = { limit = { nesnd_qe1_persian_subversion = yes } add = 0.2 }
+	else_if = { limit = { exists = c:PER c:PER = { NOT = { is_subject_of = root } } } add = 0.1 }
+}
+nesnd_qe1_fr_afg_policy = {
+	value = 0
+	if = { limit = { has_variable = nesnd_qe1_fr_afg_enfeoffed } add = -0.2 }
+	if = { limit = { has_variable = nesnd_qe1_fr_afg_garrisoned } add = -0.15 }
+	if = { limit = { has_variable = nesnd_qe1_fr_afg_quiet } add = -0.3 }
+}
+
+# —— 哈萨克条 ——
+# 草原驻军：六州中没有一州的兵营达到 5 级 +0.10；有三州以上达到 −0.10。
+nesnd_qe1_fr_kaz_garrisoned_states = {
+	value = 0
+	every_scope_state = {
+		limit = { nesnd_qe1_fr_kaz_region = yes any_scope_building = { is_building_type = building_barrack level >= 5 } }
+		add = 1
+	}
+}
+nesnd_qe1_fr_kaz_garrison = {
+	value = 0
+	if = { limit = { nesnd_qe1_fr_kaz_garrisoned_states < 1 } value = 0.1 }
+	else_if = { limit = { nesnd_qe1_fr_kaz_garrisoned_states >= 3 } value = -0.1 }
+}
+nesnd_qe1_fr_kaz_russia = {
+	value = 0
+	if = { limit = { exists = c:RUS c:RUS = { relations:root <= relations_threshold:poor } } value = 0.1 }
+}
+nesnd_qe1_fr_kaz_precedent = { value = 0 if = { limit = { has_variable = nesnd_qe1_fr_afg_lost } value = 0.15 } }
+nesnd_qe1_fr_kaz_nationalism = { value = 0 if = { limit = { has_technology_researched = nationalism } value = 0.05 } }
+nesnd_qe1_fr_kaz_policy = {
+	value = 0
+	if = { limit = { has_variable = nesnd_qe1_fr_kaz_enfeoffed } add = -0.2 }
+	if = { limit = { has_variable = nesnd_qe1_fr_kaz_garrisoned } add = -0.15 }
+	if = { limit = { has_variable = nesnd_qe1_fr_kaz_quiet } add = -0.3 }
+}
+
+# 册封头人的花费：国内生产总值的二百分之一，至少两万。
+nesnd_qe1_fr_enfeoff_cost = { value = gdp divide = 200 min = 20000 round = yes }
+
+# 「帝国的稳定」的缩放：团结度 60 以下逐步离心，60 以上逐步归心。
+nesnd_qe1_drift_scale = {
+	value = 0
+	if = { limit = { has_variable = nesnd_qe1_unity } value = 60 subtract = var:nesnd_qe1_unity divide = 60 min = 0 }
+}
+nesnd_qe1_loyal_scale = {
+	value = 0
+	if = { limit = { has_variable = nesnd_qe1_unity } value = var:nesnd_qe1_unity subtract = 60 divide = 40 min = 0 }
+}
+
+# —— 团结度的新来源（接入 nesnd_qe1_unity_delta）——
+# 边疆积怨：开局 −0.10，每五年再 −0.05，至 −0.30。
+# 两处边地中，已了结的（独立、自治）或平叛后十年内的不再计入：了结一处减半，两处都了结为 0。
+nesnd_qe1_unity_grievance = {
+	value = -0.10
+	if = { limit = { game_date >= 1841.1.1 } add = -0.05 }
+	if = { limit = { game_date >= 1846.1.1 } add = -0.05 }
+	if = { limit = { game_date >= 1851.1.1 } add = -0.05 }
+	if = { limit = { game_date >= 1856.1.1 } add = -0.05 }
+	if = { limit = { OR = { NOT = { nesnd_qe1_fr_afg_open = yes } has_variable = nesnd_qe1_fr_afg_quiet } } multiply = 0.5 }
+	if = { limit = { OR = { NOT = { nesnd_qe1_fr_kaz_open = yes } has_variable = nesnd_qe1_fr_kaz_quiet } } multiply = 0.5 }
+	if = {
+		limit = {
+			OR = { NOT = { nesnd_qe1_fr_afg_open = yes } has_variable = nesnd_qe1_fr_afg_quiet }
+			OR = { NOT = { nesnd_qe1_fr_kaz_open = yes } has_variable = nesnd_qe1_fr_kaz_quiet }
+		}
+		multiply = 0
+	}
+}
+nesnd_qe1_unity_nationalism = {
+	value = 0
+	if = { limit = { has_technology_researched = nationalism } add = -0.05 }
+	if = { limit = { has_technology_researched = pan-nationalism } add = -0.05 }
+}
+nesnd_qe1_unity_legitimacy = {
+	value = 0
+	if = { limit = { government_legitimacy < 25 } value = -0.2 }
+	else_if = { limit = { government_legitimacy >= 75 } value = 0.1 }
+}
+# 宫廷：宠臣不满现行政体、权势过半、一方压倒另一方，各 −0.05…−0.10。宠臣出身边疆民族 +0.10。
+nesnd_qe1_unity_palace = {
+	value = 0
+	if = {
+		limit = { has_journal_entry = nesnd_palace_journal nesnd_power_has_holder = yes }
+		if = { limit = { var:nesnd_power_type ?= 3 } add = -0.1 }
+		if = { limit = { has_variable = nesnd_power_power var:nesnd_power_power > 50 } add = -0.05 }
+		if = { limit = { OR = { nesnd_power_holder_dominant = yes nesnd_power_rival_dominant = yes } } add = -0.1 }
+		if = {
+			limit = { var:nesnd_power_holder = { NOT = { culture = { has_discrimination_trait = tradition_sinosphere } } } }
+			add = 0.1
+		}
+	}
+	if = { limit = { has_journal_entry = nesnd_qe1_court_journal nesnd_qe1_court_dominant = yes } add = -0.1 }
+}
+# 边疆诸部：任一条到 60 时 −0.10。一处边地已独立或自治后 +0.10（包袱卸下）。
+nesnd_qe1_unity_frontier = {
+	value = 0
+	if = { limit = { nesnd_qe1_fr_afg_active = yes nesnd_qe1_fr_afg_value >= 60 } add = -0.1 }
+	if = { limit = { nesnd_qe1_fr_kaz_active = yes nesnd_qe1_fr_kaz_value >= 60 } add = -0.1 }
+	if = { limit = { has_variable = nesnd_qe1_fr_afg_lost } add = 0.1 }
+	if = { limit = { has_variable = nesnd_qe1_fr_kaz_lost } add = 0.1 }
+}
+
+# —— 失地：比西秦有过的最多州数少几个州。最多州数由两条日志的月度效果记下（nesnd_qe1_record_peak_states）——
+nesnd_qe1_state_count = { value = 0 every_scope_state = { add = 1 } }
+nesnd_qe1_lost_states = {
+	value = 0
+	if = { limit = { has_variable = nesnd_qe1_peak_states } value = var:nesnd_qe1_peak_states subtract = nesnd_qe1_state_count min = 0 }
+}
+# 帝国的稳定：每少一州每月 -0.3，最多 -3
+nesnd_qe1_unity_land_loss = { value = nesnd_qe1_lost_states multiply = -0.3 min = -3 }
+# 边疆诸部：每少一州每月 +0.1，最多 +1。
+nesnd_qe1_fr_land_loss = { value = nesnd_qe1_lost_states multiply = 0.1 max = 1 }
+nesnd_qe1_fr_afg_shown_land_loss = { value = 0 if = { limit = { nesnd_qe1_fr_afg_active = yes } value = nesnd_qe1_fr_land_loss } }
+nesnd_qe1_fr_kaz_shown_land_loss = { value = 0 if = { limit = { nesnd_qe1_fr_kaz_active = yes } value = nesnd_qe1_fr_land_loss } }
+
+# —— 进度条明细用：地区条不在上涨时各项显示为 0 ——
+nesnd_qe1_fr_afg_shown_base = { value = 0 if = { limit = { nesnd_qe1_fr_afg_active = yes } value = nesnd_qe1_fr_base_afg } }
+nesnd_qe1_fr_afg_shown_unity = { value = 0 if = { limit = { nesnd_qe1_fr_afg_active = yes } value = nesnd_qe1_fr_unity_term } }
+nesnd_qe1_fr_afg_shown_war = { value = 0 if = { limit = { nesnd_qe1_fr_afg_active = yes } value = nesnd_qe1_fr_war_term } }
+nesnd_qe1_fr_afg_shown_law = { value = 0 if = { limit = { nesnd_qe1_fr_afg_active = yes } value = nesnd_qe1_fr_law_term } }
+nesnd_qe1_fr_afg_shown_turmoil = { value = 0 if = { limit = { nesnd_qe1_fr_afg_active = yes } value = nesnd_qe1_fr_afg_turmoil } }
+nesnd_qe1_fr_afg_shown_persia = { value = 0 if = { limit = { nesnd_qe1_fr_afg_active = yes } value = nesnd_qe1_fr_afg_persia } }
+nesnd_qe1_fr_afg_shown_policy = { value = 0 if = { limit = { nesnd_qe1_fr_afg_active = yes } value = nesnd_qe1_fr_afg_policy } }
+nesnd_qe1_fr_kaz_shown_base = { value = 0 if = { limit = { nesnd_qe1_fr_kaz_active = yes } value = nesnd_qe1_fr_base_kaz } }
+nesnd_qe1_fr_kaz_shown_unity = { value = 0 if = { limit = { nesnd_qe1_fr_kaz_active = yes } value = nesnd_qe1_fr_unity_term } }
+nesnd_qe1_fr_kaz_shown_war = { value = 0 if = { limit = { nesnd_qe1_fr_kaz_active = yes } value = nesnd_qe1_fr_war_term } }
+nesnd_qe1_fr_kaz_shown_law = { value = 0 if = { limit = { nesnd_qe1_fr_kaz_active = yes } value = nesnd_qe1_fr_law_term } }
+nesnd_qe1_fr_kaz_shown_garrison = { value = 0 if = { limit = { nesnd_qe1_fr_kaz_active = yes } value = nesnd_qe1_fr_kaz_garrison } }
+nesnd_qe1_fr_kaz_shown_russia = { value = 0 if = { limit = { nesnd_qe1_fr_kaz_active = yes } value = nesnd_qe1_fr_kaz_russia } }
+nesnd_qe1_fr_kaz_shown_precedent = { value = 0 if = { limit = { nesnd_qe1_fr_kaz_active = yes } value = nesnd_qe1_fr_kaz_precedent } }
+nesnd_qe1_fr_kaz_shown_nationalism = { value = 0 if = { limit = { nesnd_qe1_fr_kaz_active = yes } value = nesnd_qe1_fr_kaz_nationalism } }
+nesnd_qe1_fr_kaz_shown_policy = { value = 0 if = { limit = { nesnd_qe1_fr_kaz_active = yes } value = nesnd_qe1_fr_kaz_policy } }
+
+# —— 老秦战意：由「边疆诸部」引出、正与西秦交战的国家，每一个 20 点 ——
+nesnd_qe1_fr_enemy_count = {
+	value = 0
+	c:QE1 ?= {
+		every_enemy_in_war = { limit = { has_variable = nesnd_qe1_fr_setup } add = 1 }
+	}
+	max = 5
+}
+nesnd_qe1_fr_resolve_value = { value = nesnd_qe1_fr_enemy_count multiply = 20 }
+
+# —— 波斯将军府「将军府的忠心」：100 最忠于西秦，0 自立。下列各项由进度条 nesnd_per_stance_bar 的 monthly_progress 逐月累加。Root = 波斯 ——
+nesnd_per_stance_qin_weak = {
+	value = 0
+	if = { limit = { exists = c:QE1 c:QE1 = { has_variable = nesnd_qe1_unity var:nesnd_qe1_unity < 50 } } add = -0.2 }
+	if = { limit = { exists = c:QE1 c:QE1 = { has_variable = nesnd_qe1_unity var:nesnd_qe1_unity < 25 } } add = -0.2 }
+}
+nesnd_per_stance_risings = {
+	value = 0
+	c:QE1 ?= {
+		every_enemy_in_war = { limit = { has_variable = nesnd_qe1_fr_setup } add = -0.3 }
+	}
+	min = -0.9
+}
+# 西秦处在战争中：每月 -1。
+nesnd_per_stance_qin_war = {
+	value = 0
+	if = { limit = { exists = c:QE1 c:QE1 = { is_at_war = yes } } add = -1 }
+}
+nesnd_per_stance_losses = {
+	value = 0
+	if = { limit = { exists = c:QE1 c:QE1 = { has_variable = nesnd_qe1_fr_afg_lost } } add = -0.3 }
+	if = { limit = { exists = c:QE1 c:QE1 = { has_variable = nesnd_qe1_fr_kaz_lost } } add = -0.2 }
+}
+nesnd_per_stance_victories = {
+	value = 0
+	if = { limit = { exists = c:QE1 c:QE1 = { has_variable = nesnd_qe1_fr_afg_quiet } } add = 0.4 }
+	if = { limit = { exists = c:QE1 c:QE1 = { has_variable = nesnd_qe1_fr_kaz_quiet } } add = 0.3 }
+}
+nesnd_per_stance_route = {
+	value = 0
+	if = { limit = { has_variable = nesnd_per_route_covert NOT = { has_variable = nesnd_per_route_aid } } add = -0.3 }
+	else_if = { limit = { has_variable = nesnd_per_route_aid } add = 0.15 }
+}
+nesnd_per_stance_home = {
+	value = 0
+	if = { limit = { has_variable = nesnd_per_tension var:nesnd_per_tension >= 60 } add = 0.2 }
+}
+# 幕府的方略：两枚按钮切换。默认（AI 不切换）为接见边地使者，每月降低忠心。
+nesnd_per_stance_policy = {
+	value = -1
+	if = { limit = { has_variable = nesnd_per_stance_loyal } value = 1 }
+}
+# 原版的独立倾向：大于 60 时每月再降 1.5，小于 40 时每月再升 1.5。
+nesnd_per_stance_liberty = {
+	value = 0
+	if = { limit = { is_subject = yes liberty_desire > 60 } value = -1.5 }
+	else_if = { limit = { is_subject = yes liberty_desire < 40 } value = 1.5 }
+}
+nesnd_qe1_fr_enfeoff_cost_double = { value = nesnd_qe1_fr_enfeoff_cost multiply = 2 }
+# 什叶派教师：波斯将军府倾向自立（忠心 40 以下）时，向阿富汗的哈扎拉人和赫拉特派出教师。
+nesnd_qe1_fr_afg_shia = {
+	value = 0
+	if = { limit = { exists = c:PER c:PER = { nesnd_per_stance_at_most = { V = 40 } } } value = 0.05 }
+}
+nesnd_qe1_fr_afg_shown_shia = { value = 0 if = { limit = { nesnd_qe1_fr_afg_active = yes } value = nesnd_qe1_fr_afg_shia } }
+# 外国资助：奥斯曼资助诸部期间且朝廷未拨款整饬边防时，两条边疆条各加 0.15。
+nesnd_qe1_fr_foreign_term = { value = 0 if = { limit = { has_modifier = nesnd_ottoman_tribes_funded NOT = { has_modifier = nesnd_qe1_frontier_bolstered } } value = 0.15 } }
+nesnd_qe1_fr_afg_shown_foreign = { value = 0 if = { limit = { nesnd_qe1_fr_afg_active = yes } value = nesnd_qe1_fr_foreign_term } }
+nesnd_qe1_fr_kaz_shown_foreign = { value = 0 if = { limit = { nesnd_qe1_fr_kaz_active = yes } value = nesnd_qe1_fr_foreign_term } }
+
+# nesnd_qe1_heritages.txt
+nesnd_qe1_share_heritage_abyssinian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_abyssinian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_african_diaspora = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_african_diaspora } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_african_settler = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_african_settler } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_afro_arab = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_afro_arab } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_ainu = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_ainu } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_albanian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_albanian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_amazonian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_amazonian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_anatolian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_anatolian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_andean = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_andean } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_arab = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_arab } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_armenian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_armenian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_ashkenazi = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_ashkenazi } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_assamese = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_assamese } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_atlantic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_atlantic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_australian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_australian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_baltic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_baltic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_berber = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_berber } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_british = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_british } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_burmese = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_burmese } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_californian_indian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_californian_indian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_cambodian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_cambodian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_caribbean = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_caribbean } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_carnatic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_carnatic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_central = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_central } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_circumpolar = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_circumpolar } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_congolese = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_congolese } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_darfurian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_darfurian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_deccani = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_deccani } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_east_african = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_east_african } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_east_slavic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_east_slavic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_eastern_bantu = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_eastern_bantu } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_eastern_highlands = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_eastern_highlands } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_eastern_woodlands_indian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_eastern_woodlands_indian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_formosan = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_formosan } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_gallic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_gallic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_gangetic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_gangetic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_georgian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_georgian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_germanic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_germanic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_great_basin_indian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_great_basin_indian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_greek = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_greek } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_guarani = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_guarani } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_guinean = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_guinean } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_gujarati = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_gujarati } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_han = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_han } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_hazaran = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_hazaran } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_himalayan = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_himalayan } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_iberian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_iberian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_indusine = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_indusine } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_insular = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_insular } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_insulindian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_insulindian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_iranian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_iranian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_italic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_italic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_japanese = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_japanese } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_kashmiri = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_kashmiri } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_khmu = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_khmu } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_khoisan = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_khoisan } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_kipchak = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_kipchak } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_kordofanian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_kordofanian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_korean = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_korean } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_latin_american_settler = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_latin_american_settler } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_magyar = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_magyar } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_melanesian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_melanesian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_mesoamerican = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_mesoamerican } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_miao = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_miao } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_micronesian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_micronesian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_mongolian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_mongolian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_netherlandish = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_netherlandish } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_nilotic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_nilotic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_nordic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_nordic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_north_american_settler = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_north_american_settler } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_north_caucasian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_north_caucasian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_northwest_coast_indian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_northwest_coast_indian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_patagonian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_patagonian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_plains_indian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_plains_indian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_plateau_indian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_plateau_indian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_polynesian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_polynesian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_promethean = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_promethean } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_rajasthani = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_rajasthani } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_romanian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_romanian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_sahelian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_sahelian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_sami = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_sami } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_sephardic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_sephardic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_siberian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_siberian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_somali = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_somali } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_south_slavic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_south_slavic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_southern_bantu = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_southern_bantu } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_southwest_bantu = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_southwest_bantu } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_southwest_indian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_southwest_indian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_subarctic_indian = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_subarctic_indian } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_syriac = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_syriac } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_tai = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_tai } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_tatar = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_tatar } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_tibetan = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_tibetan } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_turkmen = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_turkmen } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_uighur = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_uighur } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_uzbek = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_uzbek } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_vietnamese = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_vietnamese } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_volga_uralic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_volga_uralic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_west_slavic = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_west_slavic } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_share_heritage_yi = {
+	value = 0
+	every_scope_culture = { limit = { has_discrimination_trait = heritage_yi } prev = { add = "culture_percent_country(prev)" } }
+}
+nesnd_qe1_foreign_heritages = { value = 0
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_abyssinian } } nesnd_qe1_share_heritage_abyssinian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_african_diaspora } } nesnd_qe1_share_heritage_african_diaspora >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_african_settler } } nesnd_qe1_share_heritage_african_settler >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_afro_arab } } nesnd_qe1_share_heritage_afro_arab >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_ainu } } nesnd_qe1_share_heritage_ainu >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_albanian } } nesnd_qe1_share_heritage_albanian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_amazonian } } nesnd_qe1_share_heritage_amazonian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_anatolian } } nesnd_qe1_share_heritage_anatolian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_andean } } nesnd_qe1_share_heritage_andean >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_arab } } nesnd_qe1_share_heritage_arab >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_armenian } } nesnd_qe1_share_heritage_armenian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_ashkenazi } } nesnd_qe1_share_heritage_ashkenazi >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_assamese } } nesnd_qe1_share_heritage_assamese >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_atlantic } } nesnd_qe1_share_heritage_atlantic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_australian } } nesnd_qe1_share_heritage_australian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_baltic } } nesnd_qe1_share_heritage_baltic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_berber } } nesnd_qe1_share_heritage_berber >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_british } } nesnd_qe1_share_heritage_british >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_burmese } } nesnd_qe1_share_heritage_burmese >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_californian_indian } } nesnd_qe1_share_heritage_californian_indian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_cambodian } } nesnd_qe1_share_heritage_cambodian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_caribbean } } nesnd_qe1_share_heritage_caribbean >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_carnatic } } nesnd_qe1_share_heritage_carnatic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_central } } nesnd_qe1_share_heritage_central >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_circumpolar } } nesnd_qe1_share_heritage_circumpolar >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_congolese } } nesnd_qe1_share_heritage_congolese >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_darfurian } } nesnd_qe1_share_heritage_darfurian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_deccani } } nesnd_qe1_share_heritage_deccani >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_east_african } } nesnd_qe1_share_heritage_east_african >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_east_slavic } } nesnd_qe1_share_heritage_east_slavic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_eastern_bantu } } nesnd_qe1_share_heritage_eastern_bantu >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_eastern_highlands } } nesnd_qe1_share_heritage_eastern_highlands >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_eastern_woodlands_indian } } nesnd_qe1_share_heritage_eastern_woodlands_indian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_formosan } } nesnd_qe1_share_heritage_formosan >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_gallic } } nesnd_qe1_share_heritage_gallic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_gangetic } } nesnd_qe1_share_heritage_gangetic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_georgian } } nesnd_qe1_share_heritage_georgian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_germanic } } nesnd_qe1_share_heritage_germanic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_great_basin_indian } } nesnd_qe1_share_heritage_great_basin_indian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_greek } } nesnd_qe1_share_heritage_greek >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_guarani } } nesnd_qe1_share_heritage_guarani >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_guinean } } nesnd_qe1_share_heritage_guinean >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_gujarati } } nesnd_qe1_share_heritage_gujarati >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_han } } nesnd_qe1_share_heritage_han >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_hazaran } } nesnd_qe1_share_heritage_hazaran >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_himalayan } } nesnd_qe1_share_heritage_himalayan >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_iberian } } nesnd_qe1_share_heritage_iberian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_indusine } } nesnd_qe1_share_heritage_indusine >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_insular } } nesnd_qe1_share_heritage_insular >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_insulindian } } nesnd_qe1_share_heritage_insulindian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_iranian } } nesnd_qe1_share_heritage_iranian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_italic } } nesnd_qe1_share_heritage_italic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_japanese } } nesnd_qe1_share_heritage_japanese >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_kashmiri } } nesnd_qe1_share_heritage_kashmiri >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_khmu } } nesnd_qe1_share_heritage_khmu >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_khoisan } } nesnd_qe1_share_heritage_khoisan >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_kipchak } } nesnd_qe1_share_heritage_kipchak >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_kordofanian } } nesnd_qe1_share_heritage_kordofanian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_korean } } nesnd_qe1_share_heritage_korean >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_latin_american_settler } } nesnd_qe1_share_heritage_latin_american_settler >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_magyar } } nesnd_qe1_share_heritage_magyar >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_melanesian } } nesnd_qe1_share_heritage_melanesian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_mesoamerican } } nesnd_qe1_share_heritage_mesoamerican >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_miao } } nesnd_qe1_share_heritage_miao >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_micronesian } } nesnd_qe1_share_heritage_micronesian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_mongolian } } nesnd_qe1_share_heritage_mongolian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_netherlandish } } nesnd_qe1_share_heritage_netherlandish >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_nilotic } } nesnd_qe1_share_heritage_nilotic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_nordic } } nesnd_qe1_share_heritage_nordic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_north_american_settler } } nesnd_qe1_share_heritage_north_american_settler >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_north_caucasian } } nesnd_qe1_share_heritage_north_caucasian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_northwest_coast_indian } } nesnd_qe1_share_heritage_northwest_coast_indian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_patagonian } } nesnd_qe1_share_heritage_patagonian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_plains_indian } } nesnd_qe1_share_heritage_plains_indian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_plateau_indian } } nesnd_qe1_share_heritage_plateau_indian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_polynesian } } nesnd_qe1_share_heritage_polynesian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_promethean } } nesnd_qe1_share_heritage_promethean >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_rajasthani } } nesnd_qe1_share_heritage_rajasthani >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_romanian } } nesnd_qe1_share_heritage_romanian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_sahelian } } nesnd_qe1_share_heritage_sahelian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_sami } } nesnd_qe1_share_heritage_sami >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_sephardic } } nesnd_qe1_share_heritage_sephardic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_siberian } } nesnd_qe1_share_heritage_siberian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_somali } } nesnd_qe1_share_heritage_somali >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_south_slavic } } nesnd_qe1_share_heritage_south_slavic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_southern_bantu } } nesnd_qe1_share_heritage_southern_bantu >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_southwest_bantu } } nesnd_qe1_share_heritage_southwest_bantu >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_southwest_indian } } nesnd_qe1_share_heritage_southwest_indian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_subarctic_indian } } nesnd_qe1_share_heritage_subarctic_indian >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_syriac } } nesnd_qe1_share_heritage_syriac >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_tai } } nesnd_qe1_share_heritage_tai >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_tatar } } nesnd_qe1_share_heritage_tatar >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_tibetan } } nesnd_qe1_share_heritage_tibetan >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_turkmen } } nesnd_qe1_share_heritage_turkmen >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_uighur } } nesnd_qe1_share_heritage_uighur >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_uzbek } } nesnd_qe1_share_heritage_uzbek >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_vietnamese } } nesnd_qe1_share_heritage_vietnamese >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_volga_uralic } } nesnd_qe1_share_heritage_volga_uralic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_west_slavic } } nesnd_qe1_share_heritage_west_slavic >= 0.01 } add = 1 }
+	if = { limit = { NOT = { any_primary_culture = { has_discrimination_trait = heritage_yi } } nesnd_qe1_share_heritage_yi >= 0.01 } add = 1 }
+}
+
+# nesnd_qe1_identity.txt
+nesnd_qe1_population = { value = 0 every_scope_state = { add = state_population } }
+nesnd_qe1_sol_sum = { value = 0 every_scope_state = { every_scope_pop = { add = { value = total_size multiply = standard_of_living } } } }
+nesnd_qe1_average_sol = { value = 0 if = { limit = { nesnd_qe1_population > 0 } value = nesnd_qe1_sol_sum divide = nesnd_qe1_population } }
+nesnd_qe1_soldier_population = { value = 0 every_scope_state = { every_scope_pop = { limit = { is_pop_type = soldiers } add = total_size } } }
+nesnd_qe1_soldier_radicals_sum = { value = 0 every_scope_state = { every_scope_pop = { limit = { is_pop_type = soldiers } add = { value = total_size multiply = pop_radical_fraction } } } }
+nesnd_qe1_soldier_radicals = { value = 0 if = { limit = { nesnd_qe1_soldier_population > 0 } value = nesnd_qe1_soldier_radicals_sum divide = nesnd_qe1_soldier_population } }
+nesnd_qe1_significant_cultures = { value = 0 every_scope_culture = { limit = { prev = { "culture_percent_country(prev)" >= 0.01 } } add = 1 } }
+nesnd_qe1_unity_order = { value = 0.15 }
+nesnd_qe1_unity_population = {
+    value = 0
+    every_primary_culture = {
+        prev = { add = "culture_percent_country(prev)" }
+    }
+    subtract = 0.65
+    multiply = 0.8
+}
+nesnd_qe1_unity_diversity = { value = 0 if = { limit = { has_variable = nesnd_qe1_heritage_count } value = var:nesnd_qe1_heritage_count multiply = -0.05 } }
+nesnd_qe1_unity_livelihood = { value = 0 if = { limit = { has_variable = nesnd_qe1_sol_change } if = { limit = { var:nesnd_qe1_sol_change >= 0.05 } add = 0.4 } if = { limit = { var:nesnd_qe1_sol_change <= -0.05 } add = -0.6 } } if = { limit = { has_modifier = declared_bankruptcy } add = -1.5 } }
+nesnd_qe1_unity_institutions = {
+	value = 0
+	if = { limit = { bureaucracy >= 0 } add = 0.1 } else = { add = -0.4 }
+	if = { limit = { institution_investment_level = { institution = institution_schools value >= 1 } } add = 0.05 }
+	if = { limit = { institution_investment_level = { institution = institution_schools value >= 2 } } add = 0.05 }
+	if = { limit = { institution_investment_level = { institution = institution_schools value >= 3 } } add = 0.05 }
+	if = { limit = { institution_investment_level = { institution = institution_schools value >= 4 } } add = 0.05 }
+	if = { limit = { institution_investment_level = { institution = institution_police value >= 2 } } add = 0.05 }
+	if = { limit = { institution_investment_level = { institution = institution_health_system value >= 2 } } add = 0.05 }
+}
+nesnd_qe1_unity_citizenship = {
+	value = 0
+	if = { limit = { has_law_or_variant = law_type:law_multicultural } add = 0.15 }
+	if = { limit = { has_law_or_variant = law_type:law_national_supremacy } add = -0.25 }
+	if = { limit = { has_law_or_variant = law_type:law_racial_segregation } add = -0.1 }
+}
+nesnd_qe1_unity_church_state = {
+	value = 0
+	if = { limit = { has_law_or_variant = law_type:law_freedom_of_conscience } add = 0.05 }
+	if = { limit = { has_law_or_variant = law_type:law_total_separation } add = 0.1 }
+}
+nesnd_qe1_unity_army_model = {
+	value = 0
+	if = { limit = { has_law_or_variant = law_type:law_mass_conscription is_at_war = yes } add = -0.2 }
+}
+nesnd_qe1_unity_laws = { value = nesnd_qe1_unity_citizenship add = nesnd_qe1_unity_church_state add = nesnd_qe1_unity_army_model }
+nesnd_qe1_unity_war = {
+	value = 0
+	if = {
+		limit = { has_variable = nesnd_qe1_war_months }
+		if = { limit = { is_at_war = yes } add = -0.2 if = { limit = { var:nesnd_qe1_war_months >= 12 } add = -0.3 } if = { limit = { var:nesnd_qe1_war_months >= 24 } add = -0.3 } }
+	}
+}
+nesnd_qe1_unity_infamy = { value = 0 if = { limit = { infamy >= 25 } add = -0.15 } if = { limit = { infamy >= 50 } add = -0.25 } if = { limit = { infamy >= 100 } add = -0.5 } }
+nesnd_qe1_unity_soldiers = { value = 0 if = { limit = { pop_type_percent_country = { target = pop_type:soldiers value > 0.03 } } add = -0.15 } if = { limit = { nesnd_qe1_soldier_radicals >= 0.25 } add = -0.3 } if = { limit = { ig:ig_armed_forces = { ig_approval >= 5 } } add = 0.1 } }
+nesnd_qe1_unity_victory = { value = 0 if = { limit = { has_variable = nesnd_qe1_victory_prestige } add = 0.15 } if = { limit = { has_variable = nesnd_qe1_new_land_prestige } add = 0.1 } }
+nesnd_qe1_unity_persia = { value = 0 if = { limit = { nesnd_qe1_persian_subversion = yes } value = -0.25 } }
+# 波斯沙阿北伐（交战中）与北伐雪耻告成后十年。
+nesnd_qe1_unity_persia_north = {
+	value = 0
+	if = { limit = { any_country = { has_variable = nesnd_per_north_war has_war_with = root } } add = -0.5 }
+	if = { limit = { has_variable = nesnd_qe1_persian_revenge } add = -0.5 }
+}
+# —— 团结补贴在西秦的实际效力（2026-11-16 作者通过）——
+# 每月效果 = 0.35 × 国情 × 区间 × 续期。_rate 是按当前情形算出的数值，供按钮提示显示。
+# 区间：团结度低于 40 为 1.5，40 至 55 为 1，55 至 70 为 0.5，70 以上为 0。
+nesnd_qe1_subsidy_zone = {
+	value = 1
+	if = {
+		limit = { has_variable = nesnd_qe1_unity }
+		if = { limit = { var:nesnd_qe1_unity < 40 } value = 1.5 }
+		else_if = { limit = { var:nesnd_qe1_unity >= 70 } value = 0 }
+		else_if = { limit = { var:nesnd_qe1_unity >= 55 } value = 0.5 }
+	}
+}
+# 续期：到期后一年内再开算连续，连续第 n 期为 1.1 − 0.1n，最低 0.5。期数由 nesnd_unity_start_* 记在国家变量里。
+nesnd_qe1_subsidy_material_streak = { value = 1 if = { limit = { has_variable = nesnd_unity_material_streak } value = 1.1 subtract = { value = var:nesnd_unity_material_streak multiply = 0.1 } } min = 0.5 max = 1 }
+nesnd_qe1_subsidy_political_streak = { value = 1 if = { limit = { has_variable = nesnd_unity_political_streak } value = 1.1 subtract = { value = var:nesnd_unity_political_streak multiply = 0.1 } } min = 0.5 max = 1 }
+nesnd_qe1_subsidy_material_rate = {
+	value = 0
+	if = {
+		limit = { in_default = no NOT = { has_modifier = declared_bankruptcy } }
+		value = 0.35
+		if = { limit = { OR = { taking_loans = yes scaled_debt >= 0.5 } } multiply = 0.5 }
+		if = { limit = { average_sol < 10 } multiply = 1.5 }
+		else_if = { limit = { average_sol >= 15 } multiply = 0.5 }
+		multiply = nesnd_qe1_subsidy_zone
+		multiply = nesnd_qe1_subsidy_material_streak
+	}
+}
+nesnd_qe1_subsidy_political_rate = {
+	value = 0
+	if = {
+		limit = { government_legitimacy >= 25 radical_population_fraction < 0.35 }
+		value = 0.35
+		if = { limit = { government_legitimacy < 50 } multiply = 0.5 }
+		if = { limit = { radical_population_fraction >= 0.2 } multiply = 0.5 }
+		multiply = nesnd_qe1_subsidy_zone
+		multiply = nesnd_qe1_subsidy_political_streak
+	}
+}
+nesnd_qe1_subsidy_material = { value = 0 if = { limit = { nesnd_unity_policy_live = yes has_modifier = nesnd_unity_material_assistance } value = nesnd_qe1_subsidy_material_rate } }
+nesnd_qe1_subsidy_political = { value = 0 if = { limit = { nesnd_unity_policy_live = yes has_modifier = nesnd_unity_political_assistance } value = nesnd_qe1_subsidy_political_rate } }
+# —— 团结度的财政、激进派、生活水平、污染、粮食来源（同日通过）——
+nesnd_qe1_unity_finance = { value = 0 if = { limit = { taking_loans = yes } add = -0.05 } if = { limit = { scaled_debt >= 0.5 } add = -0.1 } if = { limit = { in_default = yes } add = -0.3 } }
+nesnd_qe1_unity_radicals = { value = 0 if = { limit = { radical_population_fraction >= 0.3 } add = -0.3 } else_if = { limit = { radical_population_fraction >= 0.15 } add = -0.1 } }
+nesnd_qe1_unity_sol_level = { value = 0 if = { limit = { average_sol < 8 } add = -0.1 } else_if = { limit = { average_sol >= 12 } add = 0.1 } }
+# 污染：所在州地区污染超过 100 的州每个 −0.03，至多 −0.09。门槛取原版意识形态脚本所用的 pollution_amount > 100。
+nesnd_qe1_unity_pollution = { value = 0 every_scope_state = { limit = { state_region = { pollution_amount > 100 } } add = -0.03 } min = -0.09 }
+# 粮食：正在发生饥荒的州每个 −0.05，至多 −0.3（原版 1.9 起的饥荒与收成机制，has_famine）。
+nesnd_qe1_unity_food = { value = 0 every_scope_state = { limit = { has_famine = yes } add = -0.05 } min = -0.3 }
+nesnd_qe1_unity_delta = { value = nesnd_qe1_unity_order add = nesnd_qe1_unity_population add = nesnd_qe1_unity_diversity add = nesnd_qe1_unity_livelihood add = nesnd_qe1_unity_institutions add = nesnd_qe1_unity_laws add = nesnd_qe1_unity_war add = nesnd_qe1_unity_infamy add = nesnd_qe1_unity_soldiers add = nesnd_qe1_unity_victory add = nesnd_qe1_unity_persia add = nesnd_qe1_unity_persia_north add = nesnd_qe1_subsidy_material add = nesnd_qe1_subsidy_political add = nesnd_qe1_unity_finance add = nesnd_qe1_unity_radicals add = nesnd_qe1_unity_sol_level add = nesnd_qe1_unity_pollution add = nesnd_qe1_unity_food add = nesnd_qe1_unity_grievance add = nesnd_qe1_unity_nationalism add = nesnd_qe1_unity_legitimacy add = nesnd_qe1_unity_palace add = nesnd_qe1_unity_frontier add = nesnd_qe1_unity_land_loss }
+# Preview size for the journal: the same saved plan and shares as nesnd_qe1_unity_monthly
+# (one state: half of its Western Regions Han-Qiang; all states: 0.5% of eligible Pops).
+nesnd_qe1_next_size = {
+	value = 0
+	if = { limit = { nesnd_qe1_forecast_state_valid = yes }
+		var:nesnd_qe1_next_state = { add = { value = 0 every_scope_pop = { limit = { culture = cu:ce_xiyu } add = total_size } multiply = 0.5 } }
+	}
+	else_if = { limit = { has_variable = nesnd_qe1_next_all has_variable = nesnd_qe1_unity }
+		if = { limit = { var:nesnd_qe1_unity > 75 }
+			add = {
+				value = 0
+				every_scope_state = {
+					limit = { nesnd_qe1_convert_state = yes }
+					every_scope_pop = {
+						limit = {
+							NOT = {
+								culture = { has_discrimination_trait = tradition_sinosphere }
+							}
+							NOT = { culture = cu:nesnd_qe1_conversion_cohort }
+						}
+						add = total_size
+					}
+				}
+				multiply = 0.005
+			}
+		}
+	}
+}
+
+# nesnd_qe1_sol_bonus.txt
+nesnd_qe1_pop_sol_divisor = { value = standard_of_living subtract = 15 min = 0 max = 15 divide = 15 multiply = 9 add = 1 }
+nesnd_qe1_pop_sol_impact = { value = define:NPops|DEFAULT_SOL_CHANGE_IMPACT_FACTOR if = { limit = { is_pop_type = peasants } value = 0.01 } divide = nesnd_qe1_pop_sol_divisor }
+nesnd_qe1_sol_academics_n = { value = 0 every_scope_pop = { limit = { is_pop_type = academics } add = total_size } }
+nesnd_qe1_sol_academics_s = { value = 0 every_scope_pop = { limit = { is_pop_type = academics } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_academics_f = { value = 0 every_scope_pop = { limit = { is_pop_type = academics } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_aristocrats_n = { value = 0 every_scope_pop = { limit = { is_pop_type = aristocrats } add = total_size } }
+nesnd_qe1_sol_aristocrats_s = { value = 0 every_scope_pop = { limit = { is_pop_type = aristocrats } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_aristocrats_f = { value = 0 every_scope_pop = { limit = { is_pop_type = aristocrats } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_bureaucrats_n = { value = 0 every_scope_pop = { limit = { is_pop_type = bureaucrats } add = total_size } }
+nesnd_qe1_sol_bureaucrats_s = { value = 0 every_scope_pop = { limit = { is_pop_type = bureaucrats } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_bureaucrats_f = { value = 0 every_scope_pop = { limit = { is_pop_type = bureaucrats } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_capitalists_n = { value = 0 every_scope_pop = { limit = { is_pop_type = capitalists } add = total_size } }
+nesnd_qe1_sol_capitalists_s = { value = 0 every_scope_pop = { limit = { is_pop_type = capitalists } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_capitalists_f = { value = 0 every_scope_pop = { limit = { is_pop_type = capitalists } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_clergymen_n = { value = 0 every_scope_pop = { limit = { is_pop_type = clergymen } add = total_size } }
+nesnd_qe1_sol_clergymen_s = { value = 0 every_scope_pop = { limit = { is_pop_type = clergymen } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_clergymen_f = { value = 0 every_scope_pop = { limit = { is_pop_type = clergymen } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_clerks_n = { value = 0 every_scope_pop = { limit = { is_pop_type = clerks } add = total_size } }
+nesnd_qe1_sol_clerks_s = { value = 0 every_scope_pop = { limit = { is_pop_type = clerks } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_clerks_f = { value = 0 every_scope_pop = { limit = { is_pop_type = clerks } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_engineers_n = { value = 0 every_scope_pop = { limit = { is_pop_type = engineers } add = total_size } }
+nesnd_qe1_sol_engineers_s = { value = 0 every_scope_pop = { limit = { is_pop_type = engineers } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_engineers_f = { value = 0 every_scope_pop = { limit = { is_pop_type = engineers } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_farmers_n = { value = 0 every_scope_pop = { limit = { is_pop_type = farmers } add = total_size } }
+nesnd_qe1_sol_farmers_s = { value = 0 every_scope_pop = { limit = { is_pop_type = farmers } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_farmers_f = { value = 0 every_scope_pop = { limit = { is_pop_type = farmers } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_laborers_n = { value = 0 every_scope_pop = { limit = { is_pop_type = laborers } add = total_size } }
+nesnd_qe1_sol_laborers_s = { value = 0 every_scope_pop = { limit = { is_pop_type = laborers } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_laborers_f = { value = 0 every_scope_pop = { limit = { is_pop_type = laborers } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_machinists_n = { value = 0 every_scope_pop = { limit = { is_pop_type = machinists } add = total_size } }
+nesnd_qe1_sol_machinists_s = { value = 0 every_scope_pop = { limit = { is_pop_type = machinists } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_machinists_f = { value = 0 every_scope_pop = { limit = { is_pop_type = machinists } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_officers_n = { value = 0 every_scope_pop = { limit = { is_pop_type = officers } add = total_size } }
+nesnd_qe1_sol_officers_s = { value = 0 every_scope_pop = { limit = { is_pop_type = officers } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_officers_f = { value = 0 every_scope_pop = { limit = { is_pop_type = officers } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_peasants_n = { value = 0 every_scope_pop = { limit = { is_pop_type = peasants } add = total_size } }
+nesnd_qe1_sol_peasants_s = { value = 0 every_scope_pop = { limit = { is_pop_type = peasants } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_peasants_f = { value = 0 every_scope_pop = { limit = { is_pop_type = peasants } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_shopkeepers_n = { value = 0 every_scope_pop = { limit = { is_pop_type = shopkeepers } add = total_size } }
+nesnd_qe1_sol_shopkeepers_s = { value = 0 every_scope_pop = { limit = { is_pop_type = shopkeepers } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_shopkeepers_f = { value = 0 every_scope_pop = { limit = { is_pop_type = shopkeepers } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_slaves_n = { value = 0 every_scope_pop = { limit = { is_pop_type = slaves } add = total_size } }
+nesnd_qe1_sol_slaves_s = { value = 0 every_scope_pop = { limit = { is_pop_type = slaves } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_slaves_f = { value = 0 every_scope_pop = { limit = { is_pop_type = slaves } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }
+nesnd_qe1_sol_soldiers_n = { value = 0 every_scope_pop = { limit = { is_pop_type = soldiers } add = total_size } }
+nesnd_qe1_sol_soldiers_s = { value = 0 every_scope_pop = { limit = { is_pop_type = soldiers } add = { value = total_size multiply = standard_of_living } } }
+nesnd_qe1_sol_soldiers_f = { value = 0 every_scope_pop = { limit = { is_pop_type = soldiers } add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } } }

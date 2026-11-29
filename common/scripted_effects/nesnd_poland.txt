@@ -1,0 +1,902 @@
+﻿# nesnd_poland_civil.txt
+# Diplomatic-play scope. GAME dp_revolution/dp_secession both define the
+# initiator as the uprising country. Keep per-conflict data on this play.
+nesnd_poland_civil_register = {
+	if = {
+		limit = {
+			exists = c:KRA
+			NOT = { has_global_variable = ce_poland_problem_end }
+			NOT = { has_variable = nesnd_poland_civil_record }
+			OR = { is_diplomatic_play_type = dp_revolution is_diplomatic_play_type = dp_secession }
+			target = { OR = { this = c:RUS this = c:PRU this = c:AUS this = c:FRA } }
+			OR = {
+				target = c:FRA
+				AND = { is_diplomatic_play_type = dp_secession initiator = { country_has_primary_culture = cu:polish } }
+				AND = { is_diplomatic_play_type = dp_revolution initiator = { OR = {
+							var:civil_war_type_var ?= movement_type:movement_liberal
+							var:civil_war_type_var ?= movement_type:movement_radical
+							var:civil_war_type_var ?= movement_type:movement_socialist
+							var:civil_war_type_var ?= movement_type:movement_labor
+							var:civil_war_type_var ?= movement_type:movement_communist
+				} } }
+			}
+		}
+		set_variable = nesnd_poland_civil_record
+		set_variable = { name = nesnd_poland_civil_origin value = target }
+		set_variable = { name = nesnd_poland_civil_rebels value = initiator }
+		set_variable = { name = nesnd_poland_civil_choice value = flag:neutral }
+		save_scope_as = nesnd_poland_conflict
+		target = { save_scope_as = nesnd_poland_government }
+		initiator = { save_scope_as = nesnd_poland_rebels }
+		if = { limit = { target = c:FRA }
+			set_variable = { name = nesnd_poland_civil_kind value = flag:france }
+			c:KRA = { trigger_event = { id = nesnd_poland_civil.3 popup = yes } }
+		} else_if = { limit = { is_diplomatic_play_type = dp_secession }
+			set_variable = { name = nesnd_poland_civil_kind value = flag:secession }
+			c:KRA = { trigger_event = { id = nesnd_poland_civil.1 popup = yes } }
+		} else = {
+			set_variable = { name = nesnd_poland_civil_kind value = flag:revolution }
+			c:KRA = { trigger_event = { id = nesnd_poland_civil.2 popup = yes } }
+		}
+	}
+}
+# on_wargoal_enforced documents actor=enforcer, target=defeated country,
+# diplomatic_play=the relevant play. Both civil-war types prohibit added goals.
+# Restrict to the exact two recorded parties, ignoring third-party settlements.
+nesnd_poland_civil_enforced = {
+	scope:diplomatic_play ?= {
+		if = { limit = {
+				has_variable = nesnd_poland_civil_record
+				NOT = { has_variable = nesnd_poland_civil_settled }
+				NOT = { has_global_variable = ce_poland_problem_end }
+				OR = {
+					AND = { var:nesnd_poland_civil_origin = scope:actor var:nesnd_poland_civil_rebels = scope:target }
+					AND = { var:nesnd_poland_civil_rebels = scope:actor var:nesnd_poland_civil_origin = scope:target }
+				}
+			}
+			set_variable = nesnd_poland_civil_settled
+			# Claude audit 2026-11-17: removed civil_end_month/year, civil_winner and
+			# last_civil_win_month/year. Nothing reads them (error.log "set but is never used").
+			scope:actor = {
+				save_scope_as = nesnd_poland_winner
+			}
+			if = { limit = { var:nesnd_poland_civil_kind = flag:france exists = c:KRA }
+				if = { limit = { OR = {
+							AND = { var:nesnd_poland_civil_choice = flag:rebels var:nesnd_poland_civil_rebels = scope:actor }
+							AND = { var:nesnd_poland_civil_choice = flag:government var:nesnd_poland_civil_origin = scope:actor }
+					} }
+					set_global_variable = { name = nesnd_poland_france_civil_offset value = 20 }
+				} else_if = { limit = { NOT = { var:nesnd_poland_civil_choice = flag:neutral } }
+					set_global_variable = { name = nesnd_poland_france_civil_offset value = -20 }
+				}
+				c:KRA = { trigger_event = { id = nesnd_poland_civil.7 popup = yes } }
+			} else_if = { limit = { var:nesnd_poland_civil_kind = flag:secession }
+				if = { limit = { var:nesnd_poland_civil_rebels = scope:actor exists = c:KRA }
+					if = { limit = { var:nesnd_poland_civil_choice = flag:rebels }
+						scope:actor = {
+							set_variable = nesnd_poland_union_candidate
+						}
+					}
+				} else = {
+					scope:actor = { set_variable = nesnd_poland_suppressed_rising nesnd_polish_exile_defeat = yes }
+				}
+			} else = {
+				if = { limit = { var:nesnd_poland_civil_rebels = scope:actor var:nesnd_poland_civil_choice = flag:rebels exists = c:KRA }
+					scope:actor = { trigger_event = { id = nesnd_poland_civil.5 days = 1 popup = yes } }
+				} else_if = { limit = { var:nesnd_poland_civil_origin = scope:actor var:nesnd_poland_civil_choice = flag:government exists = c:KRA }
+					c:KRA = {
+						change_relations = { country = scope:nesnd_poland_winner value = 20 }
+						scope:nesnd_poland_winner = { if = { limit = { c:RUS ?= this has_journal_entry = je_tsarpoints_master } je_tsarpoints_add_med = yes } }
+						custom_tooltip = { text = nesnd_bar_consensus_p5_tt je:je_ce_the_polish_problem ?= { add_progress = { name = nesnd_poland_consensus_bar value = 5 } } }
+						trigger_event = { id = nesnd_poland_civil.6 popup = yes }
+					}
+				}
+			}
+		}
+	}
+}
+# KRA country scope. Native arms-cost modifier represents covert wartime supply.
+# Civil-war progress belongs to the prewar movement and is deliberately not used here.
+nesnd_poland_supply_rebels = {
+	scope:nesnd_poland_conflict = { set_variable = { name = nesnd_poland_civil_choice value = flag:rebels } }
+	scope:nesnd_poland_rebels = {
+		add_modifier = { name = nesnd_poland_covert_arms months = 12 }
+	}
+	custom_tooltip = nesnd_poland_arms_cost_tt
+	add_treasury = { value = fixed_income multiply = -3 }
+	scope:nesnd_poland_government = { set_variable = { name = nesnd_poland_covert_network years = 3 } }
+	custom_tooltip = { text = nesnd_bar_rw_p10_tt je:je_ce_polish_reconquest ?= { add_progress = { name = nesnd_poland_red_white_bar value = 10 } } }
+}
+# Call once from root JE monthly effect (not a second autonomous monthly writer).
+nesnd_poland_civil_month = {
+	if = { limit = { exists = c:KRA NOT = { has_global_variable = ce_poland_problem_end } }
+		every_country = {
+			limit = {
+				OR = { c:POL ?= this has_variable = nesnd_poland_union_candidate }
+				is_subject = no is_at_war = no is_secessionist = no is_revolutionary = no
+				NOT = { has_variable = nesnd_poland_union_asked }
+			}
+			trigger_event = { id = nesnd_poland_civil.4 popup = yes }
+		}
+	}
+}
+# Annual pulse, with one 20% roll for each network, not monthly 20% rolls.
+nesnd_poland_conspiracy_year = {
+	if = { limit = { exists = c:KRA NOT = { has_global_variable = ce_poland_problem_end } }
+		every_country = { limit = { has_variable = nesnd_poland_covert_network }
+			random = { chance = 20
+				save_scope_as = nesnd_poland_conspiracy_target
+				set_variable = nesnd_poland_sanctions_claim
+				remove_variable = nesnd_poland_covert_network
+				c:KRA = { trigger_event = { id = nesnd_poland_civil.12 popup = yes } }
+			}
+		}
+	}
+}
+
+# Arms modifiers expire naturally; outstanding events guard the root end flag.
+nesnd_poland_civil_cleanup = {
+	every_country = {
+		limit = { OR = { custom_tooltip = { text = nesnd_ui_poland_covert_network_tt has_variable = nesnd_poland_covert_network } custom_tooltip = { text = nesnd_ui_poland_civil_ultimatum_target_tt has_variable = nesnd_poland_civil_ultimatum_target } } }
+		remove_variable = nesnd_poland_covert_network
+		remove_variable = nesnd_poland_civil_ultimatum_target
+	}
+}
+
+# nesnd_poland_diet.txt
+# Called on the selected foreign state. Save the state region, which survives a transfer.
+nesnd_poland_begin_rising = {
+	save_scope_as = nesnd_rising_land
+	owner = { save_scope_as = nesnd_rising_enemy }
+	state_region = { add_claim = c:KRA }
+	c:KRA = {
+		create_diplomatic_play = {
+			target_country = scope:nesnd_rising_enemy
+			target_state = scope:nesnd_rising_land
+			type = dp_nesnd_poland_rising
+			add_war_goal = { holder = scope:nesnd_rising_enemy type = humiliation target_country = c:KRA }
+		}
+		if = { limit = {
+			any_diplomatic_play = { is_diplomatic_play_type = dp_nesnd_poland_rising initiator = c:KRA target = scope:nesnd_rising_enemy }
+		}
+			if = { limit = { has_variable = nesnd_poland_congress_rising_mandate } remove_variable = nesnd_poland_congress_rising_mandate }
+			set_variable = { name = nesnd_poland_rising_region value = scope:nesnd_rising_land.state_region }
+			set_variable = { name = nesnd_poland_rising_enemy value = scope:nesnd_rising_enemy }
+		}
+	}
+}
+
+# Re-evaluate the saved demand after the play and its war have both ended.
+# Called from on_monthly_pulse, which has no root, so name Kraków directly.
+nesnd_poland_settle_rising = {
+	if = {
+		limit = { has_variable = nesnd_poland_rising_region
+			NOT = { any_diplomatic_play = { is_diplomatic_play_type = dp_nesnd_poland_rising initiator = c:KRA } }
+			NOT = { var:nesnd_poland_rising_enemy ?= { has_war_with = c:KRA } }
+		}
+		var:nesnd_poland_rising_region = { save_scope_as = nesnd_rising_region }
+		if = { limit = { has_variable = nesnd_poland_rising_goal_won }
+			trigger_event = { id = nesnd_polish_diet.9 popup = yes }
+		}
+		else = {
+			je:je_ce_polish_reconquest ?= { set_bar_progress = { name = nesnd_poland_red_white_bar value = -60 } }
+			add_modifier = { name = nesnd_poland_repression years = 10 }
+			var:nesnd_poland_rising_enemy ?= {
+				set_variable = nesnd_poland_suppressed_rising
+				nesnd_polish_exile_defeat = yes
+			}
+			trigger_event = { id = nesnd_polish_diet.10 popup = yes }
+		}
+		remove_variable = nesnd_poland_rising_goal_won
+		remove_variable = nesnd_poland_rising_enemy
+		remove_variable = nesnd_poland_rising_region
+	}
+}
+
+# nesnd_poland_repairs.txt
+nesnd_poland_pay_ultimatum = {
+	if = { limit = { has_journal_entry = je_ce_polish_war_preparation }
+		custom_tooltip = { text = nesnd_bar_prep_m50_tt je:je_ce_polish_war_preparation = { add_progress = { name = ce_polish_reconquest_war_prep_bar value = -50 } } }
+	} else_if = { limit = { has_journal_entry = je_ce_polish_territory_claim }
+		custom_tooltip = { text = nesnd_bar_claim_m50_tt je:je_ce_polish_territory_claim = { add_progress = { name = ce_polish_territory_claim_bar value = -50 } } }
+	}
+}
+nesnd_poland_clear_request = {
+	if = { limit = { hidden_trigger = { var:nesnd_poland_incoming_envoy ?= scope:ce_from_country } }
+		remove_variable = nesnd_poland_incoming_envoy
+	}
+	if = { limit = { exists = scope:ce_from_country exists = scope:target_diplo_play_state }
+		scope:ce_from_country = { if = { limit = { nesnd_poland_matching_pending = yes } remove_variable = nesnd_polish_pending_state } }
+	}
+}
+nesnd_poland_snapshot_stance = {
+	if = { limit = { NOT = { has_variable = nesnd_polish_result_resolved } }
+		if = { limit = { has_variable = ce_pro_polish_variable } set_variable = nesnd_polish_result_pro remove_variable = nesnd_polish_result_anti }
+		else_if = { limit = { has_variable = ce_anti_polish_variable } set_variable = nesnd_polish_result_anti remove_variable = nesnd_polish_result_pro }
+	}
+}
+nesnd_poland_enrol_country = {
+	if = { limit = { NOT = { has_variable = nesnd_polish_stance_invited } NOT = { has_global_variable = ce_poland_problem_end } }
+		set_variable = nesnd_polish_stance_invited
+		if = { limit = { NOR = { has_variable = ce_pro_polish_variable has_variable = ce_anti_polish_variable } }
+			trigger_event = { id = ce_poland_events.97 popup = yes }
+		}
+	}
+}
+# Called by the contextless JE; scope:journal_entry belongs to this active instance.
+nesnd_poland_refresh_participants = {
+	if = {
+		limit = {
+			NOT = {
+				has_global_variable = ce_poland_problem_end
+			}
+			exists = scope:journal_entry
+		}
+		nesnd_poland_discover_current = yes
+		every_in_global_list = {
+			variable = nesnd_poland_recorded_countries
+			limit = {
+				has_variable = ce_participated_in_polish_problem
+				NOT = {
+					is_involved_in_journal_entry = je_ce_the_polish_problem
+				}
+			}
+			scope:journal_entry = {
+				add_involved_country = prev
+			}
+			nesnd_poland_enrol_country = yes
+		}
+	}
+}
+nesnd_poland_failure_secessions = {
+	if = { limit = { c:KRA ?= this }
+		if = { limit = { OR = { owns_entire_state_region = STATE_KAUNAS owns_entire_state_region = STATE_BREST } }
+
+			if = { limit = { owns_entire_state_region = STATE_KAUNAS }
+				s:STATE_KAUNAS = { add_homeland = cu:lithuanian add_claim = root }
+				if = { limit = { NOT = { exists = c:LIT } }
+					create_country = { tag = LIT origin = root state = s:STATE_KAUNAS.region_state:KRA on_created = { set_capital = STATE_KAUNAS } }
+				} else = { s:STATE_KAUNAS.region_state:KRA = { set_state_owner = c:LIT } }
+				if = { limit = { exists = c:LIT }
+					if = { limit = { NOT = { has_war_with = c:LIT } c:LIT = { is_subject = no } is_diplomatic_play_committed_participant = no }
+						create_diplomatic_play = { target_country = c:LIT type = dp_annex_war war = yes add_war_goal = { holder = c:LIT type = make_protectorate target_country = root } }
+					}
+				}
+			} else = { every_scope_state = { add_radicals_in_state = { value = 0.05 } } }
+			if = { limit = { owns_entire_state_region = STATE_BREST }
+				s:STATE_BREST = { add_homeland = cu:byelorussian }
+				if = { limit = { NOT = { exists = c:BYE } } create_country = { tag = BYE origin = root state = s:STATE_BREST.region_state:KRA } }
+				else = { s:STATE_BREST.region_state:KRA = { set_state_owner = c:BYE } }
+			} else = { every_scope_state = { add_radicals_in_state = { value = 0.05 } } }
+
+		}
+		else = { every_scope_state = { add_radicals_in_state = { value = 0.10 } } }
+	}
+}
+# Called from je_ce_the_polish_problem (immediate and monthly pulse); scope:journal_entry is that JE.
+# Writes the inputs read by its bars and status: guarantees still binding Krakow, how far Paris
+# will go (also set on the France bar; this effect is that bar's only writer) and the phase.
+nesnd_poland_root_month = {
+	if = { limit = { exists = scope:journal_entry }
+		if = { limit = { exists = c:KRA }
+			c:KRA = { set_global_variable = { name = nesnd_poland_guarantees value = nesnd_poland_guarantee_count } }
+		}
+		else = { set_global_variable = { name = nesnd_poland_guarantees value = 0 } }
+		set_global_variable = { name = nesnd_poland_france_will value = nesnd_poland_france_will_value }
+		scope:journal_entry = { set_global_variable = { name = nesnd_poland_last_consensus value = "scripted_bar_progress(nesnd_poland_consensus_bar)" } }
+		scope:journal_entry = { set_bar_progress = { name = nesnd_poland_france_will_bar value = global_var:nesnd_poland_france_will } }
+		if = { limit = { always = $ADVANCE_WINDOWS$ } nesnd_poland_windows_month = yes }
+		if = { limit = { has_global_variable = nesnd_poland_window } set_global_variable = { name = nesnd_poland_phase value = 3 } }
+		else_if = { limit = { scope:journal_entry = { "scripted_bar_progress(nesnd_poland_consensus_bar)" >= 60 } } set_global_variable = { name = nesnd_poland_phase value = 1 } }
+		else_if = { limit = { scope:journal_entry = { "scripted_bar_progress(nesnd_poland_consensus_bar)" >= 30 } } set_global_variable = { name = nesnd_poland_phase value = 2 } }
+		else = { set_global_variable = { name = nesnd_poland_phase value = 3 } }
+	}
+}
+# Called once by an outcome of je_ce_the_polish_problem. RESULT = restored, partition or consensus.
+# The country journals end on this flag with a visible outcome.
+nesnd_poland_set_result = {
+	nesnd_poland_windows_cleanup = yes
+	nesnd_poland_civil_cleanup = yes
+	if = { limit = { NOT = { has_global_variable = nesnd_poland_result } }
+		set_global_variable = { name = nesnd_poland_result value = flag:$RESULT$ }
+	}
+	if = { limit = { NOT = { has_global_variable = ce_poland_problem_end } }
+		set_global_variable = ce_poland_problem_end
+	}
+}
+# Country scope. Removes the war-preparation and blocking modifiers this chain adds to a country.
+nesnd_poland_clear_stage_modifiers = {
+	if = { limit = { has_modifier = ce_poland_war_prep_30 } remove_modifier = ce_poland_war_prep_30 }
+	if = { limit = { has_modifier = ce_poland_war_prep_50 } remove_modifier = ce_poland_war_prep_50 }
+	if = { limit = { has_modifier = ce_poland_war_prep_100 } remove_modifier = ce_poland_war_prep_100 }
+	if = { limit = { has_modifier = ce_anti_poland_block_30 } remove_modifier = ce_anti_poland_block_30 }
+	if = { limit = { has_modifier = ce_anti_poland_block_50 } remove_modifier = ce_anti_poland_block_50 }
+	if = { limit = { has_modifier = ce_anti_poland_block_90 } remove_modifier = ce_anti_poland_block_90 }
+}
+# Country scope, called weekly by a journal. Keeps exactly one of three tiered modifiers that
+# matches the journal's bar: KEY_30 at 30+, KEY_50 at 50+, KEY_TOP at TOP+.
+nesnd_poland_tier_modifiers = {
+	if = { limit = { je:$JE$ ?= { scripted_bar_progress = { name = $BAR$ value >= $TOP$ } } }
+		if = { limit = { NOT = { has_modifier = $KEY_TOP$ } } add_modifier = $KEY_TOP$ }
+		if = { limit = { has_modifier = $KEY_50$ } remove_modifier = $KEY_50$ }
+		if = { limit = { has_modifier = $KEY_30$ } remove_modifier = $KEY_30$ }
+	}
+	else_if = { limit = { je:$JE$ ?= { scripted_bar_progress = { name = $BAR$ value >= 50 } } }
+		if = { limit = { NOT = { has_modifier = $KEY_50$ } } add_modifier = $KEY_50$ }
+		if = { limit = { has_modifier = $KEY_TOP$ } remove_modifier = $KEY_TOP$ }
+		if = { limit = { has_modifier = $KEY_30$ } remove_modifier = $KEY_30$ }
+	}
+	else_if = { limit = { je:$JE$ ?= { scripted_bar_progress = { name = $BAR$ value >= 30 } } }
+		if = { limit = { NOT = { has_modifier = $KEY_30$ } } add_modifier = $KEY_30$ }
+		if = { limit = { has_modifier = $KEY_TOP$ } remove_modifier = $KEY_TOP$ }
+		if = { limit = { has_modifier = $KEY_50$ } remove_modifier = $KEY_50$ }
+	}
+	else = {
+		if = { limit = { has_modifier = $KEY_30$ } remove_modifier = $KEY_30$ }
+		if = { limit = { has_modifier = $KEY_50$ } remove_modifier = $KEY_50$ }
+		if = { limit = { has_modifier = $KEY_TOP$ } remove_modifier = $KEY_TOP$ }
+	}
+}
+
+# Polish Problem participants: owners of the ten state regions plus the nine named countries (iteration audit 01).
+nesnd_poland_record_current = {
+	set_variable = ce_participated_in_polish_problem
+	if = {
+		limit = {
+			NOT = {
+				is_target_in_global_variable_list = {
+					name = nesnd_poland_recorded_countries
+					target = this
+				}
+			}
+		}
+		add_to_global_variable_list = {
+			name = nesnd_poland_recorded_countries
+			target = this
+		}
+	}
+}
+nesnd_poland_discover_current = {
+	c:KRA ?= {
+		if = {
+			limit = {
+				is_country_alive = yes
+			}
+			nesnd_poland_record_current = yes
+		}
+	}
+	c:SPA ?= {
+		if = {
+			limit = {
+				is_country_alive = yes
+			}
+			nesnd_poland_record_current = yes
+		}
+	}
+	c:SPC ?= {
+		if = {
+			limit = {
+				is_country_alive = yes
+			}
+			nesnd_poland_record_current = yes
+		}
+	}
+	c:FRA ?= {
+		if = {
+			limit = {
+				is_country_alive = yes
+			}
+			nesnd_poland_record_current = yes
+		}
+	}
+	c:GBR ?= {
+		if = {
+			limit = {
+				is_country_alive = yes
+			}
+			nesnd_poland_record_current = yes
+		}
+	}
+	c:RUS ?= {
+		if = {
+			limit = {
+				is_country_alive = yes
+			}
+			nesnd_poland_record_current = yes
+		}
+	}
+	c:PRU ?= {
+		if = {
+			limit = {
+				is_country_alive = yes
+			}
+			nesnd_poland_record_current = yes
+		}
+	}
+	c:SWE ?= {
+		if = {
+			limit = {
+				is_country_alive = yes
+			}
+			nesnd_poland_record_current = yes
+		}
+	}
+	c:AUS ?= {
+		if = {
+			limit = {
+				is_country_alive = yes
+			}
+			nesnd_poland_record_current = yes
+		}
+	}
+	s:STATE_WEST_GALICIA = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_poland_record_current = yes
+			}
+		}
+	}
+	s:STATE_UPPER_SILESIA = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_poland_record_current = yes
+			}
+		}
+	}
+	s:STATE_EAST_GALICIA = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_poland_record_current = yes
+			}
+		}
+	}
+	s:STATE_POSEN = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_poland_record_current = yes
+			}
+		}
+	}
+	s:STATE_KAUNAS = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_poland_record_current = yes
+			}
+		}
+	}
+	s:STATE_BREST = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_poland_record_current = yes
+			}
+		}
+	}
+	s:STATE_VOLHYNIA = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_poland_record_current = yes
+			}
+		}
+	}
+	s:STATE_WEST_PRUSSIA = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_poland_record_current = yes
+			}
+		}
+	}
+	s:STATE_GREATER_POLAND = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_poland_record_current = yes
+			}
+		}
+	}
+	s:STATE_LESSER_POLAND = {
+		every_scope_state = {
+			owner ?= {
+				nesnd_poland_record_current = yes
+			}
+		}
+	}
+}
+
+# nesnd_poland_war_sides.txt
+# Any scope. The same play's participants are sampled while the war object is live.
+# Entries for departed participants survive until window close, so end-of-war goals
+# can use evidence captured before a country left. New participants are re-sampled.
+nesnd_poland_snapshot_war_sides = {
+	global_var:nesnd_poland_window_play ?= {
+		war ?= {
+			save_scope_as = nesnd_poland_snapshot_war
+			every_war_participant = {
+				save_scope_as = nesnd_poland_snapshot_member
+				set_variable = {
+					name = nesnd_poland_recorded_play
+					value = global_var:nesnd_poland_window_play
+				}
+				if = {
+					limit = {
+						scope:nesnd_poland_snapshot_war = {
+							is_on_defending_side = scope:nesnd_poland_snapshot_member
+						}
+					}
+					set_variable = {
+						name = nesnd_poland_recorded_side
+						value = 1
+					}
+				}
+				else = {
+					set_variable = {
+						name = nesnd_poland_recorded_side
+						value = 0
+					}
+				}
+			}
+		}
+	}
+}
+
+nesnd_poland_clear_war_sides = {
+	every_country = {
+		limit = {
+			custom_tooltip = { text = nesnd_ui_poland_recorded_play_tt has_variable = nesnd_poland_recorded_play }
+		}
+		remove_variable = nesnd_poland_recorded_play
+		remove_variable = nesnd_poland_recorded_side
+	}
+	remove_global_variable = nesnd_poland_war_unclassified_goal
+}
+
+# nesnd_poland_windows.txt
+# Called by the root journal's monthly pulse, with its scope:journal_entry preserved.
+# W2/3 may start in the engine callback; monthly discovery covers wars already running.
+nesnd_poland_windows_month = {
+	if = {
+		limit = {
+			NOT = {
+				nesnd_poland_active = yes
+			}
+		}
+		nesnd_poland_windows_cleanup = yes
+	}
+	else = {
+		if = {
+			limit = {
+				OR = {
+					global_var:nesnd_poland_window ?= 1
+					global_var:nesnd_poland_window ?= 5
+				}
+				NOT = {
+					has_global_variable = nesnd_poland_window_duration
+				}
+			}
+			c:KRA = {
+				trigger_event = {
+					id = nesnd_polish_windows.8
+					popup = yes
+				}
+			}
+			nesnd_poland_close_window = yes
+		}
+		if = {
+			limit = {
+				global_var:nesnd_poland_window ?= 4
+			}
+			if = {
+				limit = {
+					has_global_variable = nesnd_poland_peace_target
+				}
+				nesnd_congress_request_peace = yes
+			}
+			if = {
+				limit = {
+					NOT = {
+						has_global_variable = nesnd_poland_peace_target
+					}
+					NOT = { c:KRA = { has_variable = nesnd_congress_pending } }
+				}
+				nesnd_poland_close_window = yes
+			}
+		}
+		if = {
+			limit = {
+				nesnd_poland_window_free = yes
+				exists = c:FRA
+			}
+			c:FRA = {
+				random_scope_war = {
+					limit = {
+						nesnd_poland_window_war = yes
+					}
+					diplomatic_play = {
+						nesnd_poland_open_war_window = yes
+					}
+				}
+			}
+		}
+		if = {
+			limit = {
+				nesnd_poland_window_free = yes
+				OR = {
+					has_global_variable = peoples_springtime_happening
+					c:RUS ?= {
+						capital ?= { is_in_revolt = yes }
+					}
+					c:PRU ?= {
+						capital ?= { is_in_revolt = yes }
+					}
+					c:AUS ?= {
+						capital ?= { is_in_revolt = yes }
+					}
+				}
+			}
+			set_global_variable = {
+				name = nesnd_poland_window
+				value = 1
+			}
+			set_global_variable = {
+				name = nesnd_poland_window_duration
+				months = 12
+			}
+			c:KRA = {
+				trigger_event = {
+					id = nesnd_polish_windows.1
+					popup = yes
+				}
+			}
+		}
+		if = {
+			limit = {
+				nesnd_poland_window_free = yes
+				nesnd_rhine_france_distracted = yes
+				global_var:nesnd_poland_last_consensus < 30
+			}
+			set_global_variable = {
+				name = nesnd_poland_window
+				value = 5
+			}
+			set_global_variable = {
+				name = nesnd_poland_window_duration
+				months = 6
+			}
+			c:KRA = {
+				trigger_event = {
+					id = nesnd_polish_windows.5
+					popup = yes
+				}
+			}
+		}
+		if = {
+			limit = {
+				OR = {
+					global_var:nesnd_poland_window ?= 2
+					global_var:nesnd_poland_window ?= 3
+				}
+				NOT = {
+					has_global_variable = nesnd_poland_war_settlement_pending
+				}
+				OR = {
+					NOT = {
+						exists = c:FRA
+					}
+					NOT = {
+						exists = global_var:nesnd_poland_window_enemy
+					}
+					NOT = {
+						global_var:nesnd_poland_window_play ?= {
+							is_war = yes
+						}
+					}
+				}
+			}
+			c:KRA ?= {
+				trigger_event = {
+					id = nesnd_polish_windows.9
+					popup = yes
+				}
+			}
+			nesnd_poland_close_window = yes
+		}
+		# France's pool is owned by the Polish monthly pulse, never by the imperial journal.
+		c:FRA ?= {
+			if = {
+				limit = {
+					NOT = {
+						has_variable = nesnd_poland_paris_cooldown
+					}
+				}
+				random_list = {
+					200 = {
+					}
+					5 = {
+						trigger_event = {
+							id = nesnd_polish_windows.11
+							popup = yes
+						}
+						set_variable = {
+							name = nesnd_poland_paris_cooldown
+							months = 24
+						}
+					}
+					5 = {
+						trigger_event = {
+							id = nesnd_polish_windows.12
+							popup = yes
+						}
+						set_variable = {
+							name = nesnd_poland_paris_cooldown
+							months = 24
+						}
+					}
+					5 = {
+						trigger_event = {
+							id = nesnd_polish_windows.13
+							popup = yes
+						}
+						set_variable = {
+							name = nesnd_poland_paris_cooldown
+							months = 24
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+# Diplomatic play scope. Saves the exact play, so unrelated wars cannot enforce its goals.
+nesnd_poland_open_war_window = {
+	set_global_variable = {
+		name = nesnd_poland_window_play
+		value = this
+	}
+	nesnd_poland_snapshot_war_sides = yes
+	war = {
+		if = {
+			limit = {
+				nesnd_poland_opposing_war_sides = {
+					FIRST = c:FRA
+					SECOND = c:RUS
+				}
+			}
+			set_global_variable = {
+				name = nesnd_poland_window_enemy
+				value = c:RUS
+			}
+			set_global_variable = {
+				name = nesnd_poland_window
+				value = 2
+			}
+		}
+		else_if = {
+			limit = {
+				nesnd_poland_opposing_war_sides = {
+					FIRST = c:FRA
+					SECOND = c:PRU
+				}
+			}
+			set_global_variable = {
+				name = nesnd_poland_window_enemy
+				value = c:PRU
+			}
+			set_global_variable = {
+				name = nesnd_poland_window
+				value = 3
+			}
+		}
+		else = {
+			set_global_variable = {
+				name = nesnd_poland_window_enemy
+				value = c:AUS
+			}
+			set_global_variable = {
+				name = nesnd_poland_window
+				value = 3
+			}
+		}
+	}
+	c:KRA = {
+		trigger_event = {
+			id = nesnd_polish_windows.2
+			popup = yes
+		}
+	}
+	every_country = {
+		limit = {
+			OR = {
+				c:RUS ?= this
+				c:PRU ?= this
+				c:AUS ?= this
+			}
+			NOT = {
+				this = global_var:nesnd_poland_window_enemy
+			}
+			is_subject = no
+			is_at_war = no
+		}
+		trigger_event = {
+			id = nesnd_polish_windows.3
+			popup = yes
+		}
+	}
+}
+
+# Country scope: joining cannot reach any civil war. One French-held custom demand is added.
+nesnd_poland_join_france = {
+	if = {
+		limit = {
+			nesnd_poland_window_joinable = yes
+		}
+		global_var:nesnd_poland_window_play = {
+			war = {
+				join_war = {
+					target = c:KRA
+					side = c:FRA
+				}
+				nesnd_poland_snapshot_war_sides = yes
+			}
+		}
+		# The engine may reject join_war. No state demand is added unless KRA actually joined.
+		if = {
+			limit = {
+				global_var:nesnd_poland_window_play ?= {
+					war = {
+						nesnd_poland_krakow_joined_france = yes
+					}
+				}
+			}
+			global_var:nesnd_poland_window_enemy = {
+				random_scope_state = {
+					limit = {
+						OR = {
+							state_region = s:STATE_WEST_GALICIA
+							state_region = s:STATE_POSEN
+							state_region = s:STATE_GREATER_POLAND
+							state_region = s:STATE_LESSER_POLAND
+							state_region = s:STATE_MAZOVIA
+						}
+					}
+					save_scope_as = nesnd_poland_war_land
+					owner = {
+						save_scope_as = nesnd_poland_war_owner
+					}
+					global_var:nesnd_poland_window_play = {
+						add_war_goal = {
+							holder = c:FRA
+							type = wg_nesnd_poland_restoration
+							target_state = scope:nesnd_poland_war_land
+							target_country = scope:nesnd_poland_war_owner
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+nesnd_poland_close_window = {
+	nesnd_poland_clear_war_sides = yes
+	remove_global_variable = nesnd_poland_window
+	remove_global_variable = nesnd_poland_war_settlement_pending
+	remove_global_variable = nesnd_poland_window_duration
+	remove_global_variable = nesnd_poland_window_play
+	remove_global_variable = nesnd_poland_window_enemy
+	remove_global_variable = nesnd_poland_war_from_start
+	remove_global_variable = nesnd_poland_war_any_goal
+	remove_global_variable = nesnd_poland_war_france_won
+	remove_global_variable = nesnd_poland_war_france_lost
+	remove_global_variable = nesnd_poland_war_capitulation
+	remove_global_variable = nesnd_poland_war_signed
+	set_global_variable = {
+		name = nesnd_poland_window_cooldown
+		months = 60
+	}
+}
+
+nesnd_poland_windows_cleanup = {
+	nesnd_poland_close_window = yes
+	remove_global_variable = nesnd_poland_window_cooldown
+	remove_global_variable = nesnd_poland_peace_target
+	remove_global_variable = nesnd_poland_peace_defeated
+}

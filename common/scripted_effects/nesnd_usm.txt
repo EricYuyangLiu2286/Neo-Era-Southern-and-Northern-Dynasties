@@ -1,0 +1,109 @@
+﻿# nesnd_usm_western_provinces.txt
+# Mark the defeated country's actual holdings before annexation erases its states.
+nesnd_usm_mark_annex_origin = {
+    remove_variable = nesnd_usm_annex_had_mainland
+    if = { limit = { any_scope_state = { OR = { nesnd_usm_mainland_recovery_state = yes nesnd_usm_western_target = yes } } }
+        set_variable = nesnd_usm_annex_had_mainland
+    }
+}
+# Call after a civil-war annexation; existing incorporation of the three exceptions is preserved.
+nesnd_usm_integrate_recovered_mainland = {
+    if = { limit = { nesnd_usm_western_country = yes }
+        every_scope_state = { limit = { nesnd_usm_mainland_recovery_state = yes } set_state_type = incorporated }
+
+    }
+}
+
+nesnd_usm_western_fail = {
+    if = { limit = { nesnd_usm_western_country = yes has_variable = nesnd_usm_western_opened NOT = { has_variable = nesnd_usm_western_finished } game_date >= 1850.1.1 }
+        set_variable = nesnd_usm_western_finished
+        set_variable = nesnd_usm_western_failed
+        add_radicals = { culture = cu:ce_chu value = 0.25 }
+        add_radicals = { culture = cu:ce_xinan value = 0.25 }
+        add_radicals = { culture = cu:hakka value = 0.25 }
+        add_radicals = { culture = cu:yue value = 0.25 }
+        trigger_event = { id = nesnd_western_provinces.1 popup = yes }
+    }
+}
+# The month hook admits each eligible country once, including existing saves.
+nesnd_usm_western_maintenance = {
+    set_variable = nesnd_usm_western_migrated
+    # A legacy save with the three provinces already integrated has no reliable completion date.
+    if = { limit = { game_date >= 1850.1.1 nesnd_usm_western_integrated = yes }
+        set_variable = nesnd_usm_western_finished
+        set_variable = nesnd_usm_western_succeeded
+        if = {
+            limit = { nesnd_usm_agenda_any = yes }
+            je:nesnd_c2_usm_agenda ?= {
+                nesnd_usm_mandate_initialize = yes
+                nesnd_usm_mandate_credit_west = yes
+            }
+            je:nesnd_c2_usm_agenda_zheng ?= {
+                nesnd_usm_mandate_initialize = yes
+                nesnd_usm_mandate_credit_west = yes
+            }
+            je:nesnd_c2_usm_agenda_ming ?= {
+                nesnd_usm_mandate_initialize = yes
+                nesnd_usm_mandate_credit_west = yes
+            }
+        }
+    }
+    nesnd_usm_integrate_recovered_mainland = yes
+}
+
+# nesnd_usm_western_sol.txt
+# Monthly living-standard check for the three western target states (author 2026-11-29).
+# Lower-strata pop groups below the country's average standard of living add radicals among
+# lower-strata pops of the same culture in that state, once per culture per state each month.
+# Pop filter as in GAME common/script_values/ip5_je_values.txt:529 (strata = lower, then SoL);
+# owner.average_sol as in GAME common/script_values/negotiation_values.txt:658.
+# The impact is a fixed default, to be tuned after testing.
+nesnd_usm_western_monthly_living_standard = {
+    if = {
+        limit = {
+            nesnd_usm_western_country = yes
+            NOT = {
+                has_variable = nesnd_usm_western_finished
+            }
+        }
+        s:STATE_SICHUAN.region_state:USM ?= {
+            nesnd_usm_western_radicalise_below_average = yes
+        }
+        s:STATE_XIANGYANG.region_state:USM ?= {
+            nesnd_usm_western_radicalise_below_average = yes
+        }
+        s:STATE_GUILIN.region_state:USM ?= {
+            nesnd_usm_western_radicalise_below_average = yes
+        }
+    }
+}
+# State scope. The state's culture list keeps each culture to one application per month.
+nesnd_usm_western_radicalise_below_average = {
+    clear_variable_list = nesnd_usm_western_cultures
+    save_scope_as = nesnd_usm_western_state
+    every_scope_pop = {
+        limit = {
+            strata = lower
+            standard_of_living < owner.average_sol
+            NOT = {
+                scope:nesnd_usm_western_state = {
+                    is_target_in_variable_list = {
+                        name = nesnd_usm_western_cultures
+                        target = prev.culture
+                    }
+                }
+            }
+        }
+        scope:nesnd_usm_western_state = {
+            add_to_variable_list = {
+                name = nesnd_usm_western_cultures
+                target = prev.culture
+            }
+            add_radicals_in_state = {
+                strata = lower
+                culture = prev.culture
+                value = 0.01
+            }
+        }
+    }
+}

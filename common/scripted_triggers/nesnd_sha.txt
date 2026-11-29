@@ -1,0 +1,638 @@
+﻿# nesnd_sha_conspiracy.txt
+nesnd_sha_plot_eligible = {
+    nesnd_sha_native = yes
+    nesnd_sha_republican_government = yes
+    nesnd_sha_governance_unlocked = yes
+    exists = s:STATE_SHANDONG.region_state:SHA
+    custom_tooltip = { text = nesnd_ui_not_sha_plot_started_tt NOT = { has_variable = nesnd_sha_plot_started } }
+}
+nesnd_sha_plot_schools = {
+    institution_investment_level = { institution = institution_schools value >= 3 }
+}
+
+# nesnd_sha_far_north.txt
+nesnd_sha_far_north_open = {
+    nesnd_sha_native = yes
+    custom_tooltip = { text = nesnd_ui_not_sha_northern_stage_ended_tt NOT = { has_variable = nesnd_sha_northern_stage_ended } }
+    custom_tooltip = { text = nesnd_ui_var_nesnd_sha_route_is_flag_nesnd_sha_war_tt var:nesnd_sha_route ?= flag:nesnd_sha_war }
+}
+nesnd_sha_gold_open = {
+    nesnd_sha_native = yes
+    custom_tooltip = { text = nesnd_ui_not_sha_northern_stage_ended_tt NOT = { has_variable = nesnd_sha_northern_stage_ended } }
+    custom_tooltip = { text = nesnd_ui_var_nesnd_sha_route_is_flag_nesnd_sha_peace_tt var:nesnd_sha_route ?= flag:nesnd_sha_peace }
+}
+nesnd_sha_russian_borderland = {
+    OR = { state_region = s:STATE_IRKUTSK state_region = s:STATE_UPPER_YENISEYSK }
+}
+# Country scope: an uprising country that rose in the borderland, whatever its people.
+# The Liaodong check keeps the original case when the new country holds no borderland state yet.
+nesnd_sha_borderland_uprising = {
+    OR = {
+        any_scope_state = { nesnd_sha_russian_borderland = yes }
+        country_has_primary_culture = cu:ce_liaodong
+    }
+}
+# Political movement scope: a Russian minority movement of a people living in the borderland.
+nesnd_sha_borderland_movement = {
+    is_political_movement_type = movement_cultural_minority
+    owner ?= c:RUS
+    culture ?= {
+        NOT = { this = cu:russian }
+        save_temporary_scope_as = nesnd_sha_movement_culture
+    }
+    c:RUS ?= { any_scope_state = { nesnd_sha_russian_borderland = yes any_scope_pop = { culture = scope:nesnd_sha_movement_culture } } }
+}
+nesnd_sha_northern_state = {
+    OR = {
+        state_region = s:STATE_KOLYMA
+        state_region = s:STATE_YAKUTSK
+        state_region = s:STATE_OKHOTSK
+        state_region = s:STATE_CHUKOTKA
+        state_region = s:STATE_KAMCHATKA
+        state_region = s:STATE_SAKHALIN
+    }
+}
+nesnd_sha_survey_region = {
+    OR = { state_region = s:STATE_KOLYMA state_region = s:STATE_YAKUTSK state_region = s:STATE_OKHOTSK }
+}
+nesnd_sha_survey_state = {
+    nesnd_sha_survey_region = yes
+    state_region = { remaining_undepleted = { type = building_gold_field amount > 0 } }
+}
+nesnd_sha_has_eastern_partner = {
+    trigger_if = {
+        limit = { exists = c:HUS }
+        OR = {
+            market = c:HUS.market
+            any_scope_treaty = { binds = c:HUS any_scope_article = { has_type = foreign_investment_rights } }
+        }
+    }
+    trigger_else = { always = no }
+}
+nesnd_sha_lake_republic = {
+    NOT = { exists = s:STATE_IRKUTSK.region_state:RUS }
+    NOT = { exists = s:STATE_IRKUTSK.region_state:SHA }
+    exists = var:nesnd_sha_seceder
+    var:nesnd_sha_seceder ?= {
+        is_country_alive = yes
+        is_subject = no
+        is_secessionist = no
+        any_scope_state = { state_region = s:STATE_IRKUTSK }
+    }
+}
+nesnd_sha_can_take_lake = {
+    nesnd_sha_lake_republic = yes
+    has_variable = nesnd_sha_lake_independent
+    trigger_if = {
+        limit = { exists = var:nesnd_sha_seceder }
+        NOT = { has_war_with = var:nesnd_sha_seceder }
+        NOT = { has_truce_with = var:nesnd_sha_seceder }
+        NOT = { is_diplomatic_play_enemy_of = var:nesnd_sha_seceder }
+        trigger_if = {
+            limit = { is_ai = yes }
+            is_at_war = no
+            army_size > 0
+            army_size >= var:nesnd_sha_seceder.army_size
+        }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_sha_shares_available = {
+    nesnd_sha_gold_open = yes
+    trigger_if = {
+        limit = { exists = c:HUS }
+        NOT = { has_war_with = c:HUS }
+        custom_tooltip = { text = nesnd_sha_talks_ready_tt NOT = { has_variable = nesnd_sha_shares_cooldown } }
+        NOT = { c:HUS ?= { has_treaty_foreign_investment_rights_with = { TARGET = c:SHA } } }
+        can_create_treaty = {
+            first_country = c:SHA second_country = c:HUS is_draft = no
+            articles_to_create = { { article = foreign_investment_rights source_country = c:SHA target_country = c:HUS } }
+        }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_sha_mediate_available = {
+    nesnd_sha_gold_open = yes
+    trigger_if = {
+        limit = { exists = c:HUS exists = c:CNE }
+        NOT = { has_war_with = c:HUS }
+        custom_tooltip = { text = nesnd_sha_talks_ready_tt NOT = { has_variable = nesnd_sha_mediate_cooldown } }
+        NOT = { has_modifier = declared_bankruptcy }
+        c:HUS = { is_in_same_power_bloc = c:CNE NOT = { has_war_with = c:CNE } }
+        is_in_same_power_bloc = c:CNE
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_sha_league_available = {
+    nesnd_sha_gold_open = yes
+    trigger_if = {
+        limit = { exists = c:HUS }
+        NOT = { has_war_with = c:HUS }
+        custom_tooltip = { text = nesnd_sha_talks_ready_tt NOT = { has_variable = nesnd_sha_league_cooldown } }
+        NOT = { is_in_same_power_bloc = c:HUS }
+        is_subject = no
+        OR = { is_in_power_bloc = no can_leave_power_bloc = yes }
+        c:HUS = {
+            is_subject = no
+            OR = { is_in_power_bloc = no is_power_bloc_leader = yes }
+            trigger_if = { limit = { exists = c:CNE } NOT = { is_in_same_power_bloc = c:CNE } }
+        }
+    }
+    trigger_else = { always = no }
+}
+
+# nesnd_sha_overseas.txt
+nesnd_sha_has_african_state = { any_scope_state = { is_in_geographic_region = geographic_region_africa } }
+nesnd_sha_overseas_ready = {
+    nesnd_sha_native = yes
+    OR = {
+        exists = s:STATE_OUTER_MANCHURIA.region_state:SHA
+        exists = s:STATE_BOLI.region_state:SHA
+        exists = s:STATE_AMUR.region_state:SHA
+        custom_tooltip = { text = nesnd_ui_sha_yan_ended_tt has_variable = nesnd_sha_yan_ended }
+    }
+}
+nesnd_sha_settlement_ready = {
+    nesnd_sha_native = yes
+    nesnd_sha_has_african_state = yes
+    custom_tooltip = { text = nesnd_ui_not_sha_settlement_started_tt NOT = { has_variable = nesnd_sha_settlement_started } }
+}
+nesnd_sha_valid_destination = {
+    owner ?= c:SHA
+    is_in_geographic_region = geographic_region_africa
+    state_population > 0
+}
+nesnd_sha_landing_available = {
+    has_journal_entry = nesnd_sha_foothold
+    custom_tooltip = { text = nesnd_ui_not_sha_landing_cooldown_tt NOT = { has_variable = nesnd_sha_landing_cooldown } }
+    NOT = { has_modifier = declared_bankruptcy }
+}
+# Country owning a possible landing site. AI weighs the defending coalition before filing a claim.
+nesnd_sha_safe_landing = {
+    NOT = { this = c:SHA }
+    trigger_if = {
+        limit = { c:SHA = { is_ai = yes } }
+        c:SHA = { is_at_war = no }
+        army_size <= { value = c:SHA.army_size multiply = 0.75 }
+        NOT = { top_overlord ?= { country_rank >= rank_value:major_power } }
+        NOT = {
+            any_country = {
+                country_rank >= rank_value:major_power
+                NOT = { this = prev }
+                save_temporary_scope_as = nesnd_sha_foreign_guarantor
+                prev = {
+                    OR = {
+                        has_treaty_defensive_pact_with = { TARGET = scope:nesnd_sha_foreign_guarantor }
+                        has_treaty_alliance_with = { TARGET = scope:nesnd_sha_foreign_guarantor }
+                        has_treaty_guarantee_independence_with = { TARGET = scope:nesnd_sha_foreign_guarantor }
+                    }
+                }
+            }
+        }
+    }
+}
+nesnd_sha_lease_state = {
+    controls_treaty_port_province = yes
+    is_treaty_port = no
+    OR = {
+        state_region = s:STATE_SOMALILAND
+        state_region = s:STATE_NORTH_MADAGASCAR
+        AND = { state_region = s:STATE_LOURENCO_MARQUES owner ?= c:USM }
+    }
+}
+nesnd_sha_can_lease = {
+    has_journal_entry = nesnd_sha_foothold
+    NOT = { has_modifier = declared_bankruptcy }
+    custom_tooltip = { text = nesnd_ui_not_sha_lease_refused_tt NOT = { has_variable = nesnd_sha_lease_refused } }
+    scope:target_country ?= {
+        NOT = { this = c:SHA }
+        NOT = { has_war_with = c:SHA }
+        NOT = { is_country_type = decentralized }
+        any_scope_state = { nesnd_sha_lease_state = yes }
+    }
+}
+nesnd_sha_migrant_pop = {
+    total_size >= 500
+    OR = {
+        AND = {
+            c:SHA = { var:nesnd_sha_people = 1 }
+            has_pop_culture = han
+            OR = { is_pop_type = academics is_pop_type = clergymen wealth < 10 }
+        }
+        AND = {
+            c:SHA = { var:nesnd_sha_people = 2 }
+            OR = { has_pop_culture = ce_liaodong has_pop_culture = manchu }
+        }
+        AND = {
+            c:SHA = { var:nesnd_sha_people = 3 }
+            OR = {
+                AND = { has_pop_culture = korean OR = { NOT = { exists = c:KOR } c:SHA = { has_variable = nesnd_sha_korean_compact } } }
+                AND = {
+                    state.owner ?= c:RUS
+                    state = { OR = { nesnd_sha_northern_state = yes nesnd_sha_russian_borderland = yes } }
+                    OR = { has_pop_culture = ce_liaodong has_pop_culture = han has_pop_culture = ce_xibei has_pop_culture = manchu has_pop_culture = mongol }
+                }
+            }
+        }
+    }
+}
+nesnd_sha_migrant_origin = {
+    state_population >= 100000
+    NOT = { owner ?= c:SHA }
+    owner ?= { NOT = { has_war_with = c:SHA } }
+    OR = {
+        AND = { c:SHA = { var:nesnd_sha_people = 1 } owner ?= c:CNE }
+        AND = { c:SHA = { var:nesnd_sha_people = 2 } nesnd_sha_yan_region = yes }
+        AND = {
+            c:SHA = { var:nesnd_sha_people = 3 }
+            OR = {
+                is_in_geographic_region = geographic_region_korea
+                AND = { owner ?= c:RUS OR = { nesnd_sha_northern_state = yes nesnd_sha_russian_borderland = yes } }
+                nesnd_sha_yan_region = yes
+            }
+        }
+    }
+    any_scope_pop = { nesnd_sha_migrant_pop = yes }
+}
+nesnd_sha_can_claim_somaliland = {
+    custom_tooltip = { text = nesnd_ui_not_var_nesnd_sha_landing_choice_is_s_state_somaliland_tt NOT = { var:nesnd_sha_landing_choice ?= s:STATE_SOMALILAND } }
+    s:STATE_SOMALILAND = {
+        any_scope_state = {
+            controls_treaty_port_province = yes
+            owner = { nesnd_sha_safe_landing = yes }
+        }
+    }
+}
+nesnd_sha_can_claim_madagascar = {
+    custom_tooltip = { text = nesnd_ui_not_var_nesnd_sha_landing_choice_is_s_state_north_madagascar_tt NOT = { var:nesnd_sha_landing_choice ?= s:STATE_NORTH_MADAGASCAR } }
+    s:STATE_NORTH_MADAGASCAR = {
+        any_scope_state = {
+            controls_treaty_port_province = yes
+            owner = { nesnd_sha_safe_landing = yes }
+        }
+    }
+}
+nesnd_sha_can_claim_kenya = {
+    custom_tooltip = { text = nesnd_ui_not_var_nesnd_sha_landing_choice_is_s_state_kenya_tt NOT = { var:nesnd_sha_landing_choice ?= s:STATE_KENYA } }
+    s:STATE_KENYA = {
+        any_scope_state = { is_coastal = yes owner = { is_country_type = decentralized nesnd_sha_safe_landing = yes } }
+    }
+}
+
+# nesnd_sha_republic.txt
+nesnd_sha_native = {
+    c:SHA ?= this
+    custom_tooltip = { text = nesnd_ui_not_warlord_state_tt NOT = { has_variable = warlord_state } }
+}
+
+nesnd_sha_republican_government = {
+    OR = {
+        has_law_or_variant = law_type:law_presidential_republic
+        has_law_or_variant = law_type:law_parliamentary_republic
+        has_law_or_variant = law_type:law_council_republic
+    }
+}
+
+nesnd_sha_governance_unlocked = {
+    OR = {
+        nesnd_sha_native = no
+        custom_tooltip = { text = nesnd_ui_sha_returned_to_shandong_tt has_variable = nesnd_sha_returned_to_shandong }
+        custom_tooltip = { text = nesnd_ui_sha_shandong_succeeded_tt has_variable = nesnd_sha_shandong_succeeded }
+        exists = s:STATE_SHANDONG.region_state:SHA
+    }
+}
+
+nesnd_sha_in_china = {
+    any_scope_state = { is_in_geographic_region = geographic_region_china }
+}
+
+nesnd_sha_snow_republic_open = {
+    nesnd_sha_native = yes
+    custom_tooltip = { text = nesnd_ui_not_sha_story_ended_tt NOT = { has_variable = nesnd_sha_story_ended } }
+    OR = {
+        has_modifier = nesnd_sha_sole_republic
+        has_modifier = nesnd_sha_sister_republic
+        custom_tooltip = { text = nesnd_ui_sha_route_tt has_variable = nesnd_sha_route }
+    }
+}
+
+# nesnd_sha_restore_yan.txt
+nesnd_sha_yan_open = {
+    nesnd_sha_native = yes
+    custom_tooltip = { text = nesnd_ui_sha_northern_stage_ended_tt has_variable = nesnd_sha_northern_stage_ended }
+    custom_tooltip = { text = nesnd_ui_not_sha_yan_ended_tt NOT = { has_variable = nesnd_sha_yan_ended } }
+    OR = { custom_tooltip = { text = nesnd_ui_var_nesnd_sha_route_is_flag_nesnd_sha_war_tt var:nesnd_sha_route ?= flag:nesnd_sha_war } custom_tooltip = { text = nesnd_ui_var_nesnd_sha_route_is_flag_nesnd_sha_peace_tt var:nesnd_sha_route ?= flag:nesnd_sha_peace } }
+}
+nesnd_sha_yan_preparing = {
+    nesnd_sha_yan_open = yes
+    OR = { custom_tooltip = { text = nesnd_ui_sha_yan_preparation_window_tt has_variable = nesnd_sha_yan_preparation_window } custom_tooltip = { text = nesnd_ui_yan_notice_tt has_variable = nesnd_yan_notice } }
+    custom_tooltip = { text = nesnd_ui_not_sha_yan_rose_tt NOT = { has_variable = nesnd_sha_yan_rose } }
+}
+# The northeastern states (Outer Manchuria is split into Haishenwai and Boli). Liaodong and Jilin join the rising
+# only while CNE still holds them; the rest are the minimum (nesnd_sha_yan_four_states).
+nesnd_sha_yan_region = {
+    OR = {
+        state_region = s:STATE_SHENGJING
+        state_region = s:STATE_SOUTHERN_MANCHURIA
+        state_region = s:STATE_SONGJIANG
+        state_region = s:STATE_NORTHERN_MANCHURIA
+        state_region = s:STATE_AMUR
+        state_region = s:STATE_OUTER_MANCHURIA
+        state_region = s:STATE_BOLI
+    }
+}
+nesnd_sha_yan_four_states = {
+    exists = s:STATE_SONGJIANG.region_state:CNE
+    exists = s:STATE_NORTHERN_MANCHURIA.region_state:CNE
+    exists = s:STATE_AMUR.region_state:CNE
+    exists = s:STATE_OUTER_MANCHURIA.region_state:CNE
+    exists = s:STATE_BOLI.region_state:CNE
+}
+# SHA scope. All five core garrisons are needed for both settlements and the Yan army.
+nesnd_yan_conditions = {
+    nesnd_sha_yan_preparing = yes
+    custom_tooltip = { text = nesnd_ui_sha_yan_contacts_tt has_variable = nesnd_sha_yan_contacts }
+    nesnd_sha_yan_four_states = yes
+    exists = c:CNE
+    has_journal_entry = nesnd_sha_restore_yan
+    NOT = { exists = c:YAN }
+    s:STATE_SONGJIANG.region_state:CNE ?= { nesnd_yan_contact_state = yes }
+    s:STATE_OUTER_MANCHURIA.region_state:CNE ?= { nesnd_yan_contact_state = yes }
+    s:STATE_NORTHERN_MANCHURIA.region_state:CNE ?= { nesnd_yan_contact_state = yes }
+    s:STATE_AMUR.region_state:CNE ?= { nesnd_yan_contact_state = yes }
+    s:STATE_BOLI.region_state:CNE ?= { nesnd_yan_contact_state = yes }
+    c:CNE ?= {
+        OR = { is_at_war = yes has_revolution = yes custom_tooltip = { text = nesnd_ui_land_failed_tt has_variable = nesnd_land_failed } }
+        any_scope_state = { nesnd_sha_yan_region = no }
+    }
+    trigger_if = {
+        limit = { var:nesnd_sha_route ?= flag:nesnd_sha_peace }
+        NOT = { has_modifier = declared_bankruptcy }
+        c:CNE ?= { NOT = { has_war_with = c:SHA } }
+    }
+}
+nesnd_yan_can_agree = {
+    nesnd_yan_conditions = yes
+    custom_tooltip = { text = nesnd_ui_sha_yan_preparation_window_tt has_variable = nesnd_sha_yan_preparation_window }
+    NOR = { custom_tooltip = { text = nesnd_ui_yan_cooldown_tt has_variable = nesnd_yan_cooldown } custom_tooltip = { text = nesnd_ui_yan_notice_tt has_variable = nesnd_yan_notice } }
+    c:CNE ?= { NOT = { has_journal_entry = nesnd_yan_warning } }
+    je:nesnd_sha_restore_yan = { "scripted_bar_progress(nesnd_sha_yan_banner)" >= 95 }
+    OR = {
+        custom_tooltip = { text = nesnd_ui_not_yan_wait_for_full_tt NOT = { has_variable = nesnd_yan_wait_for_full } }
+        je:nesnd_sha_restore_yan = { "scripted_bar_progress(nesnd_sha_yan_banner)" >= 100 }
+    }
+}
+# State scope. Entries are individual state pieces, never a claim on a whole split region.
+nesnd_yan_contact_state = {
+    exists = c:SHA
+    c:SHA ?= { custom_tooltip = { text = nesnd_ui_is_target_in_variable_list_eq_nesnd_yan_contacts_by_state_prev_tt is_target_in_variable_list = { name = nesnd_yan_contacts_by_state target = prev } } }
+}
+nesnd_yan_announced_state = {
+    exists = c:CNE
+    c:CNE ?= { custom_tooltip = { text = nesnd_ui_is_target_in_variable_list_eq_nesnd_yan_states_prev_tt is_target_in_variable_list = { name = nesnd_yan_states target = prev } } }
+}
+# CNE scope.
+nesnd_yan_warning_valid = {
+    c:CNE ?= this
+    exists = c:SHA
+    custom_tooltip = { text = nesnd_ui_not_yan_interrupted_tt NOT = { has_variable = nesnd_yan_interrupted } }
+    c:SHA ?= {
+        custom_tooltip = { text = nesnd_ui_yan_notice_tt has_variable = nesnd_yan_notice }
+        nesnd_yan_conditions = yes
+        je:nesnd_sha_restore_yan = { "scripted_bar_progress(nesnd_sha_yan_banner)" >= 85 }
+    }
+    hidden_trigger = { has_variable = nesnd_yan_count }
+    nesnd_yan_valid_state_count = var:nesnd_yan_count
+    num_states > var:nesnd_yan_count
+}
+nesnd_sha_yan_can_rise = {
+    exists = c:CNE
+    has_journal_entry = nesnd_sha_restore_yan
+    c:CNE ?= { nesnd_yan_warning_valid = yes }
+    je:nesnd_sha_restore_yan = { "scripted_bar_progress(nesnd_sha_yan_banner)" >= 100 }
+}
+nesnd_yan_can_contact = {
+    nesnd_sha_yan_preparing = yes
+    has_variable = nesnd_sha_yan_contacts
+    has_variable = nesnd_yan_network_started
+    NOR = { has_variable = nesnd_yan_notice has_variable = nesnd_yan_contact_cooldown }
+    has_journal_entry = nesnd_sha_restore_yan
+    je:nesnd_sha_restore_yan = { "scripted_bar_progress(nesnd_sha_yan_banner)" >= 50 }
+    exists = s:$REGION$.region_state:CNE
+    exists = s:STATE_SONGJIANG.region_state:CNE
+    s:$REGION$.region_state:CNE ?= { nesnd_yan_contact_state = no nesnd_rep_reserved_state = no }
+    s:STATE_SONGJIANG.region_state:CNE ?= { nesnd_yan_contact_state = yes }
+}
+
+nesnd_sha_yan_korean_offer = {
+    nesnd_sha_yan_preparing = yes
+    exists = c:KOR
+    custom_tooltip = { text = nesnd_ui_not_sha_korean_compact_tt NOT = { has_variable = nesnd_sha_korean_compact } }
+    custom_tooltip = { text = nesnd_sha_yan_korean_cooldown_tt NOT = { has_variable = nesnd_sha_yan_korean_refusal } }
+    trigger_if = { limit = { exists = c:KOR } NOT = { has_war_with = c:KOR } }
+}
+nesnd_sha_yan_holds_terms = {
+    exists = s:STATE_AMUR.region_state:SHA
+    NOT = { exists = s:STATE_AMUR.region_state:YAN }
+    # Haishenwai (Vladivostok) is Denglai's under both settlements; the first also cedes Boli.
+    exists = s:STATE_OUTER_MANCHURIA.region_state:SHA
+    NOT = { exists = s:STATE_OUTER_MANCHURIA.region_state:YAN }
+    trigger_if = {
+        limit = { NOT = { var:nesnd_sha_yan_partition ?= flag:nesnd_sha_yan_port } }
+        exists = s:STATE_BOLI.region_state:SHA
+        NOT = { exists = s:STATE_BOLI.region_state:YAN }
+    }
+}
+
+nesnd_sha_yan_migrant_culture = {
+    OR = { this = cu:ce_liaodong this = cu:manchu }
+    trigger_if = { limit = { exists = c:SHA } culture_can_have_mass_migration_to_country = c:SHA }
+    trigger_else = { always = no }
+}
+nesnd_sha_yan_migrant_state = {
+    nesnd_sha_yan_region = yes
+    any_scope_culture = { nesnd_sha_yan_migrant_culture = yes }
+}
+nesnd_sha_yan_migrant_origin = {
+    OR = { c:CNE ?= this c:YAN ?= this }
+    trigger_if = {
+        limit = { exists = c:SHA }
+        NOT = { has_war_with = c:SHA }
+        country_can_have_mass_migration_to = c:SHA
+    }
+    trigger_else = { always = no }
+    any_scope_state = { nesnd_sha_yan_migrant_state = yes }
+}
+
+nesnd_yan_report_1_available = {
+    exists = s:STATE_SHENGJING.region_state:CNE
+    exists = s:STATE_SONGJIANG.region_state:CNE
+    exists = s:STATE_NORTHERN_MANCHURIA.region_state:CNE
+}
+
+nesnd_yan_report_2_available = {
+    exists = s:STATE_SONGJIANG.region_state:CNE
+}
+
+nesnd_yan_report_3_available = {
+    exists = s:STATE_NORTHERN_MANCHURIA.region_state:CNE
+}
+
+nesnd_yan_report_4_available = {
+    exists = s:STATE_SONGJIANG.region_state:CNE
+    exists = s:STATE_AMUR.region_state:CNE
+    exists = s:STATE_BOLI.region_state:CNE
+}
+
+nesnd_yan_report_5_available = {
+    exists = s:STATE_SONGJIANG.region_state:CNE
+    exists = s:STATE_NORTHERN_MANCHURIA.region_state:CNE
+}
+
+nesnd_yan_has_unread_report = {
+    OR = {
+        AND = { nesnd_yan_report_1_available = yes NOT = { has_variable = nesnd_cne_yan_hint_1 } }
+        AND = { nesnd_yan_report_2_available = yes NOT = { has_variable = nesnd_cne_yan_hint_2 } }
+        AND = { nesnd_yan_report_3_available = yes NOT = { has_variable = nesnd_cne_yan_hint_3 } }
+        AND = { nesnd_yan_report_4_available = yes NOT = { has_variable = nesnd_cne_yan_hint_4 } }
+        AND = { nesnd_yan_report_5_available = yes NOT = { has_variable = nesnd_cne_yan_hint_5 } }
+    }
+}
+# SHA scope. Denglai holds no piece of its founding capital Sakhalin (STATE_SAKHALIN, common/country_definitions/ce_countries.txt)
+# and has not moved the capital by its own choice (Qingdao decision, Vladivostok event nesnd_sha_republic.8).
+nesnd_sha_yan_capital_lost = {
+    NOT = { exists = s:STATE_SAKHALIN.region_state:SHA }
+    NOR = { has_variable = nesnd_sha_qingdao_capital has_variable = nesnd_sha_vladivostok_capital }
+}
+# State-region scope. The lower strata of this region, whoever owns its pieces, average below 9 standard of living.
+nesnd_sha_yan_region_hardship = {
+    nesnd_sha_yan_lower_pop > 0
+    nesnd_sha_yan_lower_sol < 9
+}
+
+# nesnd_sha_shandong.txt
+nesnd_sha_shandong_open = {
+    nesnd_sha_native = yes
+    custom_tooltip = { text = nesnd_ui_sha_yan_ended_tt has_variable = nesnd_sha_yan_ended }
+    custom_tooltip = { text = nesnd_ui_not_sha_shandong_ended_tt NOT = { has_variable = nesnd_sha_shandong_ended } }
+}
+nesnd_sha_crossing_active = {
+    nesnd_sha_shandong_open = yes
+    has_journal_entry = nesnd_sha_crossing
+}
+nesnd_sha_qilu_active = {
+    nesnd_sha_shandong_open = yes
+    has_journal_entry = nesnd_sha_qilu
+}
+# SHA scope. Denglai cannot fund the northern republicans while it is the Empire's subject or ally.
+nesnd_sha_free_of_cne = {
+    trigger_if = {
+        limit = { exists = c:CNE }
+        NOT = { is_subject_of = c:CNE }
+        NOT = { has_treaty_alliance_with = { TARGET = c:CNE } }
+    }
+}
+nesnd_sha_coastal_district = {
+    OR = { state_region = s:STATE_SHANDONG state_region = s:STATE_ZHILI state_region = s:STATE_BEIJING }
+}
+nesnd_sha_can_signal = {
+    nesnd_sha_crossing_active = yes
+    has_variable = nesnd_sha_shandong_contacts
+    NOT = { has_variable = nesnd_sha_claim_opponent }
+    NOT = { exists = s:STATE_SHANDONG.region_state:SHA }
+    je:nesnd_sha_crossing = { "scripted_bar_progress(nesnd_sha_old_guard)" >= 100 }
+    exists = c:CNE
+    c:CNE ?= { OR = { is_at_war = yes has_revolution = yes nesnd_cne_native_civil_war = yes has_variable = nesnd_land_failed } }
+    exists = p:x9D1474.state.owner
+    p:x9D1474.state.owner ?= {
+        OR = { c:CNE ?= this c:NRP ?= this is_at_war = yes has_revolution = yes }
+    }
+    NOT = { has_truce_with = p:x9D1474.state.owner }
+    NOT = {
+        exists = var:nesnd_sha_shandong_sister
+        var:nesnd_sha_shandong_sister ?= p:x9D1474.state.owner
+        has_treaty_alliance_with = { TARGET = p:x9D1474.state.owner }
+    }
+}
+# War route, alliance branch: a year after allying with the republic holding Shandong, once that
+# republic is at peace with the north, Denglai asks it for Dengzhou as a treaty port.
+nesnd_sha_dengzhou_request_ready = {
+    nesnd_sha_crossing_active = yes
+    NOT = { exists = s:STATE_SHANDONG.region_state:SHA }
+    custom_tooltip = { text = nesnd_ui_exists_eq_var_nesnd_sha_shandong_sister_tt exists = var:nesnd_sha_shandong_sister }
+    NOR = {
+        custom_tooltip = { text = nesnd_ui_sha_sister_pact_tt has_variable = nesnd_sha_sister_pact }
+        custom_tooltip = { text = nesnd_ui_sha_dengzhou_request_wait_tt has_variable = nesnd_sha_dengzhou_request_wait }
+    }
+    var:nesnd_sha_shandong_sister ?= {
+        nesnd_sha_republican_government = yes
+        has_treaty_alliance_with = { TARGET = c:SHA }
+        exists = p:x9D1474.state.owner
+        this = p:x9D1474.state.owner
+        exists = p:xAC24A6.state.owner
+        p:xAC24A6.state = { owner = prev controls_treaty_port_province = yes is_treaty_port = no }
+        trigger_if = { limit = { exists = c:CNE } NOT = { has_war_with = c:CNE } }
+    }
+}
+# Recipient country scope, checked again while the reply window is open.
+nesnd_sha_can_answer_dengzhou = {
+    exists = c:SHA
+    c:SHA ?= {
+        nesnd_sha_dengzhou_request_ready = yes
+        custom_tooltip = { text = nesnd_ui_sha_dengzhou_pending_tt has_variable = nesnd_sha_dengzhou_pending }
+        custom_tooltip = { text = nesnd_ui_var_nesnd_sha_shandong_sister_is_root_tt var:nesnd_sha_shandong_sister ?= root }
+    }
+}
+nesnd_sha_port_offer = {
+    nesnd_sha_qilu_active = yes
+    NOT = { has_modifier = declared_bankruptcy }
+    custom_tooltip = { text = nesnd_ui_not_sha_dengzhou_refusal_tt NOT = { has_variable = nesnd_sha_dengzhou_refusal } }
+    exists = scope:target_country
+    scope:target_country ?= {
+        NOT = { this = c:SHA }
+        this = p:xAC24A6.state.owner
+        any_scope_state = { state_region = s:STATE_SHANDONG controls_treaty_port_province = yes is_treaty_port = no }
+        NOT = { has_war_with = c:SHA }
+    }
+}
+nesnd_sha_republic_league_offer = {
+    nesnd_sha_qilu_active = yes
+    is_subject = no
+    OR = { is_in_power_bloc = no is_power_bloc_leader = yes can_leave_power_bloc = yes }
+    custom_tooltip = { text = nesnd_ui_not_sha_republic_league_refusal_tt NOT = { has_variable = nesnd_sha_republic_league_refusal } }
+    exists = scope:target_country
+    scope:target_country ?= {
+        nesnd_sha_league_partner = yes
+        NOT = { has_war_with = c:SHA }
+        NOT = { is_in_same_power_bloc = c:SHA }
+        OR = { is_in_power_bloc = no AND = { is_power_bloc_leader = no can_leave_power_bloc = yes } }
+    }
+}
+nesnd_sha_league_partner = {
+    NOT = { this = c:SHA }
+    OR = { c:YAN ?= this c:HUS ?= this c:NRP ?= this nesnd_sha_republican_government = yes }
+}
+nesnd_sha_shandong_congress = {
+    exists = p:x9D1474.state.owner
+    p:x9D1474.state.owner ?= {
+        NOT = { this = c:SHA }
+        nesnd_sha_republican_government = yes
+        OR = { has_treaty_alliance_with = { TARGET = c:SHA } is_in_same_power_bloc = c:SHA }
+    }
+}
+nesnd_sha_refugee_window = {
+    nesnd_sha_qilu_active = yes
+    custom_tooltip = { text = nesnd_ui_not_sha_qilu_refugees_received_tt NOT = { has_variable = nesnd_sha_qilu_refugees_received } }
+    exists = c:CNE
+    c:CNE ?= {
+        OR = {
+            has_revolution = yes nesnd_cne_native_civil_war = yes
+            AND = { exists = c:NRP has_war_with = c:NRP }
+            AND = { custom_tooltip = { text = nesnd_ui_cne_republic_settled_tt has_variable = nesnd_cne_republic_settled } custom_tooltip = { text = nesnd_ui_not_cne_republic_restored_tt NOT = { has_variable = nesnd_cne_republic_restored } } }
+        }
+        any_scope_pop = { has_pop_culture = han total_size >= 5000 }
+    }
+}

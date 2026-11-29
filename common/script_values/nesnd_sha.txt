@@ -1,0 +1,125 @@
+﻿# nesnd_sha_far_north.txt
+nesnd_sha_medium_cost = { value = gdp multiply = 0.025 min = 3000 multiply = -1 }
+
+nesnd_sha_gold_levels = {
+    value = "country_has_building_type_levels(bt:building_gold_mine)"
+    add = "country_has_building_type_levels(bt:building_gold_field)"
+}
+# remaining_undepleted is a region trigger. The largest survey deposit is 16 in Kolyma.
+nesnd_sha_gold_left = {
+    value = 0
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 0 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 1 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 2 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 3 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 4 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 5 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 6 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 7 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 8 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 9 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 10 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 11 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 12 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 13 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 14 } } } add = 1 }
+    if = { limit = { state_region = { remaining_undepleted = { type = building_gold_field amount > 15 } } } add = 1 }
+}
+# State scope: the furthest secession among the non-Russian peoples living in this state.
+nesnd_sha_state_secession_progress = {
+    value = 0
+    ordered_scope_culture = {
+        limit = { NOT = { this = cu:russian } }
+        order_by = "culture_secession_progress(c:RUS)"
+        add = "culture_secession_progress(c:RUS)"
+    }
+}
+# The furthest secession among the peoples of the Russian borderland, in percent.
+nesnd_sha_borderland_progress = {
+    value = 0
+    if = {
+        limit = { exists = c:RUS }
+        c:RUS = {
+            ordered_scope_state = {
+                limit = { nesnd_sha_russian_borderland = yes }
+                order_by = nesnd_sha_state_secession_progress
+                add = nesnd_sha_state_secession_progress
+            }
+        }
+        multiply = 100
+    }
+}
+
+# nesnd_sha_republic.txt
+# A single payment, shared by the two capital decisions (negative treasury delta).
+nesnd_sha_capital_cost = {
+    value = gdp
+    multiply = 0.05
+    min = 7500
+    multiply = -1
+}
+
+# State scope, on either side of the refugee transfer. Count Pop objects rather than the cached state total.
+nesnd_sha_refuge_population = {
+    value = 0
+    every_scope_pop = {
+        limit = { OR = { has_pop_culture = han has_pop_culture = ce_xibei } }
+        add = total_size
+    }
+}
+
+# nesnd_sha_restore_yan.txt
+# CNE country scope; the monthly bar only uses this when the four required state pieces exist.
+nesnd_sha_yan_mean_turmoil = {
+    value = 0
+    every_scope_state = { limit = { nesnd_sha_yan_region = yes } add = turmoil }
+    divide = nesnd_sha_yan_region_states
+}
+nesnd_sha_yan_region_states = {
+    value = 0
+    every_scope_state = { limit = { nesnd_sha_yan_region = yes } add = 1 }
+    min = 1
+}
+
+nesnd_sha_recruitment_cost = {
+    value = nesnd_sha_medium_cost
+    if = {
+        limit = {
+            c:CNE ?= {
+                OR = {
+                    is_at_war = yes
+                    trigger_if = { limit = { has_variable = cne_landreform_failure_tracker } var:cne_landreform_failure_tracker >= 30 }
+                    trigger_else = { always = no }
+                }
+            }
+        }
+        multiply = 0.5
+    }
+}
+
+# State-region scope, all owners. Lower-strata size and size-weighted average standard of living
+# (GAME common/script_values/ip5_je_values.txt:515 counts the lower strata the same way).
+nesnd_sha_yan_lower_pop = {
+    value = 0
+    every_scope_state = { every_scope_pop = { limit = { strata = lower } add = total_size } }
+}
+nesnd_sha_yan_lower_sol = {
+    value = 0
+    every_scope_state = { every_scope_pop = { limit = { strata = lower } add = { value = standard_of_living multiply = total_size } } }
+    divide = { value = nesnd_sha_yan_lower_pop min = 1 }
+}
+# Any scope. Number of the seven Yan state regions (nesnd_sha_yan_region) in lower-strata hardship.
+nesnd_sha_yan_hardship_states = {
+    value = 0
+    if = { limit = { s:STATE_SHENGJING = { nesnd_sha_yan_region_hardship = yes } } add = 1 }
+    if = { limit = { s:STATE_SOUTHERN_MANCHURIA = { nesnd_sha_yan_region_hardship = yes } } add = 1 }
+    if = { limit = { s:STATE_SONGJIANG = { nesnd_sha_yan_region_hardship = yes } } add = 1 }
+    if = { limit = { s:STATE_NORTHERN_MANCHURIA = { nesnd_sha_yan_region_hardship = yes } } add = 1 }
+    if = { limit = { s:STATE_AMUR = { nesnd_sha_yan_region_hardship = yes } } add = 1 }
+    if = { limit = { s:STATE_OUTER_MANCHURIA = { nesnd_sha_yan_region_hardship = yes } } add = 1 }
+    if = { limit = { s:STATE_BOLI = { nesnd_sha_yan_region_hardship = yes } } add = 1 }
+}
+
+# nesnd_sha_shandong.txt
+# SHA scope. Weekly spending of "Support the Northern Republicans", also shown in its tooltip.
+nesnd_sha_coastal_weekly_cost = { value = gdp multiply = 0.0005 }

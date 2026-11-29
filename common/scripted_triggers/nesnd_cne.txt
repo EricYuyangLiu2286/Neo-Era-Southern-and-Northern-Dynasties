@@ -1,0 +1,630 @@
+﻿# nesnd_cne_ai_agenda.txt
+# Country scope. AI agenda weight while the land reform runs, not an enactment command.
+# 2026-11-16: the 96-month cap is gone. The completion outcome needs these laws for as long as the reform runs
+# (GAME common/laws/01_land_reform.txt:495 gives Portugal and Spain +1000 for the whole life of their journals).
+# Also gates ai_strategy_nesnd_cne_land_and_schools.
+nesnd_cne_ai_reform_window = {
+    c:CNE ?= this
+    is_ai = yes
+    nesnd_reform_active = yes
+    is_at_war = no
+    bureaucracy >= 0
+    NOT = { has_modifier = declared_bankruptcy }
+}
+nesnd_cne_ai_education_needed = {
+    has_law_or_variant = law_type:law_public_schools
+    literacy_rate < 0.48
+    institution_investment_level = { institution = institution_schools value < 3 }
+}
+nesnd_cne_ai_peasant_support = {
+    OR = {
+        any_interest_group = { is_in_government = yes law_enactment_stance = { law = law_type:law_peasant_proprietorship value > neutral } }
+        any_political_movement = { political_movement_support >= 0.10 law_enactment_stance = { law = law_type:law_peasant_proprietorship value > neutral } }
+    }
+}
+nesnd_cne_ai_child_support = {
+    OR = {
+        any_interest_group = { is_in_government = yes law_enactment_stance = { law = law_type:law_restricted_child_labor value > neutral } }
+        any_political_movement = { political_movement_support >= 0.10 law_enactment_stance = { law = law_type:law_restricted_child_labor value > neutral } }
+    }
+}
+nesnd_cne_ai_agenda_needed = {
+    OR = {
+        AND = { NOT = { nesnd_reform_land_rights = yes } nesnd_cne_ai_peasant_support = yes }
+        AND = {
+            nesnd_cne_ai_education_needed = yes
+            OR = {
+                has_law_or_variant = law_type:law_restricted_child_labor
+                has_law_or_variant = law_type:law_compulsory_primary_school
+                AND = { has_law_or_variant = law_type:law_child_labor_allowed has_technology_researched = labor_movement nesnd_cne_ai_child_support = yes }
+            }
+        }
+    }
+}
+# Country scope, AI only. The land reform is about to fail anyway: confidence is nearly gone, or disorder is
+# near the extreme-crisis line (90) after at least six straight bad months. Only then is freezing it through
+# "议止地权革命" (nesnd_crisis.32 a) the cheaper exit. Read by the button and by the event option.
+nesnd_cne_ai_reform_doomed = {
+    is_ai = yes
+    OR = {
+        AND = { has_variable = nesnd_cne_confidence var:nesnd_cne_confidence <= 100 }
+        AND = {
+            has_variable = cne_landreform_failure_tracker var:cne_landreform_failure_tracker >= 80
+            has_variable = nesnd_reform_bad_months var:nesnd_reform_bad_months >= 6
+        }
+    }
+}
+# Country scope. A coup is under way, or a commander has loyalty below $LOYALTY$.
+# GAME events/iberia_events/ip4_coup_events.txt ip4_coup.1 starts a coup from a commander below 25 (LOYALTY_UNCERTAIN_THRESHOLD).
+# A coup that succeeds during the reform fails the reform (nesnd_cne_coup_has_succeeded).
+nesnd_cne_ai_coup_risk = {
+    OR = {
+        has_journal_entry = je_ip4_coup
+        any_scope_character = { is_character_alive = yes is_commander = yes loyalty < $LOYALTY$ }
+    }
+}
+
+# nesnd_cne_confidence.txt
+nesnd_cne_native_civil_war = {
+    trigger_if = { limit = { exists = c:CNE }
+        OR = {
+            custom_tooltip = { text = nesnd_ui_cne_native_revolution_began_tt has_variable = nesnd_cne_native_revolution_began }
+            any_diplomatic_play = {
+                is_war = yes
+                OR = { initiator = c:CNE target = c:CNE }
+                OR = { is_diplomatic_play_type = dp_revolution is_diplomatic_play_type = dp_secession }
+            }
+        }
+    }
+    trigger_else = { always = no }
+}
+nesnd_cne_reform_failed = {
+    OR = {
+        nesnd_reform_extreme_crisis = yes
+        nesnd_cne_coup_has_succeeded = yes
+        NOT = { country_has_monarchy_law = yes }
+        nesnd_cne_native_civil_war = yes
+        nesnd_cne_confidence_exhausted = yes
+    }
+}
+nesnd_cne_confidence_exhausted = {
+    trigger_if = { limit = { hidden_trigger = { has_variable = nesnd_cne_confidence } } custom_tooltip = { text = nesnd_ui_var_nesnd_cne_confidence_le_0_tt var:nesnd_cne_confidence <= 0 } }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_reforms_in_progress = {
+    OR = { has_variable = nesnd_cne_land_program has_variable = nesnd_cne_urban_program nesnd_cne_active_camp_count > 0 }
+}
+nesnd_cne_respite_confidence_ready = {
+    trigger_if = { limit = { has_variable = nesnd_cne_confidence } var:nesnd_cne_confidence <= 900 }
+    trigger_else = { always = no }
+}
+nesnd_cne_respite_confidence_urgent = {
+    trigger_if = { limit = { has_variable = nesnd_cne_confidence } var:nesnd_cne_confidence <= 600 }
+    trigger_else = { always = no }
+}
+nesnd_cne_respite_ready = {
+    nesnd_cne_programs_live = yes
+    nesnd_cne_reforms_in_progress = yes
+    nesnd_cne_respite_confidence_ready = yes
+    NOT = { has_variable = nesnd_cne_respite_used }
+    NOT = { has_variable = nesnd_cne_respite_active }
+}
+
+# 身上有任一“在局部改革上让步”修正（改革完成时据此替换奖励）。
+nesnd_cne_has_concession = {
+    OR = {
+        has_modifier = nesnd_cne_concession_landowners
+        has_modifier = nesnd_cne_concession_armed_forces
+        has_modifier = nesnd_cne_concession_industrialists
+    }
+}
+# 「做出让步」依附的当权者。「宫廷力量」「执政者与派系」「统治者与内阁」是同一套日志的三种情形：
+# 前两者共用 nesnd_power_holder / nesnd_power_holder_ig / nesnd_power_balance，后者用 nesnd_premier_pm / nesnd_premier_pm_ig / nesnd_premier_balance。
+nesnd_cne_concession_court = {
+    OR = { has_journal_entry = nesnd_palace_journal has_journal_entry = nesnd_cabinet_journal has_journal_entry = nesnd_premier_journal }
+}
+nesnd_cne_concession_has_holder = {
+    trigger_if = { limit = { has_journal_entry = nesnd_premier_journal } nesnd_premier_has_pm = yes }
+    trigger_else = { nesnd_power_has_holder = yes }
+}
+# $IG$ = ig_landowners | ig_armed_forces | ig_industrialists
+nesnd_cne_concession_holder_ig = {
+    trigger_if = { limit = { has_journal_entry = nesnd_premier_journal } hidden_trigger = { var:nesnd_premier_pm_ig ?= ig:$IG$ } }
+    trigger_else = { hidden_trigger = { var:nesnd_power_holder_ig ?= ig:$IG$ } }
+}
+
+# nesnd_cne_military_estates.txt
+nesnd_cne_estate_laws_unlocked = {
+    trigger_if = {
+        limit = { c:CNE ?= this has_modifier = nesnd_cne_estate_settlement }
+        custom_tooltip = { text = nesnd_cne_estate_lock_tt always = no }
+    }
+}
+
+# Interest group scope; each of the two IGs independently backs each amendment.
+nesnd_cne_estate_backer = {
+    OR = {
+        is_interest_group_type = ig_armed_forces
+        is_interest_group_type = ig_landowners
+    }
+}
+
+# nesnd_cne_programs.txt
+nesnd_cne_programs_live = {
+    custom_tooltip = { text = nesnd_cne_states_4_tt num_states >= 4 }
+    hidden_trigger = { has_variable = nesnd_cne_programs_v3 }
+    custom_tooltip = { text = nesnd_ui_cne_programs_running_tt has_variable = nesnd_cne_programs_running }
+    nesnd_reform_active = yes
+    has_journal_entry = ce_cne_land_reform
+    custom_tooltip = { text = nesnd_ui_not_reform_terminal_pending_tt NOT = { has_variable = nesnd_reform_terminal_pending } }
+    NOT = { nesnd_cne_reform_failed = yes }
+}
+nesnd_cne_program_can_start = {
+    nesnd_cne_programs_live = yes
+    custom_tooltip = { text = nesnd_ui_not_cne_respite_active_tt NOT = { has_variable = nesnd_cne_respite_active } }
+    trigger_if = { limit = { is_ai = yes } nesnd_cne_ai_program_safe = yes }
+}
+nesnd_cne_land_start_ready = { nesnd_cne_program_can_start = yes nesnd_cne_land_foundation = yes }
+nesnd_cne_land_foundation = {
+    has_technology_researched = intensive_agriculture
+    custom_tooltip = { text = nesnd_cne_arable_share_tt nesnd_cne_agricultural_share >= 0.06 }
+}
+nesnd_cne_urban_start_ready = { nesnd_cne_program_can_start = yes nesnd_cne_urban_foundation = yes }
+nesnd_cne_urban_foundation = {
+    nesnd_cne_urban_centres_ready = yes
+    country_has_building_type_levels = { target = bt:building_iron_mine value >= 25 }
+    country_has_building_type_levels = { target = bt:building_coal_mine value >= 40 }
+    country_has_building_type_levels = { target = bt:building_steel_mill value >= 10 }
+    country_has_building_type_levels = { target = bt:building_tooling_workshop value >= 30 }
+    country_has_building_type_levels = { target = bt:building_motor_industry value >= 6 }
+    country_has_building_type_levels = { target = bt:building_logging_camp value >= 60 }
+    country_has_building_type_levels = { target = bt:building_shipyard value >= 12 }
+    nesnd_cne_urban_welfare_technology = yes
+    nesnd_cne_urban_welfare_law = yes
+    institution_investment_level = { institution = institution_social_security value >= 1 }
+}
+
+
+nesnd_cne_funding_target_valid = {
+    trigger_if = {
+        limit = { exists = scope:nesnd_cne_funding_state }
+        nesnd_cne_programs_live = yes
+        custom_tooltip = { text = nesnd_ui_cne_funding_pending_tt has_variable = nesnd_cne_funding_pending }
+        scope:nesnd_cne_funding_state = { owner = root nesnd_reform_region = yes }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_alxa_ready = {
+    trigger_if = { limit = { exists = s:STATE_ALXA.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_ALXA.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_amur_ready = {
+    trigger_if = { limit = { exists = s:STATE_AMUR.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_AMUR.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_beijing_ready = {
+    trigger_if = { limit = { exists = s:STATE_BEIJING.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_BEIJING.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_chengde_ready = {
+    trigger_if = { limit = { exists = s:STATE_CHENGDE.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_CHENGDE.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_gansu_ready = {
+    trigger_if = { limit = { exists = s:STATE_GANSU.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_GANSU.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_hanzhong_ready = {
+    trigger_if = { limit = { exists = s:STATE_HANZHONG.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_HANZHONG.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_henan_ready = {
+    trigger_if = { limit = { exists = s:STATE_HENAN.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_HENAN.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_hexi_ready = {
+    trigger_if = { limit = { exists = s:STATE_HEXI.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_HEXI.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_hinggan_ready = {
+    trigger_if = { limit = { exists = s:STATE_HINGGAN.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_HINGGAN.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_jinbei_ready = {
+    trigger_if = { limit = { exists = s:STATE_JINBEI.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_JINBEI.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_ningxia_ready = {
+    trigger_if = { limit = { exists = s:STATE_NINGXIA.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_NINGXIA.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_northern_anhui_ready = {
+    trigger_if = { limit = { exists = s:STATE_NORTHERN_ANHUI.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_NORTHERN_ANHUI.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_northern_manchuria_ready = {
+    trigger_if = { limit = { exists = s:STATE_NORTHERN_MANCHURIA.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_NORTHERN_MANCHURIA.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_outer_manchuria_ready = {
+    trigger_if = { limit = { exists = s:STATE_OUTER_MANCHURIA.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_OUTER_MANCHURIA.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_shaanbei_ready = {
+    trigger_if = { limit = { exists = s:STATE_SHAANBEI.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_SHAANBEI.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_shandong_ready = {
+    trigger_if = { limit = { exists = s:STATE_SHANDONG.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_SHANDONG.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_shanxi_ready = {
+    trigger_if = { limit = { exists = s:STATE_SHANXI.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_SHANXI.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_shengjing_ready = {
+    trigger_if = { limit = { exists = s:STATE_SHENGJING.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_SHENGJING.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_songjiang_ready = {
+    trigger_if = { limit = { exists = s:STATE_SONGJIANG.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_SONGJIANG.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_southern_manchuria_ready = {
+    trigger_if = { limit = { exists = s:STATE_SOUTHERN_MANCHURIA.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_SOUTHERN_MANCHURIA.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_xian_ready = {
+    trigger_if = { limit = { exists = s:STATE_XIAN.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_XIAN.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_camp_zhili_ready = {
+    trigger_if = { limit = { exists = s:STATE_ZHILI.region_state:CNE }
+        nesnd_cne_program_can_start = yes
+        s:STATE_ZHILI.region_state:CNE = { owner = root }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_cne_initial_reform_state = { OR = { state_region = s:STATE_ALXA state_region = s:STATE_AMUR state_region = s:STATE_BEIJING state_region = s:STATE_CHENGDE state_region = s:STATE_GANSU state_region = s:STATE_HANZHONG state_region = s:STATE_HENAN state_region = s:STATE_HEXI state_region = s:STATE_HINGGAN state_region = s:STATE_JINBEI state_region = s:STATE_NINGXIA state_region = s:STATE_NORTHERN_ANHUI state_region = s:STATE_NORTHERN_MANCHURIA state_region = s:STATE_OUTER_MANCHURIA state_region = s:STATE_BOLI state_region = s:STATE_SHAANBEI state_region = s:STATE_SHANDONG state_region = s:STATE_SHANXI state_region = s:STATE_SHENGJING state_region = s:STATE_SONGJIANG state_region = s:STATE_SOUTHERN_MANCHURIA state_region = s:STATE_XIAN state_region = s:STATE_ZHILI } }
+
+nesnd_cne_coup_has_succeeded = {
+    hidden_trigger = { has_variable = nesnd_cne_programs_v3 }
+    OR = {
+        custom_tooltip = { text = nesnd_ui_cne_coup_failure_tt has_variable = nesnd_cne_coup_failure }
+        AND = { has_modifier = modifier_government_recently_couped hidden_trigger = { NOT = { has_variable = nesnd_cne_old_coup_baseline } } }
+    }
+}
+
+nesnd_cne_relief_target_valid = {
+    trigger_if = {
+        limit = { exists = scope:nesnd_cne_funding_state }
+        nesnd_cne_funding_target_valid = yes
+        scope:nesnd_cne_funding_state = { any_scope_pop = { OR = { is_in_mild_starvation = yes is_in_severe_starvation = yes } } }
+    }
+    trigger_else = { always = no }
+}
+nesnd_cne_ai_program_safe = {
+    trigger_if = { limit = { hidden_trigger = { has_variable = cne_landreform_failure_tracker } }
+        bureaucracy >= 0
+        NOT = { has_modifier = declared_bankruptcy }
+        custom_tooltip = { text = nesnd_ui_var_cne_landreform_failure_tracker_lt_65_tt var:cne_landreform_failure_tracker < 65 }
+    }
+    trigger_else = { always = no }
+}
+nesnd_cne_urban_centres_ready = {
+    any_scope_state = { count >= 5 state_has_building_type_levels = { target = bt:building_urban_center value >= 5 } }
+}
+nesnd_cne_urban_welfare_technology = {
+    OR = { has_technology_researched = democracy has_technology_researched = labor_movement has_technology_researched = human_rights }
+}
+nesnd_cne_urban_welfare_law = {
+    OR = { has_law_or_variant = law_type:law_poor_laws has_law_or_variant = law_type:law_wage_subsidies has_law_or_variant = law_type:law_old_age_pension }
+}
+nesnd_cne_republic_is_fighting = {
+    trigger_if = { limit = { exists = c:NRP exists = c:CNE } c:NRP = { has_war_with = c:CNE } }
+    trigger_else = { always = no }
+}
+nesnd_cne_confidence_is_waning = {
+    trigger_if = { limit = { has_variable = nesnd_cne_confidence } var:nesnd_cne_confidence < 750 }
+    trigger_else = { always = no }
+}
+
+# nesnd_cne_reform.txt
+# State scope. Dedicated reform geography: do not change the shared unification trigger.
+nesnd_reform_region = {
+    OR = {
+        is_modern_china_state = yes
+        state_region = s:STATE_SHENGJING
+        state_region = s:STATE_OUTER_MANCHURIA
+        state_region = s:STATE_BOLI
+        state_region = s:STATE_AMUR
+    }
+}
+nesnd_reform_active = {
+    c:CNE ?= this
+    is_country_alive = yes
+    custom_tooltip = { text = nesnd_ui_flavorcne_land_reform_value_tt has_variable = flavorCNE_land_reform_value }
+    custom_tooltip = { text = nesnd_ui_not_ce_cne_land_reform_done_tt NOT = { has_variable = ce_CNE_land_reform_done } }
+}
+nesnd_reform_land_rights = {
+    OR = {
+        has_law_or_variant = law_type:law_peasant_proprietorship
+        has_law_or_variant = law_type:law_commercialized_agriculture
+        has_law_or_variant = law_type:law_collectivized_agriculture
+    }
+}
+nesnd_reform_employment_ready = {
+    OR = {
+        hidden_trigger = { var:nesnd_reform_unemployment <= 0.06 }
+        AND = {
+            institution_investment_level = { institution = institution_social_security value >= 2 }
+            custom_tooltip = { text = nesnd_ui_var_nesnd_reform_sol_ge_12_tt var:nesnd_reform_sol >= 12 }
+            hidden_trigger = { var:nesnd_reform_unemployment <= 0.12 }
+        }
+    }
+}
+nesnd_reform_healthy = {
+    nesnd_reform_active = yes
+    hidden_trigger = { has_variable = nesnd_reform_v2 }
+    custom_tooltip = { text = nesnd_ui_var_nesnd_reform_samples_ge_3_tt var:nesnd_reform_samples >= 3 }
+    hidden_trigger = { var:nesnd_reform_workforce > 0 }
+    nesnd_reform_land_rights = yes
+    nesnd_reform_employment_ready = yes
+    hidden_trigger = { var:nesnd_reform_starving <= 0.08 }
+    hidden_trigger = { var:nesnd_reform_neglected_regions < 1 }
+    custom_tooltip = { text = nesnd_ui_var_nesnd_reform_sol_ge_11_tt var:nesnd_reform_sol >= 11 }
+    hidden_trigger = { var:nesnd_reform_access >= 0.85 }
+    institution_investment_level = { institution = institution_schools value >= 2 }
+    literacy_rate >= 0.48
+    bureaucracy >= 0
+    is_at_war = no
+    NOT = { has_modifier = declared_bankruptcy }
+}
+nesnd_reform_substantive_progress = {
+    nesnd_reform_land_rights = yes
+    var:nesnd_reform_workforce > 0
+    var:nesnd_reform_unemployment <= 0.10
+    var:nesnd_reform_starving <= 0.12
+    var:nesnd_reform_sol >= 10.5
+    var:nesnd_reform_access >= 0.80
+    institution_investment_level = { institution = institution_schools value >= 1 }
+    NOT = { has_modifier = declared_bankruptcy }
+}
+nesnd_reform_distress = {
+    OR = {
+        var:nesnd_reform_neglected_regions > 0
+        var:nesnd_reform_unemployment > 0.15
+        var:nesnd_reform_starving > 0.20
+        has_modifier = declared_bankruptcy
+        AND = { bureaucracy < 0 country_turmoil > 0.25 }
+    }
+}
+# State scope; large persistent local hardship must not disappear in a national mean.
+nesnd_reform_regional_deprivation = {
+    nesnd_reform_region = yes
+    state_population >= 500000
+    var:nesnd_reform_state_workforce > 0
+    OR = {
+        nesnd_reform_state_unemployment_rate > 0.20
+        var:nesnd_reform_state_starving > 0.25
+        var:nesnd_reform_state_severe > 0.10
+    }
+}
+nesnd_reform_persistent_deprivation = {
+    nesnd_reform_regional_deprivation = yes
+    has_variable = nesnd_reform_deprivation_months
+    var:nesnd_reform_deprivation_months >= 6
+}
+# State scope. Only a currently CNE-owned, non-capital regional crisis can secede.
+nesnd_reform_local_state = {
+    owner = c:CNE
+    is_capital = no
+    OR = { state_region = s:STATE_JINBEI state_region = s:STATE_SHANXI }
+    hidden_trigger = { has_variable = nesnd_reform_local_bad_months }
+    custom_tooltip = { text = nesnd_ui_var_nesnd_reform_local_bad_months_ge_6_tt var:nesnd_reform_local_bad_months >= 6 }
+    nesnd_reform_state_unemployment_rate > 0.10
+    turmoil > 0.25
+}
+nesnd_reform_local_crisis = {
+    nesnd_reform_active = yes
+    custom_tooltip = { text = nesnd_ui_var_nesnd_reform_samples_ge_9_tt var:nesnd_reform_samples >= 9 }
+    custom_tooltip = { text = nesnd_ui_var_cne_landreform_failure_tracker_ge_65_tt var:cne_landreform_failure_tracker >= 65 }
+    NOT = { exists = c:NSX }
+    num_states > 1
+    any_scope_state = { nesnd_reform_local_state = yes }
+}
+nesnd_reform_extreme_crisis = {
+    nesnd_reform_active = yes
+    hidden_trigger = { has_variable = nesnd_reform_v2 }
+    custom_tooltip = { text = nesnd_ui_var_nesnd_reform_samples_ge_15_tt var:nesnd_reform_samples >= 15 }
+    custom_tooltip = { text = nesnd_ui_var_cne_landreform_failure_tracker_ge_90_tt var:cne_landreform_failure_tracker >= 90 }
+    custom_tooltip = { text = nesnd_ui_var_nesnd_reform_bad_months_ge_12_tt var:nesnd_reform_bad_months >= 12 }
+    country_turmoil > 0.40
+    government_legitimacy < 25
+    OR = { is_at_war = yes has_modifier = declared_bankruptcy }
+}
+nesnd_reform_can_invest = {
+    nesnd_cne_programs_live = yes
+    trigger_if = { limit = { is_ai = yes } bureaucracy >= 0 NOT = { has_modifier = declared_bankruptcy } }
+    scaled_debt <= 0.25
+    custom_tooltip = { text = nesnd_ui_not_reform_investment_cooldown_tt NOT = { has_variable = nesnd_reform_investment_cooldown } }
+    any_scope_state = { nesnd_reform_region = yes }
+}
+nesnd_reform_can_review = {
+    custom_tooltip = {
+        text = nesnd_land_review_requirements
+        hidden_trigger = {
+            nesnd_reform_active = yes
+            has_journal_entry = ce_cne_land_reform
+            has_variable = nesnd_cne_programs_v3
+            has_variable = nesnd_cne_programs_running
+            NOT = { has_variable = nesnd_reform_terminal_pending }
+        }
+    }
+    custom_tooltip = { text = nesnd_cne_states_4_tt num_states >= 4 }
+    custom_tooltip = { text = nesnd_land_review_monarchy_tt country_has_monarchy_law = yes }
+    custom_tooltip = { text = nesnd_land_review_coup_tt NOT = { nesnd_cne_coup_has_succeeded = yes } }
+    custom_tooltip = { text = nesnd_land_review_civil_war_tt NOT = { nesnd_cne_native_civil_war = yes } }
+    custom_tooltip = { text = nesnd_land_review_confidence_tt NOT = { nesnd_cne_confidence_exhausted = yes } }
+    custom_tooltip = { text = nesnd_land_review_crisis_tt NOT = { nesnd_reform_extreme_crisis = yes } }
+    custom_tooltip = { text = nesnd_land_review_disorder_tt var:cne_landreform_failure_tracker >= 15 }
+    custom_tooltip = { text = nesnd_land_review_funds_tt gold_reserves >= nesnd_reform_review_cost }
+    custom_tooltip = { text = nesnd_land_review_cooldown_tt NOT = { has_variable = nesnd_reform_review_cooldown } }
+}
+nesnd_reform_can_relieve = {
+    nesnd_cne_programs_live = yes
+    scaled_debt <= 0.25
+    trigger_if = { limit = { is_ai = yes } NOT = { has_modifier = declared_bankruptcy } }
+    custom_tooltip = { text = nesnd_ui_not_reform_relief_cooldown_tt NOT = { has_variable = nesnd_reform_relief_cooldown } }
+    institution_investment_level = { institution = institution_social_security value >= 1 }
+    any_scope_state = { nesnd_reform_region = yes any_scope_pop = { OR = { is_in_mild_starvation = yes is_in_severe_starvation = yes } } }
+}
+
+# nesnd_cne_republic.txt
+nesnd_cne_republic_west_region = { OR = { state_region = s:STATE_SHANXI state_region = s:STATE_JINBEI state_region = s:STATE_SHAANBEI state_region = s:STATE_HINGGAN } }
+nesnd_cne_republic_northeast_region = { OR = { state_region = s:STATE_SHENGJING state_region = s:STATE_SOUTHERN_MANCHURIA } }
+nesnd_cne_republic_north_region = { OR = { state_region = s:STATE_SHANDONG state_region = s:STATE_ZHILI state_region = s:STATE_BEIJING } }
+# NRP country scope; count only states controlled by this claimant, not third-party enemies.
+nesnd_cne_republic_controls_empire = {
+ trigger_if = { limit = { exists = c:CNE exists = c:NRP }
+  has_war_with = c:CNE
+  c:CNE = { any_scope_state = { percent >= 0.8 controller = c:NRP } }
+ }
+ trigger_else = { always = no }
+}
+nesnd_cne_republic_has_play = {
+ trigger_if = { limit = { exists = c:CNE exists = c:NRP }
+  any_diplomatic_play = { is_diplomatic_play_type = dp_nesnd_cne_republic initiator = c:CNE target = c:NRP }
+ }
+ trigger_else = { always = no }
+}
+nesnd_cne_republic_at_war = {
+ trigger_if = { limit = { exists = c:CNE } has_war_with = c:CNE }
+ trigger_else = { always = no }
+}
+nesnd_cne_republic_target_available = {
+ trigger_if = { limit = { exists = c:NRP }
+  c:NRP = { custom_tooltip = { text = nesnd_ui_cne_republican_challenger_tt has_variable = nesnd_cne_republican_challenger } }
+  NOT = { has_war_with = c:NRP }
+ }
+ trigger_else = { always = no }
+}
+
+nesnd_rep_district_available = {
+    any_scope_state = { $REGION_TEST$ = yes }
+    any_scope_state = { $REGION_TEST$ = no }
+}
+nesnd_rep_northeast_unclaimed = {
+    NOT = { any_scope_state = { nesnd_cne_republic_northeast_region = yes nesnd_yan_contact_state = yes } }
+}
+nesnd_rep_reserved_state = {
+    exists = c:CNE
+    c:CNE ?= { custom_tooltip = { text = nesnd_ui_is_target_in_variable_list_eq_nesnd_rep_states_prev_tt is_target_in_variable_list = { name = nesnd_rep_states target = prev } } }
+}
+nesnd_rep_may_prepare = {
+    exists = c:CNE
+    nesnd_cne_programs_live = yes
+    has_journal_entry = nesnd_cne_confidence_journal
+    NOR = {
+        exists = c:NRP
+        custom_tooltip = { text = nesnd_ui_cne_republican_rose_tt has_variable = nesnd_cne_republican_rose }
+        any_diplomatic_play = { is_diplomatic_play_type = nesnd_sha_yan_suppression is_war = yes initiator = c:CNE }
+    }
+}
+nesnd_rep_warning_valid = {
+    nesnd_rep_may_prepare = yes
+    custom_tooltip = { text = nesnd_ui_not_rep_interrupted_tt NOT = { has_variable = nesnd_rep_interrupted } }
+    nesnd_rep_confidence < 575
+    custom_tooltip = { text = nesnd_ui_exists_eq_var_nesnd_rep_seed_tt exists = var:nesnd_rep_seed }
+    var:nesnd_rep_seed ?= { owner = c:CNE }
+    hidden_trigger = { has_variable = nesnd_rep_count }
+    nesnd_rep_state_count = var:nesnd_rep_count
+    num_states > var:nesnd_rep_count
+}

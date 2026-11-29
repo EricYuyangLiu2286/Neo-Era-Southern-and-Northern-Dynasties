@@ -1,0 +1,808 @@
+﻿# nesnd_per_campaign.txt
+nesnd_per_initialize = {
+	if = { limit = { nesnd_per_country = yes NOT = { has_variable = nesnd_per_campaign_v1 } }
+		set_variable = nesnd_per_campaign_v1
+	}
+}
+
+nesnd_per_attempt_claim = {
+    if = { limit = { nesnd_per_country = yes nesnd_per_claim_points >= 25 NOT = { has_variable = nesnd_per_claim_cooldown }
+            trigger_if = { limit = { exists = scope:nesnd_per_claim_state exists = scope:nesnd_per_claim_region }
+                scope:nesnd_per_claim_state = { nesnd_per_border_claim_state = yes }
+            } trigger_else = { always = no }
+        }
+        change_variable = { name = nesnd_per_claim_points add = -25 }
+        nesnd_per_claim_sync = yes
+		set_variable = { name = nesnd_per_claim_cooldown months = 1 }
+		add_modifier = { name = nesnd_per_claim_cost months = 1 }
+		clear_saved_scope = nesnd_per_obstructor
+		every_country = {
+			limit = { OR = { AND = { exists = c:FRA c:FRA ?= this } AND = { exists = c:MUG c:MUG ?= this } AND = { exists = c:USM c:USM ?= this } AND = { exists = c:RUS c:RUS ?= this } AND = { exists = c:QE1 c:QE1 ?= this } country_rank >= rank_value:major_power country_rank = rank_value:unrecognized_major_power } }
+			if = { limit = { NOT = { exists = scope:nesnd_per_obstructor } }
+				save_scope_as = nesnd_per_potential_obstructor
+				if = { limit = { nesnd_per_claim_obstructor = yes } save_scope_as = nesnd_per_obstructor }
+			}
+		}
+		if = { limit = { exists = scope:nesnd_per_obstructor } trigger_event = { id = nesnd_per.7 popup = yes } }
+		else = { scope:nesnd_per_claim_region = { add_claim = root } nesnd_per_claim_tension = yes trigger_event = { id = nesnd_per.6 popup = yes } }
+	}
+}
+# 宣称牵动「波斯之忧」。向西（伊斯兰诸国）宣称 +2，向东（西秦方向）−1，一次性。
+nesnd_per_claim_tension = {
+    if = { limit = { nesnd_per_tension_live = yes }
+        if = { limit = { nesnd_per_west_eligible = yes } set_variable = { name = nesnd_per_tension_once_claim value = 2 } }
+        else_if = { limit = { nesnd_per_east_eligible = yes } set_variable = { name = nesnd_per_tension_once_claim value = -1 } }
+    }
+}
+
+# 定方略（由「将军府的忠心」调用，只定一次）。aid：留在西秦一边，开「重启远西战争」。covert：与西秦分手，开「近西战争重启」。
+nesnd_per_settle_route = {
+	if = {
+		limit = { nesnd_per_country = yes NOT = { has_variable = nesnd_per_future_done } }
+		set_variable = nesnd_per_route_$ROUTE$
+		set_variable = nesnd_per_future_done
+		if = { limit = { has_variable = nesnd_per_route_aid } trigger_event = { id = nesnd_per.4 popup = yes } }
+		else = { trigger_event = { id = nesnd_per.5 popup = yes } }
+
+	}
+}
+
+# nesnd_per_faith.txt
+# 唐衣大食效果。
+nesnd_per_faith_init = {
+    if = { limit = { NOT = { has_variable = nesnd_per_faith_started } }
+        set_variable = nesnd_per_faith_started
+        # 开局国教定为逊尼（作者设定，开局为逊尼）。
+        if = { limit = { NOT = { country_has_state_religion = rel:sunni } } set_state_religion = rel:sunni }
+        set_variable = { name = nesnd_per_rep_shia_idx value = 0 }
+        set_variable = { name = nesnd_per_rep_sunni_idx value = 0 }
+        set_variable = { name = nesnd_per_rep_buddhist_idx value = 0 }
+        set_variable = { name = nesnd_per_rep_mandate_idx value = 0 }
+    }
+    nesnd_per_sync_clergy_leader_faith = yes
+}
+
+# 教士领袖按本国现行国教改宗，席位空缺时跳过。
+nesnd_per_sync_clergy_leader_faith = {
+    ig:ig_devout.leader ?= {
+        if = {
+            limit = { NOT = { religion = owner.religion } }
+            change_character_religion = owner.religion
+        }
+    }
+}
+# 月度：三教影响力写入变量，份额写入三条进度条，算出转化速度与国教代价。须在日志 scope 内调用。
+# 第三教为佛门或天命说（nesnd_per_third_is_mandate），其影响力另存一份到 nesnd_per_inf_third_v 供比较。
+nesnd_per_faith_measure = {
+    # 三教并立：教士集团不用原版按国教起的名字（什叶派乌理玛等），改称「三教宗师」。
+    ig:ig_devout ?= { set_interest_group_name = ig_nesnd_per_clergy }
+    set_variable = { name = nesnd_per_inf_shia_v value = nesnd_per_inf_shia }
+    set_variable = { name = nesnd_per_inf_sunni_v value = nesnd_per_inf_sunni }
+    if = { limit = { nesnd_per_third_is_mandate = yes }
+        set_variable = { name = nesnd_per_inf_mandate_v value = nesnd_per_inf_mandate }
+        set_variable = { name = nesnd_per_inf_third_v value = var:nesnd_per_inf_mandate_v }
+        if = { limit = { has_variable = nesnd_per_inf_buddhist_v } remove_variable = nesnd_per_inf_buddhist_v }
+    }
+    else = {
+        set_variable = { name = nesnd_per_inf_buddhist_v value = nesnd_per_inf_buddhist }
+        set_variable = { name = nesnd_per_inf_third_v value = var:nesnd_per_inf_buddhist_v }
+        if = { limit = { has_variable = nesnd_per_inf_mandate_v } remove_variable = nesnd_per_inf_mandate_v }
+    }
+    set_variable = {
+        name = nesnd_per_inf_total_v
+        value = { value = var:nesnd_per_inf_shia_v add = var:nesnd_per_inf_sunni_v add = var:nesnd_per_inf_third_v min = 0.01 }
+    }
+    scope:journal_entry ?= { set_bar_progress = { name = nesnd_per_faith_shia_bar value = { value = root.var:nesnd_per_inf_shia_v divide = root.var:nesnd_per_inf_total_v multiply = 100 } } }
+    scope:journal_entry ?= { set_bar_progress = { name = nesnd_per_faith_sunni_bar value = { value = root.var:nesnd_per_inf_sunni_v divide = root.var:nesnd_per_inf_total_v multiply = 100 } } }
+    if = { limit = { nesnd_per_third_is_mandate = yes }
+        scope:journal_entry ?= { set_bar_progress = { name = nesnd_per_faith_mandate_bar value = { value = root.var:nesnd_per_inf_third_v divide = root.var:nesnd_per_inf_total_v multiply = 100 } } }
+    }
+    else = {
+        scope:journal_entry ?= { set_bar_progress = { name = nesnd_per_faith_buddhist_bar value = { value = root.var:nesnd_per_inf_third_v divide = root.var:nesnd_per_inf_total_v multiply = 100 } } }
+    }
+    # 最高与次高（script value 中 min 是下限，故 “value = a min = b” 得 a、b 中较大者）。
+    set_variable = { name = nesnd_per_inf_top_v value = { value = var:nesnd_per_inf_shia_v min = var:nesnd_per_inf_sunni_v min = var:nesnd_per_inf_third_v } }
+    if = { limit = { nesnd_per_faith_is_top = { FAITH = shia } }
+        set_variable = { name = nesnd_per_inf_second_v value = { value = var:nesnd_per_inf_sunni_v min = var:nesnd_per_inf_third_v } }
+    }
+    else_if = { limit = { nesnd_per_faith_is_top = { FAITH = sunni } }
+        set_variable = { name = nesnd_per_inf_second_v value = { value = var:nesnd_per_inf_shia_v min = var:nesnd_per_inf_third_v } }
+    }
+    else = {
+        set_variable = { name = nesnd_per_inf_second_v value = { value = var:nesnd_per_inf_shia_v min = var:nesnd_per_inf_sunni_v } }
+    }
+    set_variable = { name = nesnd_per_faith_conv_speed_v value = nesnd_per_faith_conv_speed }
+    # 国教排名代价：最高 0，第二 1，第三 2；国教不在三教之列也按 2。
+    set_variable = { name = nesnd_per_faith_penalty_v value = 2 }
+    if = { limit = { country_has_state_religion = rel:shiite }
+        nesnd_per_faith_rank_penalty = { FAITH = shia }
+    }
+    else_if = { limit = { country_has_state_religion = rel:sunni }
+        nesnd_per_faith_rank_penalty = { FAITH = sunni }
+    }
+    else_if = { limit = { country_has_state_religion = rel:mahayana nesnd_per_third_is_mandate = no }
+        nesnd_per_faith_rank_penalty = { FAITH = buddhist }
+    }
+    else_if = { limit = { country_has_state_religion = rel:kaimeng_confucianism nesnd_per_third_is_mandate = yes }
+        nesnd_per_faith_rank_penalty = { FAITH = mandate }
+    }
+}
+nesnd_per_faith_rank_penalty = {
+    if = { limit = { nesnd_per_faith_is_top = { FAITH = $FAITH$ } } set_variable = { name = nesnd_per_faith_penalty_v value = 0 } }
+    else_if = { limit = { nesnd_per_faith_is_bottom = { FAITH = $FAITH$ } } set_variable = { name = nesnd_per_faith_penalty_v value = 2 } }
+    else = { set_variable = { name = nesnd_per_faith_penalty_v value = 1 } }
+}
+# 转化：影响力最高的宗教，在另几教信众最多的州里改宗其 5%（佛门、天命说两教的信众都算在内）。
+nesnd_per_faith_convert = {
+    if = { limit = { nesnd_per_faith_is_top = { FAITH = shia } } nesnd_per_faith_convert_to = { FAITH = shia REL = shiite } }
+    else_if = { limit = { nesnd_per_faith_is_top = { FAITH = sunni } } nesnd_per_faith_convert_to = { FAITH = sunni REL = sunni } }
+    else_if = { limit = { nesnd_per_faith_is_top = { FAITH = buddhist } } nesnd_per_faith_convert_to = { FAITH = buddhist REL = mahayana } }
+    else_if = { limit = { nesnd_per_faith_is_top = { FAITH = mandate } } nesnd_per_faith_convert_to = { FAITH = mandate REL = kaimeng_confucianism } }
+    if = { limit = { exists = scope:nesnd_per_faith_conv_state } trigger_event = { id = nesnd_per_faith.1 } }
+}
+nesnd_per_faith_convert_to = {
+    if = { limit = { any_scope_state = { any_scope_pop = { nesnd_per_faith_pop = yes NOT = { has_pop_religion = $REL$ } } } }
+        ordered_scope_state = {
+            limit = { any_scope_pop = { nesnd_per_faith_pop = yes NOT = { has_pop_religion = $REL$ } } }
+            order_by = state_population
+            max = 1
+            every_scope_pop = {
+                limit = { nesnd_per_faith_pop = yes NOT = { has_pop_religion = $REL$ } }
+                change_pop_religion = { target = rel:$REL$ value = 0.05 }
+            }
+            save_scope_as = nesnd_per_faith_conv_state
+        }
+        set_variable = { name = nesnd_per_faith_last_faith value = flag:$FAITH$ }
+    }
+}
+# 天命说传道：传道条满时，在传道对象最多的州改信。唐人佛门、什叶、逊尼改 25%；天命说为国教时同州非唐人什叶、逊尼另改 30%。
+nesnd_per_mandate_preach = {
+    if = { limit = { any_scope_state = { any_scope_pop = { nesnd_per_preach_tang_pop = yes total_size >= 5000 } } }
+        ordered_scope_state = {
+            limit = { any_scope_pop = { nesnd_per_preach_tang_pop = yes total_size >= 5000 } }
+            order_by = nesnd_per_preach_score
+            max = 1
+            every_scope_pop = {
+                limit = { nesnd_per_preach_tang_pop = yes }
+                change_pop_religion = { target = rel:kaimeng_confucianism value = 0.25 }
+            }
+            if = { limit = { owner = { country_has_state_religion = rel:kaimeng_confucianism } }
+                every_scope_pop = {
+                    limit = { nesnd_per_preach_other_pop = yes }
+                    change_pop_religion = { target = rel:kaimeng_confucianism value = 0.3 }
+                }
+            }
+            save_scope_as = nesnd_per_faith_conv_state
+        }
+        set_variable = { name = nesnd_per_faith_last_faith value = flag:preach }
+        trigger_event = { id = nesnd_per_faith.1 }
+    }
+}
+# 讲堂：向东断交或与西秦交战时，每年荒废一座。
+nesnd_per_mandate_halls_decay = {
+    if = { limit = { has_variable = nesnd_per_mandate_halls NOT = { nesnd_per_qin_ties = yes } }
+        change_variable = { name = nesnd_per_mandate_halls add = -0.0834 }
+        if = { limit = { var:nesnd_per_mandate_halls <= 0 } remove_variable = nesnd_per_mandate_halls }
+    }
+}
+# 人物变量决定继任，头像列表只供界面使用。已在任者也在每周补缺时同步，兼容旧档。
+nesnd_per_rep_sync_portrait = {
+    if = {
+        limit = { nesnd_per_rep_valid = { SLOT = $SLOT$ } }
+        if = {
+            limit = { NOT = { is_target_in_variable_list = { name = nesnd_per_rep_$SLOT$_portrait target = var:nesnd_per_rep_$SLOT$ } } }
+            clear_variable_list = nesnd_per_rep_$SLOT$_portrait
+            add_to_variable_list = { name = nesnd_per_rep_$SLOT$_portrait target = var:nesnd_per_rep_$SLOT$ }
+        }
+    }
+    else_if = {
+        limit = { has_variable_list = nesnd_per_rep_$SLOT$_portrait }
+        clear_variable_list = nesnd_per_rep_$SLOT$_portrait
+    }
+}
+
+# 代表人物：在任者去世或离国时，按链条接续；链条用尽或下一位尚未出道时，生成同宗教的继任者。
+nesnd_per_rep_fill_shia = {
+    if = { limit = { NOT = { nesnd_per_rep_valid = { SLOT = shia } } }
+        remove_variable = nesnd_per_rep_shia
+        clear_saved_scope = nesnd_per_new_rep
+        if = { limit = { nesnd_per_rep_index_at_most = { SLOT = shia MAX_INDEX = 0 } game_date >= 1836.1.1 }
+            create_character = { template = nesnd_per_rep_shafti save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_shia_idx value = 1 }
+        }
+        else_if = { limit = { nesnd_per_rep_index_at_most = { SLOT = shia MAX_INDEX = 1 } game_date >= 1836.1.1 }
+            create_character = { template = nesnd_per_rep_ansari save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_shia_idx value = 2 }
+        }
+        else_if = { limit = { nesnd_per_rep_index_at_most = { SLOT = shia MAX_INDEX = 2 } game_date >= 1845.1.1 }
+            create_character = { template = nesnd_per_rep_shirazi save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_shia_idx value = 3 }
+        }
+        else_if = { limit = { nesnd_per_rep_index_at_most = { SLOT = shia MAX_INDEX = 3 } game_date >= 1870.1.1 }
+            create_character = { template = nesnd_per_rep_khorasani save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_shia_idx value = 4 }
+        }
+        else = {
+            create_character = {
+                culture = cu:persian
+                religion = rel:shiite
+                interest_group = ig_intelligentsia
+                ideology = ideology_traditionalist
+                age = 50
+                save_scope_as = nesnd_per_new_rep
+            }
+        }
+        if = { limit = { exists = scope:nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_shia value = scope:nesnd_per_new_rep }
+            # 标记代表人物：服装规则据此给教士服（gfx/portraits/portrait_modifiers/nesnd_per_faith_clothes.txt）。
+            scope:nesnd_per_new_rep = { set_variable = nesnd_per_faith_rep change_character_religion = rel:shiite }
+        }
+    }
+    nesnd_per_rep_sync_portrait = { SLOT = shia }
+}
+# 代表人物：在任者去世或离国时，按链条接续；链条用尽或下一位尚未出道时，生成同宗教的继任者。
+nesnd_per_rep_fill_sunni = {
+    if = { limit = { NOT = { nesnd_per_rep_valid = { SLOT = sunni } } }
+        remove_variable = nesnd_per_rep_sunni
+        clear_saved_scope = nesnd_per_new_rep
+        if = { limit = { nesnd_per_rep_index_at_most = { SLOT = sunni MAX_INDEX = 0 } game_date >= 1836.1.1 }
+            create_character = { template = nesnd_per_rep_mahmud_alusi save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_sunni_idx value = 1 }
+        }
+        else_if = { limit = { nesnd_per_rep_index_at_most = { SLOT = sunni MAX_INDEX = 1 } game_date >= 1850.1.1 }
+            create_character = { template = nesnd_per_rep_ubeydullah save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_sunni_idx value = 2 }
+        }
+        else_if = { limit = { nesnd_per_rep_index_at_most = { SLOT = sunni MAX_INDEX = 2 } game_date >= 1860.1.1 }
+            create_character = { template = nesnd_per_rep_numan_alusi save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_sunni_idx value = 3 }
+        }
+        else = {
+            create_character = {
+                culture = cu:kurdish
+                religion = rel:sunni
+                interest_group = ig_intelligentsia
+                ideology = ideology_traditionalist
+                age = 50
+                save_scope_as = nesnd_per_new_rep
+            }
+        }
+        if = { limit = { exists = scope:nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_sunni value = scope:nesnd_per_new_rep }
+            # 标记代表人物：服装规则据此给教士服（gfx/portraits/portrait_modifiers/nesnd_per_faith_clothes.txt）。
+            scope:nesnd_per_new_rep = { set_variable = nesnd_per_faith_rep change_character_religion = rel:sunni }
+        }
+    }
+    nesnd_per_rep_sync_portrait = { SLOT = sunni }
+}
+# 代表人物：在任者去世或离国时，按链条接续；链条用尽或下一位尚未出道时，生成同宗教的继任者。
+nesnd_per_rep_fill_buddhist = {
+    if = { limit = { NOT = { nesnd_per_rep_valid = { SLOT = buddhist } } }
+        remove_variable = nesnd_per_rep_buddhist
+        clear_saved_scope = nesnd_per_new_rep
+        if = { limit = { nesnd_per_rep_index_at_most = { SLOT = buddhist MAX_INDEX = 0 } game_date >= 1836.1.1 }
+            create_character = { template = nesnd_per_rep_fazhao save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_buddhist_idx value = 1 }
+        }
+        else_if = { limit = { nesnd_per_rep_index_at_most = { SLOT = buddhist MAX_INDEX = 1 } game_date >= 1840.1.1 }
+            create_character = { template = nesnd_per_rep_yuantong save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_buddhist_idx value = 2 }
+        }
+        else_if = { limit = { nesnd_per_rep_index_at_most = { SLOT = buddhist MAX_INDEX = 2 } game_date >= 1865.1.1 }
+            create_character = { template = nesnd_per_rep_zhicheng save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_buddhist_idx value = 3 }
+        }
+        else = {
+            create_character = {
+                culture = cu:ce_xiyu
+                religion = rel:mahayana
+                interest_group = ig_intelligentsia
+                ideology = ideology_traditionalist
+                age = 50
+                save_scope_as = nesnd_per_new_rep
+            }
+        }
+        if = { limit = { exists = scope:nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_buddhist value = scope:nesnd_per_new_rep }
+            # 标记代表人物：服装规则据此给教士服（gfx/portraits/portrait_modifiers/nesnd_per_faith_clothes.txt）。
+            scope:nesnd_per_new_rep = { set_variable = nesnd_per_faith_rep change_character_religion = rel:mahayana }
+        }
+    }
+    nesnd_per_rep_sync_portrait = { SLOT = buddhist }
+}
+# 天命说代表人物：三位自创西秦经师（待作者定名）（旧注释，实际情况需要核查），链尽生成老秦文化继任者。
+# 服装不另设：本 MOD 的 EACR 给本国政治人物明式朝服，正合儒士。
+nesnd_per_rep_fill_mandate = {
+    if = { limit = { NOT = { nesnd_per_rep_valid = { SLOT = mandate } } }
+        remove_variable = nesnd_per_rep_mandate
+        clear_saved_scope = nesnd_per_new_rep
+        if = { limit = { nesnd_per_rep_index_at_most = { SLOT = mandate MAX_INDEX = 0 } game_date >= 1836.1.1 }
+            create_character = { template = nesnd_per_rep_han_shouzheng save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_mandate_idx value = 1 }
+        }
+        else_if = { limit = { nesnd_per_rep_index_at_most = { SLOT = mandate MAX_INDEX = 1 } game_date >= 1845.1.1 }
+            create_character = { template = nesnd_per_rep_zhao_jingzhi save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_mandate_idx value = 2 }
+        }
+        else_if = { limit = { nesnd_per_rep_index_at_most = { SLOT = mandate MAX_INDEX = 2 } game_date >= 1865.1.1 }
+            create_character = { template = nesnd_per_rep_wang_mingde save_scope_as = nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_mandate_idx value = 3 }
+        }
+        else = {
+            create_character = {
+                culture = cu:ce_laoqin
+                religion = rel:kaimeng_confucianism
+                interest_group = ig_intelligentsia
+                ideology = ideology_traditionalist
+                age = 50
+                save_scope_as = nesnd_per_new_rep
+            }
+        }
+        if = { limit = { exists = scope:nesnd_per_new_rep }
+            set_variable = { name = nesnd_per_rep_mandate value = scope:nesnd_per_new_rep }
+            scope:nesnd_per_new_rep = { set_variable = nesnd_per_faith_rep change_character_religion = rel:kaimeng_confucianism }
+        }
+    }
+    nesnd_per_rep_sync_portrait = { SLOT = mandate }
+}
+# 年度复核只处理仍在本国的现任代表。旧档人物先转入知识分子，再核对本派信仰。
+nesnd_per_rep_keep_faith = {
+    if = { limit = { nesnd_per_rep_valid = { SLOT = $SLOT$ } }
+        var:nesnd_per_rep_$SLOT$ = {
+            if = { limit = { NOT = { interest_group = owner.ig:ig_intelligentsia } }
+                set_interest_group = owner.ig:ig_intelligentsia
+            }
+            if = { limit = { NOT = { religion = rel:$REL$ } } change_character_religion = rel:$REL$ }
+        }
+    }
+}
+nesnd_per_rep_fill_all = {
+    nesnd_per_rep_fill_shia = yes
+    nesnd_per_rep_fill_sunni = yes
+    # 天命说代表人物只在唐人执政时有；伊朗人上台后作废，界面该栏留空。
+    if = { limit = { nesnd_per_third_is_mandate = yes }
+        if = { limit = { nesnd_per_tang_regime = yes } nesnd_per_rep_fill_mandate = yes }
+    }
+    else = { nesnd_per_rep_fill_buddhist = yes }
+}
+
+# 唐人团结度：月度文化转换（中华统治者为正向，伊朗系统治者为反向）。
+nesnd_per_unity_effects = {
+    if = { limit = { has_variable = nesnd_per_unity }
+        if = { limit = { nesnd_per_ruler_counts_as_chinese = yes }
+            if = { limit = { var:nesnd_per_unity > 75 }
+                every_scope_state = {
+                    limit = { any_scope_pop = { has_pop_culture = ce_xiyu } }
+                    every_scope_pop = {
+                        limit = { nesnd_per_unity_convertible_pop = yes }
+                        change_pop_culture = { target = cu:ce_xiyu value = 0.001 }
+                    }
+                }
+                every_scope_state = {
+                    every_scope_pop = {
+                        limit = { has_pop_culture = ce_xiyu }
+                        change_pop_culture = { target = cu:ce_laoqin value = 0.0005 }
+                    }
+                }
+                # 选了天命说：入老秦者随老秦奉天命说。
+                if = { limit = { nesnd_per_third_is_mandate = yes }
+                    every_scope_state = {
+                        every_scope_pop = {
+                            limit = { has_pop_culture = ce_laoqin NOT = { has_pop_religion = kaimeng_confucianism } }
+                            change_pop_religion = { target = rel:kaimeng_confucianism value = 0.01 }
+                        }
+                    }
+                }
+            }
+        }
+        else = {
+            if = { limit = { var:nesnd_per_unity > 75 }
+                every_scope_state = {
+                    limit = { any_scope_pop = { nesnd_per_unity_iranian_target_pop = yes } }
+                    random_scope_pop = {
+                        limit = { nesnd_per_unity_iranian_target_pop = yes }
+                        culture = { save_temporary_scope_as = nesnd_per_unity_target_culture }
+                    }
+                    every_scope_pop = {
+                        limit = { has_pop_culture = ce_xiyu }
+                        change_pop_culture = { target = scope:nesnd_per_unity_target_culture value = 0.001 }
+                    }
+                }
+            }
+        }
+        nesnd_per_unity_settle_plan = yes
+    }
+    nesnd_per_unity_prepare_plan = yes
+}
+
+# Low cohesion: last month's draw (state, and for Chinese rulers the Iranian culture)
+# is executed here. The journal shows the same variables. Draw odds are unchanged (15%).
+nesnd_per_unity_settle_plan = {
+    if = { limit = { nesnd_per_unity_plan_valid = yes }
+        var:nesnd_per_next_state = { save_scope_as = nesnd_per_unity_state }
+        if = { limit = { var:nesnd_per_next_mode = 2 }
+            if = { limit = { exists = var:nesnd_per_next_culture }
+                var:nesnd_per_next_culture = { save_scope_as = nesnd_per_unity_planned_culture }
+            }
+            trigger_event = { id = nesnd_per_unity.1 popup = yes }
+        }
+        else = { trigger_event = { id = nesnd_per_unity.2 popup = yes } }
+    }
+}
+# Mode 0 = drawn, nothing happens. 2 = Chinese ruler, event 1. 4 = Iranian ruler, event 2.
+nesnd_per_unity_prepare_plan = {
+    nesnd_per_unity_clear_plan = yes
+    if = { limit = { nesnd_per_unity_live = yes has_variable = nesnd_per_unity }
+        if = { limit = { var:nesnd_per_unity < 40 }
+            set_variable = { name = nesnd_per_next_mode value = 0 }
+            save_scope_as = nesnd_per_plan_owner
+            if = { limit = { nesnd_per_ruler_counts_as_chinese = yes any_scope_state = { nesnd_per_unity_decay_state = yes } }
+                random_list = {
+                    85 = { }
+                    15 = {
+                        random_scope_state = {
+                            limit = { nesnd_per_unity_decay_state = yes }
+                            scope:nesnd_per_plan_owner = {
+                                set_variable = { name = nesnd_per_next_state value = prev }
+                                set_variable = { name = nesnd_per_next_mode value = 2 }
+                            }
+                            random_scope_pop = {
+                                limit = { nesnd_per_unity_iranian_target_pop = yes }
+                                scope:nesnd_per_plan_owner = { set_variable = { name = nesnd_per_next_culture value = prev.culture } }
+                            }
+                        }
+                    }
+                }
+            }
+            else_if = { limit = { nesnd_per_ruler_counts_as_chinese = no any_scope_state = { nesnd_per_unity_revival_state = yes } }
+                random_list = {
+                    85 = { }
+                    15 = {
+                        random_scope_state = {
+                            limit = { nesnd_per_unity_revival_state = yes }
+                            scope:nesnd_per_plan_owner = {
+                                set_variable = { name = nesnd_per_next_state value = prev }
+                                set_variable = { name = nesnd_per_next_mode value = 4 }
+                            }
+                        }
+                    }
+                }
+            }
+            clear_saved_scope = nesnd_per_plan_owner
+        }
+    }
+}
+nesnd_per_unity_clear_plan = {
+    if = { limit = { hidden_trigger = { has_variable = nesnd_per_next_mode } } remove_variable = nesnd_per_next_mode }
+    if = { limit = { hidden_trigger = { has_variable = nesnd_per_next_state } } remove_variable = nesnd_per_next_state }
+    if = { limit = { hidden_trigger = { has_variable = nesnd_per_next_culture } } remove_variable = nesnd_per_next_culture }
+}
+
+# nesnd_per_mines.txt
+# 唐衣大食：经济线「大食的矿冶」。
+
+# 阶段结束：本阶段的利权选择作废（下一阶段重新选）。
+nesnd_per_mines_stage_end = {
+    if = { limit = { has_variable = nesnd_per_concession } remove_variable = nesnd_per_concession }
+    if = { limit = { has_modifier = nesnd_per_concession_tang } remove_modifier = nesnd_per_concession_tang }
+}
+
+# 阶段奖励 10 年；「波斯之忧」≥ 70 时减半。MOD = nesnd_per_mines_boom / nesnd_per_steel_belt / nesnd_per_gulf_oil。
+nesnd_per_mines_reward = {
+    if = { limit = { nesnd_per_mines_reward_halved = yes } add_modifier = { name = $MOD$_half months = 120 } }
+    else = { add_modifier = { name = $MOD$ months = 120 } }
+}
+
+# 罢工事件的目标州：伊朗诸州中有矿场者，取人口最多。
+nesnd_per_mines_pick_mine_state = {
+    ordered_scope_state = {
+        limit = { nesnd_per_iranian_state = yes any_scope_building = { is_building_group = bg_mining } }
+        order_by = state_population
+        max = 1
+        save_scope_as = nesnd_per_mines_state
+    }
+}
+# 破坏事件的目标州：伊朗诸州中有铁路或油井者，取人口最多。
+nesnd_per_mines_pick_rail_state = {
+    ordered_scope_state = {
+        limit = {
+            nesnd_per_iranian_state = yes
+            any_scope_building = { OR = { is_building_type = building_railway is_building_type = building_oil_rig } }
+        }
+        order_by = state_population
+        max = 1
+        save_scope_as = nesnd_per_mines_state
+    }
+}
+
+# nesnd_per_resources.txt
+nesnd_per_resources_initialize = {
+    if = { limit = { NOT = { has_variable = nesnd_per_claim_points } } set_variable = { name = nesnd_per_claim_points value = 0 } }
+}
+nesnd_per_claim_sync = {
+    if = { limit = { has_journal_entry = nesnd_per_west_journal } je:nesnd_per_west_journal = { set_bar_progress = { name = nesnd_per_claim_resource_bar value = owner.nesnd_per_claim_points } } }
+    if = { limit = { has_journal_entry = nesnd_per_east_journal } je:nesnd_per_east_journal = { set_bar_progress = { name = nesnd_per_claim_resource_bar value = owner.nesnd_per_claim_points } } }
+}
+nesnd_per_claim_monthly = {
+    if = { limit = { nesnd_per_country = yes OR = { nesnd_per_west_eligible = yes nesnd_per_east_eligible = yes } }
+        nesnd_per_resources_initialize = yes
+        change_variable = { name = nesnd_per_claim_points add = nesnd_per_claim_delta }
+        clamp_variable = { name = nesnd_per_claim_points min = 0 max = 100 }
+        nesnd_per_claim_sync = yes
+    }
+}
+
+# nesnd_per_rising.txt
+# 唐衣大食：伊朗人起义、改朝换代或分裂、波斯人统治阶段。
+
+# 激化按钮（唐人实边、整肃清议）用过一次记一笔，十年后消去；两笔都在时起义打成内战。
+nesnd_per_provoke_mark = {
+    if = { limit = { has_variable = nesnd_per_provoke_1 } set_variable = { name = nesnd_per_provoke_2 years = 10 } }
+    else = { set_variable = { name = nesnd_per_provoke_1 years = 10 } }
+}
+
+# 主体文化去掉唐人名单中的全部文化。
+nesnd_per_drop_tang_cultures = {
+    if = { limit = { country_has_primary_culture = cu:ce_xiyu } remove_primary_culture = cu:ce_xiyu }
+    if = { limit = { country_has_primary_culture = cu:ce_sichuan } remove_primary_culture = cu:ce_sichuan }
+    if = { limit = { country_has_primary_culture = cu:ce_chu } remove_primary_culture = cu:ce_chu }
+    if = { limit = { country_has_primary_culture = cu:ce_wuu } remove_primary_culture = cu:ce_wuu }
+    if = { limit = { country_has_primary_culture = cu:ce_xinan } remove_primary_culture = cu:ce_xinan }
+    if = { limit = { country_has_primary_culture = cu:ce_liaodong } remove_primary_culture = cu:ce_liaodong }
+    if = { limit = { country_has_primary_culture = cu:ce_laoqin } remove_primary_culture = cu:ce_laoqin }
+    if = { limit = { country_has_primary_culture = cu:ce_xibei } remove_primary_culture = cu:ce_xibei }
+    if = { limit = { country_has_primary_culture = cu:yue } remove_primary_culture = cu:yue }
+    if = { limit = { country_has_primary_culture = cu:yi } remove_primary_culture = cu:yi }
+    if = { limit = { country_has_primary_culture = cu:zhuang } remove_primary_culture = cu:zhuang }
+    if = { limit = { country_has_primary_culture = cu:min } remove_primary_culture = cu:min }
+    if = { limit = { country_has_primary_culture = cu:hakka } remove_primary_culture = cu:hakka }
+    if = { limit = { country_has_primary_culture = cu:miao } remove_primary_culture = cu:miao }
+    if = { limit = { country_has_primary_culture = cu:han } remove_primary_culture = cu:han }
+    if = { limit = { country_has_primary_culture = cu:ce_zhonghua } remove_primary_culture = cu:ce_zhonghua }
+    if = { limit = { country_has_primary_culture = cu:manchu } remove_primary_culture = cu:manchu }
+    if = { limit = { NOT = { country_has_primary_culture = cu:persian } } add_primary_culture = cu:persian }
+}
+
+# 唐人统治阶段结束：讲堂与天命说代表人物作废，矛盾条清零，记下波斯人统治。
+nesnd_per_end_tang_stage = {
+    set_variable = nesnd_per_persian_rule
+    if = { limit = { has_variable = nesnd_per_mandate_halls } remove_variable = nesnd_per_mandate_halls }
+    if = { limit = { has_variable = nesnd_per_rep_mandate } remove_variable = nesnd_per_rep_mandate }
+    clear_variable_list = nesnd_per_rep_mandate_portrait
+    # 经济线：唐人时代的利权作废。
+    nesnd_per_mines_stage_end = yes
+    nesnd_per_tension_clear = yes
+}
+
+# 迎立沙阿：PER 改朝换代。恺加王子仍在国内则立他，否则另立一位波斯贵人。
+nesnd_per_shah_takeover = {
+    set_global_variable = nesnd_per_rising_done
+    clear_saved_scope = nesnd_per_new_shah
+    random_scope_character = {
+        limit = { has_template = per_mohammad_shah_qajar_template is_character_alive = yes }
+        save_scope_as = nesnd_per_new_shah
+    }
+    if = { limit = { NOT = { exists = scope:nesnd_per_new_shah } }
+        create_character = {
+            culture = cu:persian
+            religion = rel:shiite
+            interest_group = ig_landowners
+            ideology = ideology_royalist
+            age = 40
+            save_scope_as = nesnd_per_new_shah
+        }
+    }
+    scope:nesnd_per_new_shah = { set_character_as_ruler = yes }
+    if = { limit = { exists = heir heir = { nesnd_per_tang_character = yes } }
+        create_character = { heir = yes culture = cu:persian religion = rel:shiite age = 18 }
+    }
+    nesnd_per_drop_tang_cultures = yes
+    if = { limit = { NOT = { country_has_state_religion = rel:shiite } } set_state_religion = rel:shiite }
+    nesnd_per_sync_clergy_leader_faith = yes
+    if = { limit = { NOT = { has_social_hierarchy = default_social_hierarchy } } set_social_hierarchy = default_social_hierarchy }
+    add_modifier = { name = nesnd_per_new_dynasty months = 60 }
+    ig:ig_armed_forces ?= { add_modifier = { name = nesnd_per_tang_slighted months = 60 } }
+    ig:ig_devout ?= { add_modifier = { name = nesnd_per_ulama_pleased months = 36 } }
+    nesnd_per_end_tang_stage = yes
+}
+
+# 平叛：伊朗诸州另立伊朗（IRN）。内战还是独立战争，按 nesnd_per_rising_civil_war 判定。
+# 种子州：广义伊朗人过半的非首都州中人口最多者；没有则取任一非首都的伊朗州；再没有则改为迎立沙阿。
+nesnd_per_split = {
+    set_global_variable = nesnd_per_rising_done
+    set_variable = { name = nesnd_per_rising_cooldown years = 10 }
+    clear_saved_scope = nesnd_per_split_seed
+    ordered_scope_state = { limit = { nesnd_per_split_state = yes } order_by = state_population max = 1 save_scope_as = nesnd_per_split_seed }
+    if = { limit = { NOT = { exists = scope:nesnd_per_split_seed } }
+        ordered_scope_state = { limit = { nesnd_per_iranian_state = yes is_capital = no } order_by = state_population max = 1 save_scope_as = nesnd_per_split_seed }
+    }
+    if = { limit = { exists = scope:nesnd_per_split_seed NOT = { exists = c:IRN } }
+        create_country = {
+            tag = IRN
+            origin = root
+            state = scope:nesnd_per_split_seed
+            on_created = { nesnd_per_irn_setup = yes }
+        }
+        if = { limit = { exists = c:IRN }
+            every_scope_state = { limit = { nesnd_per_split_state = yes } set_state_owner = c:IRN }
+            c:IRN = {
+                if = { limit = { root = { nesnd_per_rising_civil_war = yes } } set_variable = nesnd_per_irn_civil }
+                else = { set_variable = nesnd_per_irn_independence }
+                trigger_event = { id = nesnd_per_rising.90 days = 1 popup = no }
+            }
+            nesnd_per_tension_clear = yes
+        }
+    }
+    else = { nesnd_per_shah_takeover = yes }
+}
+
+# 新伊朗国的开局设置（create_country 的 on_created）。
+nesnd_per_irn_setup = {
+    nesnd_per_drop_tang_cultures = yes
+    if = { limit = { NOT = { country_has_state_religion = rel:shiite } } set_state_religion = rel:shiite }
+    if = { limit = { NOT = { has_social_hierarchy = default_social_hierarchy } } set_social_hierarchy = default_social_hierarchy }
+    activate_law = law_type:law_monarchy
+    activate_law = law_type:law_autocracy
+    set_ruling_interest_groups = { ig_devout ig_landowners }
+    create_character = { culture = cu:persian religion = rel:shiite ruler = yes interest_group = ig_landowners ideology = ideology_royalist age = 35 }
+    add_modifier = { name = nesnd_per_rebel_zeal months = 60 }
+    add_technology_researched = line_infantry
+    add_technology_researched = artillery
+    set_variable = nesnd_per_irn_rebels
+    save_scope_as = nesnd_per_irn_scope
+    create_military_formation = {
+        name = nesnd_per_irn_army
+        type = army
+        hq_region = scope:nesnd_per_irn_scope.capital.region
+        combat_unit = { type = unit_type:combat_unit_type_line_infantry state_region = scope:nesnd_per_irn_scope.capital.state_region count = 12 }
+        combat_unit = { type = unit_type:combat_unit_type_cannon_artillery state_region = scope:nesnd_per_irn_scope.capital.state_region count = 3 }
+    }
+    create_character = { culture = cu:persian religion = rel:shiite is_general = yes interest_group = ig_armed_forces ideology = ideology_jingoist_leader }
+}
+
+# 起义战争（由伊朗的隐藏事件 nesnd_per_rising.90 在建国次日发起）。
+nesnd_per_rising_start_war = {
+    if = { limit = { exists = c:PER c:PER = { is_country_alive = yes } NOT = { has_war_with = c:PER } }
+        if = { limit = { has_variable = nesnd_per_irn_civil }
+            create_diplomatic_play = { type = dp_nesnd_per_civil target_country = c:PER war = yes }
+        }
+        else = {
+            save_scope_as = nesnd_per_irn_target
+            # The rebels' own demand: a play needs a demand on both sides.
+            c:PER = { create_diplomatic_play = { type = dp_nesnd_per_reconquest target_country = scope:nesnd_per_irn_target war = yes add_war_goal = { holder = scope:nesnd_per_irn_target target_country = c:PER type = humiliation } } }
+        }
+    }
+}
+
+# 沙阿的新朝：每次处置至多三位唐人人物（君主除外）。
+nesnd_per_court_expel = {
+    while = {
+        count = 3
+        limit = { exists = c:QE1 any_scope_character = { nesnd_per_tang_character = yes is_ruler_of_own_country = no } }
+        random_scope_character = {
+            limit = { nesnd_per_tang_character = yes is_ruler_of_own_country = no }
+            transfer_character = c:QE1
+        }
+    }
+}
+nesnd_per_court_exile = {
+    while = {
+        count = 3
+        limit = { any_scope_character = { nesnd_per_tang_character = yes is_ruler_of_own_country = no } }
+        random_scope_character = {
+            limit = { nesnd_per_tang_character = yes is_ruler_of_own_country = no }
+            exile_character = yes
+        }
+    }
+}
+nesnd_per_court_naturalize = {
+    while = {
+        count = 3
+        limit = { any_scope_character = { nesnd_per_tang_character = yes is_ruler_of_own_country = no } }
+        random_scope_character = {
+            limit = { nesnd_per_tang_character = yes is_ruler_of_own_country = no }
+            change_character_culture = cu:persian
+            change_character_religion = rel:shiite
+        }
+    }
+}
+
+# 沙阿的道路·北伐雪耻：取西秦与本国接壤、人口最多的一州，宣称并发起外交博弈。
+nesnd_per_north_launch = {
+    clear_saved_scope = nesnd_per_north_target
+    c:QE1 ?= {
+        ordered_scope_state = {
+            limit = { any_neighbouring_state = { owner = root } }
+            order_by = state_population
+            max = 1
+            save_scope_as = nesnd_per_north_target
+        }
+    }
+    if = { limit = { exists = scope:nesnd_per_north_target }
+        set_variable = { name = nesnd_per_road value = flag:north }
+        set_variable = { name = nesnd_per_north_target value = scope:nesnd_per_north_target.state_region }
+        set_variable = nesnd_per_north_war
+        scope:nesnd_per_north_target.state_region = { add_claim = root }
+        save_scope_as = nesnd_per_north_initiator
+        create_diplomatic_play = {
+            name = nesnd_per_north_play
+            type = dp_nesnd_per_north
+            target_country = c:QE1
+            target_state = scope:nesnd_per_north_target
+            escalation = 40
+            # The defender's own demand: a play needs a demand on both sides.
+            add_war_goal = { holder = c:QE1 target_country = scope:nesnd_per_north_initiator type = humiliation }
+        }
+    }
+}
+# 沙阿的道路·西进：宣称两河与海湾六个石油地区中别国的州。
+nesnd_per_west_launch = {
+    set_variable = { name = nesnd_per_road value = flag:west }
+    every_country = {
+        limit = { NOT = { this = root } any_scope_state = { nesnd_per_west_oil_state = yes } }
+        every_scope_state = {
+            limit = { nesnd_per_west_oil_state = yes }
+            state_region = { add_claim = root }
+        }
+    }
+}
+
+# nesnd_per_tension.txt
+nesnd_per_tension_init = {
+    if = { limit = { NOT = { has_variable = nesnd_per_tension } } set_variable = { name = nesnd_per_tension value = 20 } }
+    if = { limit = { NOT = { has_variable = nesnd_per_tension_months } } set_variable = { name = nesnd_per_tension_months value = 0 } }
+}
+# 唐人统治的开局设置：唐人等级制与唐律成文。
+nesnd_per_tang_setup = {
+    if = { limit = { nesnd_per_tang_regime = yes }
+        if = { limit = { NOT = { has_law = law_type:law_nesnd_per_hierarchy_abolished } }
+            # 开局只设一次「唐律成文」：法律组启用时引擎会先自动给一条。
+            if = { limit = { NOT = { has_variable = nesnd_per_tang_law_started } }
+                set_variable = nesnd_per_tang_law_started
+                if = { limit = { NOT = { has_law = law_type:law_nesnd_per_tang_codified } } activate_law = law_type:law_nesnd_per_tang_codified }
+            }
+            else_if = { limit = { game_date < 1836.3.1 NOT = { has_law = law_type:law_nesnd_per_tang_codified } }
+                activate_law = law_type:law_nesnd_per_tang_codified
+            }
+            if = { limit = { NOT = { has_social_hierarchy = nesnd_per_tang_hierarchy } } set_social_hierarchy = nesnd_per_tang_hierarchy }
+        }
+        # 第三教开局二选一（佛门或天命说）：开局问一次；中途接手或久未作答的按佛门。
+        if = { limit = { NOT = { has_variable = nesnd_per_third_chosen } }
+            if = { limit = { NOT = { has_variable = nesnd_per_third_asked } game_date < 1836.3.1 }
+                set_variable = nesnd_per_third_asked
+                trigger_event = { id = nesnd_per_faith.2 popup = yes }
+            }
+            else_if = { limit = { OR = { NOT = { has_variable = nesnd_per_third_asked } game_date >= 1836.6.1 } }
+                set_variable = nesnd_per_third_chosen
+            }
+        }
+    }
+    else_if = {
+        limit = {
+            nesnd_per_country = yes
+            OR = { has_variable = nesnd_per_tang_law_started has_variable = nesnd_per_persian_rule nesnd_per_has_tang_law = yes }
+            NOT = { has_law = law_type:law_nesnd_per_hierarchy_abolished }
+        }
+        if = { limit = {
+            OR = {
+                is_enacting_law = law_type:law_nesnd_per_tang_strict
+                is_enacting_law = law_type:law_nesnd_per_tang_codified
+                is_enacting_law = law_type:law_nesnd_per_tang_lenient
+                is_enacting_law = law_type:law_nesnd_per_hierarchy_abolished
+            }
+        } cancel_enactment = yes }
+        activate_law = law_type:law_nesnd_per_hierarchy_abolished
+        if = { limit = { is_player = yes has_law = law_type:law_nesnd_per_hierarchy_abolished NOT = { has_variable = nesnd_per_persian_rule } }
+            trigger_event = { id = nesnd_hierarchy_abolition.2 popup = yes }
+        }
+    }
+}
+nesnd_per_tension_clear = {
+    remove_variable = nesnd_per_tension
+    remove_variable = nesnd_per_tension_months
+    remove_variable = nesnd_per_tension_once_office
+    remove_variable = nesnd_per_tension_once_shrine
+    remove_variable = nesnd_per_tension_once_settle
+    remove_variable = nesnd_per_tension_once_purge
+    remove_variable = nesnd_per_tension_once_claim
+}

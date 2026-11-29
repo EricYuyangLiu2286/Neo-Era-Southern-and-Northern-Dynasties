@@ -1,0 +1,214 @@
+﻿# nesnd_per_faith.txt
+# 三教影响力（第三教为佛门或天命说，开局二选一）：每十万信众计 1 点 ×（宗教乘数 + 唐人文化加成）；国教 +6；代表人物在任 ×1.1。
+# 宗教乘数：什叶 0.8、逊尼 0.7、佛门 0.6；唐人文化（西域汉羌等，nesnd_per_tang_pop）每人另加 4。
+# 开局约 70/14/16（什叶/逊尼/佛门），至 1900 年约 75/11/15（faith_culture.py）。同一次人口遍历内计算，不增加遍历。
+nesnd_per_inf_shia = {
+    value = 0
+    every_scope_state = {
+        every_scope_pop = {
+            limit = { has_pop_religion = shiite }
+            add = {
+                value = total_size
+                if = { limit = { nesnd_per_tang_pop = yes } multiply = 4.8 }
+                else = { multiply = 0.8 }
+            }
+        }
+    }
+    divide = 100000
+    if = { limit = { country_has_state_religion = rel:shiite } add = 6 }
+    if = {
+        limit = { has_variable = nesnd_per_shrine_gifts }
+        add = { value = var:nesnd_per_shrine_gifts multiply = 2 max = 10 }
+    }
+    if = { limit = { nesnd_per_rep_valid = { SLOT = shia } } multiply = 1.1 }
+}
+nesnd_per_inf_sunni = {
+    value = 0
+    every_scope_state = {
+        every_scope_pop = {
+            limit = { has_pop_religion = sunni }
+            add = {
+                value = total_size
+                if = { limit = { nesnd_per_tang_pop = yes } multiply = 4.7 }
+                else = { multiply = 0.7 }
+            }
+        }
+    }
+    divide = 100000
+    if = { limit = { country_has_state_religion = rel:sunni } add = 6 }
+    if = { limit = { nesnd_per_rep_valid = { SLOT = sunni } } multiply = 1.1 }
+}
+nesnd_per_inf_buddhist = {
+    value = 0
+    every_scope_state = {
+        every_scope_pop = {
+            limit = { has_pop_religion = mahayana }
+            add = {
+                value = total_size
+                if = { limit = { nesnd_per_tang_pop = yes } multiply = 4.6 }
+                else = { multiply = 0.6 }
+            }
+        }
+    }
+    divide = 100000
+    if = { limit = { country_has_state_religion = rel:mahayana } add = 6 }
+    if = { limit = { nesnd_per_rep_valid = { SLOT = buddhist } } multiply = 1.1 }
+}
+# 天命说（开局选择替换佛门时启用）。开局无信众，靠与西秦的往来与讲堂起步，再靠传道得信众。
+# 西秦往来：未定路线 3、向西（朝贡伊犁）4、向东断交或与西秦交战 0；讲堂每座 0.6（向东时逐年荒废）。
+# 份额：放任约 3%→8%；积极建讲堂约 1865 年超过逊尼；1860 年立为国教约 1895 年前后居首（mandate_sim.py）。
+nesnd_per_inf_mandate = {
+    value = 0
+    every_scope_state = {
+        every_scope_pop = {
+            limit = { has_pop_religion = kaimeng_confucianism }
+            add = {
+                value = total_size
+                if = { limit = { nesnd_per_tang_pop = yes } multiply = 4.6 }
+                else = { multiply = 0.6 }
+            }
+        }
+    }
+    divide = 100000
+    if = { limit = { country_has_state_religion = rel:kaimeng_confucianism } add = 6 }
+    if = {
+        limit = { nesnd_per_qin_ties = yes }
+        if = { limit = { has_variable = nesnd_per_route_aid } add = 4 }
+        else = { add = 3 }
+    }
+    if = {
+        limit = { has_variable = nesnd_per_mandate_halls }
+        add = { value = var:nesnd_per_mandate_halls multiply = 0.6 }
+    }
+    if = { limit = { nesnd_per_rep_valid = { SLOT = mandate } nesnd_per_qin_ties = yes } multiply = 1.1 }
+}
+# 设讲堂的花费：国内生产总值的 1.5%。
+nesnd_per_hall_cost = {
+    value = gdp
+    multiply = 0.015
+}
+# State scope. 传道选州：唐人佛门 ×2 + 唐人什叶、逊尼；天命说为国教时另计非唐人什叶、逊尼 ×0.5。
+nesnd_per_preach_score = {
+    value = 0
+    every_scope_pop = {
+        limit = { nesnd_per_preach_tang_pop = yes }
+        add = {
+            value = total_size
+            if = { limit = { has_pop_religion = mahayana } multiply = 2 }
+        }
+    }
+    if = {
+        limit = { owner ?= { country_has_state_religion = rel:kaimeng_confucianism } }
+        every_scope_pop = {
+            limit = { nesnd_per_preach_other_pop = yes }
+            add = { value = total_size multiply = 0.5 }
+        }
+    }
+}
+# 转化条每月进度：0.5 + 1.5 ×（最高 − 次高）/ 最高。
+nesnd_per_faith_conv_speed = {
+    value = 0.5
+    if = {
+        limit = { has_variable = nesnd_per_inf_top_v has_variable = nesnd_per_inf_second_v var:nesnd_per_inf_top_v > 0 }
+        add = {
+            value = var:nesnd_per_inf_top_v
+            subtract = var:nesnd_per_inf_second_v
+            divide = var:nesnd_per_inf_top_v
+            multiply = 1.5
+        }
+    }
+}
+
+# 「唐人同心」日志预告的人数，与 nesnd_per_unity_effects 用同一组变量和比例。
+# 低团结：上月抽定的州，西域汉羌（或广义伊朗人）的 25%。
+nesnd_per_unity_next_size = {
+    value = 0
+    if = { limit = { nesnd_per_unity_plan_valid = yes }
+        if = { limit = { var:nesnd_per_next_mode = 2 }
+            var:nesnd_per_next_state = { add = { value = 0 every_scope_pop = { limit = { has_pop_culture = ce_xiyu } add = total_size } multiply = 0.25 } }
+        }
+        else = {
+            var:nesnd_per_next_state = { add = { value = 0 every_scope_pop = { limit = { nesnd_per_unity_iranian_target_pop = yes } add = total_size } multiply = 0.25 } }
+        }
+    }
+}
+# 高团结、中华统治者：有西域汉羌的州里，可转化人口的 0.1%。
+nesnd_per_unity_gain_size = {
+    value = 0
+    every_scope_state = {
+        limit = { any_scope_pop = { has_pop_culture = ce_xiyu } }
+        every_scope_pop = { limit = { nesnd_per_unity_convertible_pop = yes } add = total_size }
+    }
+    multiply = 0.001
+}
+# 高团结、中华统治者：西域汉羌的 0.05% 转为老秦。
+nesnd_per_unity_laoqin_size = {
+    value = 0
+    every_scope_state = { every_scope_pop = { limit = { has_pop_culture = ce_xiyu } add = total_size } }
+    multiply = 0.0005
+}
+# 高团结、伊朗系统治者：有广义伊朗人的州里，西域汉羌的 0.1%。
+nesnd_per_unity_loss_size = {
+    value = 0
+    every_scope_state = {
+        limit = { any_scope_pop = { nesnd_per_unity_iranian_target_pop = yes } }
+        every_scope_pop = { limit = { has_pop_culture = ce_xiyu } add = total_size }
+    }
+    multiply = 0.001
+}
+
+# nesnd_per_resources.txt
+nesnd_per_claim_points = { value = 0 if = { limit = { has_variable = nesnd_per_claim_points } value = var:nesnd_per_claim_points } }
+nesnd_per_army_position = {
+    value = 1
+    every_country = { limit = { is_country_alive = yes army_power_projection > prev.army_power_projection } add = 1 }
+}
+nesnd_per_claim_base = { value = 0.5 }
+nesnd_per_claim_rank = { value = 0 if = { limit = { OR = { country_rank >= rank_value:major_power country_rank = rank_value:unrecognized_major_power } } add = 0.5 } }
+nesnd_per_claim_economy = { value = 0 if = { limit = { gdp_ranking <= 30 } add = 0.5 } }
+nesnd_per_claim_army = { value = 0 if = { limit = { army_size >= 40 nesnd_per_army_position <= 30 } add = 0.5 } }
+nesnd_per_claim_reference = {
+    value = 0
+    if = { limit = { exists = c:QE1 }
+        if = { limit = { c:QE1 = { army_power_projection <= prev.army_power_projection } } add = 0.5 }
+    }
+    else_if = { limit = { exists = c:FRA }
+        if = { limit = { c:FRA = { army_power_projection <= prev.army_power_projection } } add = 0.5 }
+    }
+}
+nesnd_per_claim_pressure = { value = 0 if = { limit = { is_at_war = yes } add = -0.5 } if = { limit = { OR = { in_default = yes has_modifier = declared_bankruptcy } } add = -0.5 } }
+nesnd_per_claim_delta = { value = nesnd_per_claim_base add = nesnd_per_claim_rank add = nesnd_per_claim_economy add = nesnd_per_claim_army add = nesnd_per_claim_reference add = nesnd_per_claim_pressure }
+
+# nesnd_per_rising.txt
+# 唐衣大食。
+# State scope. 本州广义伊朗人所占比例（起义分裂时判定归属）。
+nesnd_per_state_iran_share = {
+    value = 0
+    every_scope_pop = { limit = { nesnd_per_iranian_pop = yes } add = total_size }
+    divide = { value = state_population min = 1 }
+}
+# 抚慰旧贵的花费：国内生产总值的 1%。
+nesnd_per_old_tang_cost = {
+    value = gdp
+    multiply = 0.01
+}
+# Country scope. 本国唐人人口所占比例。
+nesnd_per_tang_share = {
+    value = 0
+    every_scope_state = { every_scope_pop = { limit = { nesnd_per_tang_pop = yes } add = total_size } }
+    divide = { value = 0 every_scope_state = { add = state_population } min = 1 }
+}
+
+# nesnd_per_tension.txt
+# 「捐修圣陵」的国库支出：GDP 的 2%。
+nesnd_per_shrine_cost = { value = gdp multiply = 0.02 min = 10000 }
+# 广义伊朗人占全国人口的比例（失效判定与第③批起义判定共用）。
+nesnd_per_iran_share = {
+    value = 0
+    every_scope_state = { every_scope_pop = { limit = { nesnd_per_iranian_pop = yes } add = total_size } }
+    divide = {
+        value = 0
+        every_scope_state = { add = state_population }
+        min = 1
+    }
+}
