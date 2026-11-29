@@ -6,6 +6,8 @@
 
 [统一大势按月按名单结算](issues/02-unification-roster.md)
 
+[统一结算取消全球遍历](issues/03-unification-local-settlement.md)
+
 ## Notes
 
 [第一批](../monthly-load-batch1/map.md) · [第二批](../monthly-load-batch2/map.md)

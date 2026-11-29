@@ -76,6 +76,14 @@ def gen_triggers():
     out.append('\t}')
     out.append('}')
     out.append('')
+    # A qualified capital or landholding entrant can be found through its state owner.
+    out.extend(['nesnd_uni_has_qualified_owner = {', '\tOR = {'])
+    for target in ['sr:' + r for r in regions] + ['s:' + s for s in boundary]:
+        out.extend(['\t\t' + target + ' = {',
+                    '\t\t\tany_scope_state = {',
+                    '\t\t\t\towner ?= { nesnd_uni_qualified = yes }',
+                    '\t\t\t}', '\t\t}'])
+    out.extend(['\t}', '}', ''])
     out.append('# Country scope: at least one claimed region of the 95 is not yet held whole (QE1 keeps Gansu and Hexi claims).')
     out.append('nesnd_uni_has_fading_claim = {')
     out.append('\tOR = {')

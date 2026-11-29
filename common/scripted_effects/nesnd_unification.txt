@@ -7,44 +7,14 @@ nesnd_uni_enqueue_country = {
     }
 }
 
-# Country scope. Read territorial changes from this refresh; the bloc test sees earlier admissions.
-nesnd_uni_review_country = {
-    if = {
-        limit = {
-            is_target_in_local_variable_list = { name = nesnd_uni_join_eligible target = this }
-            nesnd_uni_bloc_follower = no
-        }
-        set_variable = nesnd_uni_joined
-    }
-    else_if = {
-        limit = { is_key_in_local_variable_map = { name = nesnd_uni_leaving target = this } }
-        remove_variable = nesnd_uni_joined
-    }
-	# 3. Involvement follows the qualified trigger.
-	if = {
-		limit = {
-			NOT = { is_involved_in_journal_entry = nesnd_uni_trend }
-			nesnd_uni_qualified = yes
-		}
-		scope:journal_entry ?= {
-			add_involved_country = prev
-		}
-	}
-	# Cleanup: countries holding unification modifiers that are not involved or are subjects.
-	if = {
-		limit = {
-			OR = {
-				has_modifier = nesnd_uni_order
-				has_modifier = nesnd_uni_tripod
-				has_modifier = nesnd_uni_standoff_power
-			}
-			OR = {
-				NOT = { is_involved_in_journal_entry = nesnd_uni_trend }
-				is_subject = yes
-			}
-		}
-		nesnd_uni_clear_country = yes
-	}
+nesnd_uni_clear_marks = {
+	remove_variable = nesnd_uni_held
+	remove_variable = nesnd_uni_head
+	remove_variable = nesnd_uni_map_lead
+	remove_variable = nesnd_uni_map_second
+	remove_variable = nesnd_uni_map_other
+	remove_variable = nesnd_uni_map_subject
+	remove_variable = nesnd_uni_map_ally
 }
 
 # State-region or strategic-region scope. Each split state contributes its owner.
@@ -60,52 +30,6 @@ nesnd_uni_collect_region_owners = {
 nesnd_uni_refresh = {
     clear_local_variable_map = nesnd_uni_month_countries
     clear_local_variable_list = nesnd_uni_month_roster
-	# 0. Clear last month's marks through the list (one-time global fallback for saves before the list existed).
-	if = {
-		limit = {
-			NOT = { has_global_variable = nesnd_uni_review_indexed }
-		}
-		every_country = {
-			limit = {
-				OR = {
-					has_variable = nesnd_uni_joined
-					has_modifier = nesnd_uni_order
-					has_modifier = nesnd_uni_tripod
-					has_modifier = nesnd_uni_standoff_power
-					has_variable = nesnd_uni_head
-					has_variable = nesnd_uni_held
-					has_variable = nesnd_uni_map_lead
-					has_variable = nesnd_uni_map_second
-					has_variable = nesnd_uni_map_other
-					has_variable = nesnd_uni_map_subject
-					has_variable = nesnd_uni_map_ally
-				}
-			}
-			nesnd_uni_enqueue_country = yes
-			remove_variable = nesnd_uni_head
-			remove_variable = nesnd_uni_held
-			remove_variable = nesnd_uni_map_lead
-			remove_variable = nesnd_uni_map_second
-			remove_variable = nesnd_uni_map_other
-			remove_variable = nesnd_uni_map_subject
-			remove_variable = nesnd_uni_map_ally
-		}
-		clear_global_variable_list = nesnd_uni_marked
-		set_global_variable = nesnd_uni_review_indexed
-	}
-	else = {
-		every_in_global_list = {
-			variable = nesnd_uni_marked
-			remove_variable = nesnd_uni_head
-			remove_variable = nesnd_uni_held
-			remove_variable = nesnd_uni_map_lead
-			remove_variable = nesnd_uni_map_second
-			remove_variable = nesnd_uni_map_other
-			remove_variable = nesnd_uni_map_subject
-			remove_variable = nesnd_uni_map_ally
-		}
-		clear_global_variable_list = nesnd_uni_marked
-	}
 	# BEGIN generated unification owner collection
 	sr:region_south_china = { nesnd_uni_collect_region_owners = yes }
 	sr:region_north_china = { nesnd_uni_collect_region_owners = yes }
@@ -147,76 +71,87 @@ nesnd_uni_refresh = {
             nesnd_uni_enqueue_country = yes
         }
     }
-    clear_local_variable_list = nesnd_uni_join_eligible
-    clear_local_variable_map = nesnd_uni_leaving
-    every_in_local_list = {
-        variable = nesnd_uni_month_roster
-        if = {
-            limit = { has_variable = nesnd_uni_joined }
-            if = {
-                limit = { nesnd_uni_capital_in_scope = no nesnd_uni_owns_three_regions = no }
-                add_to_local_variable_map = { name = nesnd_uni_leaving key = this value = 1 }
-            }
-        }
-        else_if = {
-            limit = {
-                NOT = { has_global_variable = nesnd_uni_declared }
-                is_ai = yes
-                is_subject = no
-                NOT = { is_country_type = decentralized }
-                nesnd_uni_capital_in_scope = no
-                nesnd_uni_owns_three_regions = yes
-            }
-            add_to_local_variable_list = { name = nesnd_uni_join_eligible target = this }
-        }
-    }
-    if = {
-        limit = {
-            OR = {
-                # A bloc leader's change can enable or block its member in the same pass.
-                any_in_local_list = {
-                    variable = nesnd_uni_join_eligible
-                    is_power_bloc_leader = no
-                    power_bloc ?= {
-                        power_bloc_leader ?= {
-                            is_subject = no
-                            NOT = { is_country_type = decentralized }
-                            OR = {
-                                is_target_in_local_variable_list = { name = nesnd_uni_join_eligible target = this }
-                                is_key_in_local_variable_map = { name = nesnd_uni_leaving target = this }
-                            }
-                        }
-                    }
-                }
-                # Keep native JE insertion order when several new participants arrive together.
-                any_in_local_list = {
-                    variable = nesnd_uni_month_roster
-                    count >= 2
-                    NOT = { is_involved_in_journal_entry = nesnd_uni_trend }
-                    NOT = { is_key_in_local_variable_map = { name = nesnd_uni_leaving target = this } }
-                    OR = {
-                        nesnd_uni_qualified = yes
-                        AND = {
-                            is_target_in_local_variable_list = { name = nesnd_uni_join_eligible target = this }
-                            nesnd_uni_bloc_follower = no
-                        }
-                    }
-                }
-            }
-        }
-        every_country = {
-            limit = { is_key_in_local_variable_map = { name = nesnd_uni_month_countries target = this } }
-            nesnd_uni_review_country = yes
-        }
-    }
-    else = {
-        every_in_local_list = {
-            variable = nesnd_uni_month_roster
-            nesnd_uni_review_country = yes
-        }
-    }
-    clear_local_variable_list = nesnd_uni_join_eligible
-    clear_local_variable_map = nesnd_uni_leaving
+	# Reset last month's assignments, including allies outside the 95 regions.
+	every_in_global_list = {
+		variable = nesnd_uni_marked
+		limit = {
+			NOT = { is_key_in_local_variable_map = { name = nesnd_uni_month_countries target = this } }
+		}
+		nesnd_uni_clear_marks = yes
+	}
+	clear_global_variable_list = nesnd_uni_marked
+
+	# Keep departing leaders qualified until this month's admissions have been settled.
+	every_in_local_list = {
+		variable = nesnd_uni_month_roster
+		nesnd_uni_clear_marks = yes
+		if = {
+			limit = { has_variable = nesnd_uni_joined }
+			if = {
+				limit = {
+					nesnd_uni_capital_in_scope = no
+					nesnd_uni_owns_three_regions = no
+				}
+				add_to_local_variable_list = { name = nesnd_uni_departures target = this }
+			}
+		}
+		else_if = {
+			limit = {
+				is_ai = yes
+				is_subject = no
+				NOT = { has_global_variable = nesnd_uni_declared }
+				NOT = { is_country_type = decentralized }
+				nesnd_uni_capital_in_scope = no
+				nesnd_uni_owns_three_regions = yes
+			}
+			if = {
+				limit = { is_power_bloc_leader = yes }
+				set_variable = nesnd_uni_joined
+			}
+			else = {
+				add_to_local_variable_list = { name = nesnd_uni_applicants target = this }
+			}
+		}
+	}
+	every_in_local_list = {
+		variable = nesnd_uni_applicants
+		limit = { nesnd_uni_bloc_follower = no }
+		set_variable = nesnd_uni_joined
+	}
+	every_in_local_list = {
+		variable = nesnd_uni_departures
+		remove_variable = nesnd_uni_joined
+	}
+	clear_local_variable_list = nesnd_uni_applicants
+	clear_local_variable_list = nesnd_uni_departures
+	every_in_local_list = {
+		variable = nesnd_uni_month_roster
+		# 3. Involvement follows the qualified trigger.
+		if = {
+			limit = {
+				NOT = { is_involved_in_journal_entry = nesnd_uni_trend }
+				nesnd_uni_qualified = yes
+			}
+			scope:journal_entry ?= {
+				add_involved_country = prev
+			}
+		}
+		# Cleanup: countries holding unification modifiers that are not involved or are subjects.
+		if = {
+			limit = {
+				OR = {
+					has_modifier = nesnd_uni_order
+					has_modifier = nesnd_uni_tripod
+					has_modifier = nesnd_uni_standoff_power
+				}
+				OR = {
+					NOT = { is_involved_in_journal_entry = nesnd_uni_trend }
+					is_subject = yes
+				}
+			}
+			nesnd_uni_clear_country = yes
+		}
+	}
 	scope:journal_entry ?= {
 		every_scope_je_involved = {
 			limit = {
@@ -566,11 +501,5 @@ nesnd_uni_clear_country = {
 	}
 	remove_variable = nesnd_uni_calm
 	remove_variable = nesnd_uni_mobilize
-	remove_variable = nesnd_uni_held
-	remove_variable = nesnd_uni_head
-	remove_variable = nesnd_uni_map_lead
-	remove_variable = nesnd_uni_map_second
-	remove_variable = nesnd_uni_map_other
-	remove_variable = nesnd_uni_map_subject
-	remove_variable = nesnd_uni_map_ally
+	nesnd_uni_clear_marks = yes
 }
