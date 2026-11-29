@@ -27,25 +27,27 @@
     }
 }
 
+# Close the current one-shot disposition; no automatic retry is queued.
+nesnd_japan_recovery_close_request = {
+    remove_variable = nesnd_japan_recovery_pending
+    remove_variable = nesnd_japan_recovery_queued
+}
 nesnd_japan_recovery_request = {
+    # The queued event owns this request until it finishes; do not unlock it early.
     if = {
-        limit = {
-            c:USM ?= this
-            is_country_alive = yes
-            has_variable = tag_WUU_var
-            has_variable = nesnd_japan_recovery_pending
-            NOT = {
-                has_global_variable = nesnd_japan_partitioned
+        limit = { NOT = { has_variable = nesnd_japan_recovery_queued } }
+        if = {
+            limit = {
+                c:USM ?= this
+                is_country_alive = yes
+                has_variable = tag_WUU_var
+                has_variable = nesnd_japan_recovery_pending
+                NOT = { has_global_variable = nesnd_japan_partitioned }
             }
-            hidden_trigger = { NOT = {
-                has_variable = nesnd_japan_recovery_queued
-            } }
+            set_variable = nesnd_japan_recovery_queued
+            trigger_event = { id = nesnd_japan_recovery.1 days = 1 }
         }
-        set_variable = nesnd_japan_recovery_queued
-        trigger_event = {
-            id = nesnd_japan_recovery.1
-            days = 1
-        }
+        else = { nesnd_japan_recovery_close_request = yes }
     }
 }
 
@@ -86,7 +88,7 @@ nesnd_japan_recovery_commit = {
             has_global_variable = nesnd_japan_partitioned
         }
         remove_variable = nesnd_japan_recovery_pending
-        remove_variable = nesnd_japan_recovery_blocked
+
     }
     if = {
         limit = {
@@ -270,22 +272,11 @@ nesnd_japan_recovery_commit = {
                 has_global_variable = nesnd_japan_partitioned
             }
             remove_variable = nesnd_japan_recovery_pending
-            remove_variable = nesnd_japan_recovery_blocked
+
         }
-        else = {
-            set_variable = nesnd_japan_recovery_blocked
-        }
+
     }
-    else_if = {
-        limit = {
-            c:USM ?= this
-            has_variable = nesnd_japan_recovery_pending
-            NOT = {
-                has_global_variable = nesnd_japan_partitioned
-            }
-        }
-        set_variable = nesnd_japan_recovery_blocked
-    }
+
 }
 
 nesnd_japan_register_annex_target = {
