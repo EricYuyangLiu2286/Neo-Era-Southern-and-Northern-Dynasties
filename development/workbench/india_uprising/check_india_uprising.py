@@ -72,8 +72,13 @@ assert "any_in_global_list = { variable = nesnd_india_uprising_active_regions al
 assert bootstrap.count("has_variable = nesnd_india_case_stage") == len(regions)
 assert "has_global_variable = nesnd_india_uprising_index_ready" in bootstrap
 assert "set_global_variable = nesnd_india_uprising_index_ready" in bootstrap
-assert re.findall(r"target = s:(STATE_\w+)", maintenance) == regions
-assert "every_in_global_list" not in maintenance and "ordered_in_global_list" not in maintenance
+assert re.findall(r"s:(STATE_\w+) = \{ has_variable = nesnd_india_case_stage \}", maintenance) == regions
+assert "ordered_in_global_list" not in maintenance
+assert "any_in_global_list = { variable = nesnd_india_uprising_active_regions count = 1 always = yes }" in maintenance
+assert "every_in_global_list = { variable = nesnd_india_uprising_active_regions save_scope_as = india_single_preparing_region }" in maintenance
+assert maintenance.count("every_in_global_list") == 1
+assert "scope:india_single_preparing_region = { nesnd_india_case_maintain_preparation = yes }" in maintenance
+assert "nesnd_india_case_maintain_preparation = yes" in block("common/scripted_effects/nesnd_india_princes.txt", "nesnd_india_case_maintain")
 assert "nesnd_india_uprising_register_case = yes" in block("common/scripted_effects/nesnd_india_princes.txt", "nesnd_india_case_start")
 assert "remove_list_global_variable = { name = nesnd_india_uprising_active_regions target = this }" in block("common/scripted_effects/nesnd_india_princes.txt", "nesnd_india_close_case")
 # Existing-save bootstrap and event-time insertion/removal preserve the old
@@ -256,7 +261,7 @@ assert "nesnd_india_uprising_land = yes" in block(
     "common/scripted_triggers/nesnd_india_princes.txt", "nesnd_india_colonial_state"
 )
 assert "nesnd_india_uprising_land = yes" in block(
-    "common/scripted_triggers/nesnd_small_states.txt", "nesnd_small_case_free"
+    "common/scripted_triggers/nesnd_small.txt", "nesnd_small_case_free"
 )
 assert "province = p:x" not in launch
 assert launch.count("state = scope:india_case_state") == 1

@@ -1106,36 +1106,80 @@ nesnd_reform_measure = {
         set_variable = { name = nesnd_reform_bad_months value = 0 }
         nesnd_reform_clear_local = yes
     }
-    set_variable = { name = nesnd_reform_native_unemployment value = 0 }
-
-    set_variable = { name = nesnd_reform_population value = nesnd_reform_population_sum }
-    set_variable = { name = nesnd_reform_workforce value = nesnd_reform_workforce_sum }
-    set_variable = { name = nesnd_reform_unemployment value = 1 }
-    set_variable = { name = nesnd_reform_access value = 0 }
-    set_variable = { name = nesnd_reform_sol value = 0 }
-    set_variable = { name = nesnd_reform_starving value = 1 }
-    if = { limit = { hidden_trigger = { var:nesnd_reform_population > 0 } }
-        set_variable = { name = nesnd_reform_native_unemployment value = { value = nesnd_reform_native_unemployment_sum divide = var:nesnd_reform_population } }
-        set_variable = { name = nesnd_reform_access value = { value = nesnd_reform_access_sum divide = var:nesnd_reform_population } }
-    }
-    if = { limit = { hidden_trigger = { var:nesnd_reform_workforce > 0 } }
-        set_variable = { name = nesnd_reform_unemployment value = { value = nesnd_reform_unemployment_sum divide = var:nesnd_reform_workforce } }
-        set_variable = { name = nesnd_reform_sol value = { value = nesnd_reform_sol_sum divide = var:nesnd_reform_workforce } }
-        set_variable = { name = nesnd_reform_starving value = { value = nesnd_reform_starving_sum divide = var:nesnd_reform_workforce } }
-    }
+    set_local_variable = { name = nesnd_land_sample_total_population value = 0 }
+    set_local_variable = { name = nesnd_land_sample_total_workforce value = 0 }
+    set_local_variable = { name = nesnd_land_sample_total_unemployed value = 0 }
+    set_local_variable = { name = nesnd_land_sample_total_sol value = 0 }
+    set_local_variable = { name = nesnd_land_sample_total_starving value = 0 }
+    set_local_variable = { name = nesnd_land_sample_total_access value = 0 }
+    set_local_variable = { name = nesnd_land_sample_total_neglected value = 0 }
     every_scope_state = {
         limit = { nesnd_reform_region = yes }
-        set_variable = { name = nesnd_reform_state_workforce value = nesnd_reform_state_workforce_sum }
-        set_variable = { name = nesnd_reform_state_unemployment value = 0 }
-        set_variable = { name = nesnd_reform_state_starving value = 0 }
-        set_variable = { name = nesnd_reform_state_severe value = 0 }
-        if = { limit = { hidden_trigger = { var:nesnd_reform_state_workforce > 0 } }
-            set_variable = { name = nesnd_reform_state_unemployment value = { value = nesnd_reform_state_unemployed_sum divide = var:nesnd_reform_state_workforce } }
-            set_variable = { name = nesnd_reform_state_starving value = { value = nesnd_reform_state_starving_sum divide = var:nesnd_reform_state_workforce } }
-            set_variable = { name = nesnd_reform_state_severe value = { value = nesnd_reform_state_severe_sum divide = var:nesnd_reform_state_workforce } }
+        change_local_variable = { name = nesnd_land_sample_total_population add = state_population }
+        change_local_variable = { name = nesnd_land_sample_total_access add = { value = state_population multiply = market_access } }
+        set_local_variable = { name = nesnd_land_sample_state_workforce value = 0 }
+        set_local_variable = { name = nesnd_land_sample_state_unemployed value = 0 }
+        set_local_variable = { name = nesnd_land_sample_state_starving value = 0 }
+        set_local_variable = { name = nesnd_land_sample_state_severe value = 0 }
+        every_scope_pop = {
+            change_local_variable = { name = nesnd_land_sample_state_workforce add = workforce }
+            change_local_variable = { name = nesnd_land_sample_total_sol add = { value = workforce multiply = standard_of_living } }
+            if = {
+                limit = { is_employed = no }
+                change_local_variable = { name = nesnd_land_sample_state_unemployed add = workforce }
+            }
+            if = {
+                limit = { is_in_starvation = yes }
+                change_local_variable = { name = nesnd_land_sample_state_starving add = workforce }
+                if = {
+                    limit = { is_in_severe_starvation = yes }
+                    change_local_variable = { name = nesnd_land_sample_state_severe add = workforce }
+                }
+            }
+        }
+        change_local_variable = { name = nesnd_land_sample_total_workforce add = local_var:nesnd_land_sample_state_workforce }
+        change_local_variable = { name = nesnd_land_sample_total_unemployed add = local_var:nesnd_land_sample_state_unemployed }
+        change_local_variable = { name = nesnd_land_sample_total_starving add = local_var:nesnd_land_sample_state_starving }
+        set_variable = { name = nesnd_reform_state_workforce value = local_var:nesnd_land_sample_state_workforce }
+        if = {
+            limit = { local_var:nesnd_land_sample_state_workforce > 0 }
+            change_local_variable = { name = nesnd_land_sample_state_unemployed divide = local_var:nesnd_land_sample_state_workforce }
+            change_local_variable = { name = nesnd_land_sample_state_starving divide = local_var:nesnd_land_sample_state_workforce }
+            change_local_variable = { name = nesnd_land_sample_state_severe divide = local_var:nesnd_land_sample_state_workforce }
+        }
+        set_variable = { name = nesnd_reform_state_unemployment value = local_var:nesnd_land_sample_state_unemployed }
+        set_variable = { name = nesnd_reform_state_starving value = local_var:nesnd_land_sample_state_starving }
+        set_variable = { name = nesnd_reform_state_severe value = local_var:nesnd_land_sample_state_severe }
+        if = {
+            limit = {
+                has_variable = nesnd_reform_deprivation_months
+                var:nesnd_reform_deprivation_months >= 6
+                nesnd_reform_deprived_at_sample = yes
+            }
+            change_local_variable = { name = nesnd_land_sample_total_neglected add = 1 }
         }
     }
-    set_variable = { name = nesnd_reform_neglected_regions value = nesnd_reform_neglected_region_count }
+    set_variable = { name = nesnd_reform_population value = local_var:nesnd_land_sample_total_population }
+    set_variable = { name = nesnd_reform_workforce value = local_var:nesnd_land_sample_total_workforce }
+    set_variable = { name = nesnd_reform_neglected_regions value = local_var:nesnd_land_sample_total_neglected }
+    if = {
+        limit = { var:nesnd_reform_population > 0 }
+        change_local_variable = { name = nesnd_land_sample_total_access divide = var:nesnd_reform_population }
+    }
+    set_variable = { name = nesnd_reform_access value = local_var:nesnd_land_sample_total_access }
+    if = {
+        limit = { local_var:nesnd_land_sample_total_workforce > 0 }
+        change_local_variable = { name = nesnd_land_sample_total_unemployed divide = local_var:nesnd_land_sample_total_workforce }
+        change_local_variable = { name = nesnd_land_sample_total_sol divide = local_var:nesnd_land_sample_total_workforce }
+        change_local_variable = { name = nesnd_land_sample_total_starving divide = local_var:nesnd_land_sample_total_workforce }
+    }
+    else = {
+        set_local_variable = { name = nesnd_land_sample_total_unemployed value = 1 }
+        set_local_variable = { name = nesnd_land_sample_total_starving value = 1 }
+    }
+    set_variable = { name = nesnd_reform_unemployment value = local_var:nesnd_land_sample_total_unemployed }
+    set_variable = { name = nesnd_reform_sol value = local_var:nesnd_land_sample_total_sol }
+    set_variable = { name = nesnd_reform_starving value = local_var:nesnd_land_sample_total_starving }
     set_variable = { name = nesnd_reform_current_cost value = nesnd_reform_investment_cost }
     set_variable = { name = nesnd_reform_current_review_cost value = nesnd_reform_review_cost }
 }
@@ -1180,6 +1224,7 @@ nesnd_reform_clear_local = {
     }
 }
 nesnd_reform_regional_monthly = {
+    set_local_variable = { name = nesnd_land_sample_total_neglected value = 0 }
     every_scope_state = {
         limit = { nesnd_reform_region = yes }
         if = { limit = { NOT = { has_variable = nesnd_reform_local_recent } }
@@ -1187,14 +1232,23 @@ nesnd_reform_regional_monthly = {
             set_variable = { name = nesnd_reform_deprivation_months value = 0 }
         }
         set_variable = { name = nesnd_reform_local_recent months = 2 }
-        if = { limit = { nesnd_reform_state_unemployment_rate > 0.10 turmoil > 0.25 }
+        set_local_variable = { name = nesnd_land_sample_state_unemployed value = 0 }
+        if = {
+            limit = { OR = { turmoil > 0.25 state_population >= 500000 } }
+            set_local_variable = { name = nesnd_land_sample_state_unemployed value = nesnd_reform_state_unemployment_rate }
+        }
+        if = { limit = { turmoil > 0.25 local_var:nesnd_land_sample_state_unemployed > 0.10 }
             change_variable = { name = nesnd_reform_local_bad_months add = 1 }
         } else = { set_variable = { name = nesnd_reform_local_bad_months value = 0 } }
-        if = { limit = { nesnd_reform_regional_deprivation = yes }
+        if = { limit = { nesnd_reform_deprived_at_sample = yes }
             change_variable = { name = nesnd_reform_deprivation_months add = 1 }
+            if = {
+                limit = { var:nesnd_reform_deprivation_months >= 6 }
+                change_local_variable = { name = nesnd_land_sample_total_neglected add = 1 }
+            }
         } else = { set_variable = { name = nesnd_reform_deprivation_months value = 0 } }
     }
-    set_variable = { name = nesnd_reform_neglected_regions value = nesnd_reform_neglected_region_count }
+    set_variable = { name = nesnd_reform_neglected_regions value = local_var:nesnd_land_sample_total_neglected }
 }
 
 # nesnd_cne_republic.txt

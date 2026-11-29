@@ -188,13 +188,22 @@ e += [
     "nesnd_india_uprising_global_maintain = {",
     "    nesnd_india_uprising_ensure_case_index = yes",
     "    if = { limit = { has_global_variable_list = nesnd_india_uprising_active_regions any_in_global_list = { variable = nesnd_india_uprising_active_regions always = yes } }",
-    "        # One dispatch in the original region order; never a 30-way scan per case.",
+    "        # Snapshot a sole preparation before its validation can remove the active-list entry.",
+    "        clear_saved_scope = india_single_preparing_region",
+    "        if = { limit = { any_in_global_list = { variable = nesnd_india_uprising_active_regions count = 1 always = yes } }",
+    "            every_in_global_list = { variable = nesnd_india_uprising_active_regions save_scope_as = india_single_preparing_region }",
+    "        }",
+    "        if = { limit = { exists = scope:india_single_preparing_region scope:india_single_preparing_region = { has_variable = nesnd_india_case_stage nesnd_india_case_stage_value <= 3 } }",
+    "            scope:india_single_preparing_region = { nesnd_india_case_maintain_preparation = yes }",
+    "        }",
+    "        else = {",
+    "        # Original region order; native case flags avoid 30 active-list membership searches.",
 ]
 e += [
-    f"        if = {{ limit = {{ is_target_in_global_variable_list = {{ name = nesnd_india_uprising_active_regions target = s:{s} }} }} s:{s} = {{ nesnd_india_uprising_maintain_region = {{ R = {s[6:].lower()} STATE = {s} }} }} }}"
+    f"        if = {{ limit = {{ s:{s} = {{ has_variable = nesnd_india_case_stage }} }} s:{s} = {{ nesnd_india_uprising_maintain_region = {{ R = {s[6:].lower()} STATE = {s} }} }} }}"
     for s in REGIONS
 ]
-e += ["    }"]
+e += ["        }", "    }"]
 e += ["}", "nesnd_india_uprising_transfer_cases = {"]
 e += [f"    s:{s} = {{ nesnd_india_migrate_commission_case = yes }}" for s in REGIONS]
 e += ["}"]
