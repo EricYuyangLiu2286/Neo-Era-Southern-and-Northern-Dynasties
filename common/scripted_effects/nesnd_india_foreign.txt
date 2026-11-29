@@ -59,7 +59,19 @@ nesnd_india_overseas_check_50_dir = {
             sr:$REGION$ = {
                 save_scope_as = india_overseas_region
             }
-            every_country = {
+            clear_variable_list = nesnd_india_overseas_warning_candidates
+            sr:$REGION$ = {
+                every_scope_state = {
+                    owner ?= {
+                        nesnd_india_overseas_add_warning_candidate = yes
+                        every_overlord_or_above = {
+                            nesnd_india_overseas_add_warning_candidate = yes
+                        }
+                    }
+                }
+            }
+            every_in_list = {
+                variable = nesnd_india_overseas_warning_candidates
                 limit = {
                     is_country_alive = yes
                     NOT = {
@@ -69,16 +81,6 @@ nesnd_india_overseas_check_50_dir = {
                         is_subject_of = scope:india_overseas_actor
                     }
                     country_rank >= rank_value:major_power
-                    OR = {
-                        any_scope_state = {
-                            region = sr:$REGION$
-                        }
-                        any_subject_or_below = {
-                            any_scope_state = {
-                                region = sr:$REGION$
-                            }
-                        }
-                    }
                     save_temporary_scope_as = india_overseas_power
                     NOT = {
                         scope:india_overseas_actor = {
@@ -102,6 +104,7 @@ nesnd_india_overseas_check_50_dir = {
                     popup = yes
                 }
             }
+            clear_variable_list = nesnd_india_overseas_warning_candidates
         }
     }
     else = {
@@ -111,14 +114,22 @@ nesnd_india_overseas_check_50_dir = {
 
 # One-time milestone "Indian Ocean Trade": three distinct directions with active FIR and tier >= 2.
 nesnd_india_overseas_check_milestone = {
+    # Once awarded, do not reevaluate the five regional treaty searches.
     if = {
         limit = {
-            nesnd_india_overseas_ocean_trade_ready = yes
+            NOT = {
+                has_variable = nesnd_india_ocean_trade
+            }
         }
-        set_variable = nesnd_india_ocean_trade
-        trigger_event = {
-            id = nesnd_india_overseas.7
-            popup = yes
+        if = {
+            limit = {
+                nesnd_india_overseas_ocean_trade_ready = yes
+            }
+            set_variable = nesnd_india_ocean_trade
+            trigger_event = {
+                id = nesnd_india_overseas.7
+                popup = yes
+            }
         }
     }
 }
@@ -142,11 +153,15 @@ nesnd_india_overseas_open_fir = {
 
 # Up to three regional countries in REGION, highest relations with us first.
 nesnd_india_overseas_pick_fir = {
-    save_scope_as = india_overseas_self
+    nesnd_india_overseas_collect_candidates = {
+        REGION = $REGION$
+    }
     clear_saved_scope = india_overseas_pick_1
     clear_saved_scope = india_overseas_pick_2
     clear_saved_scope = india_overseas_pick_3
-    ordered_country = {
+    # One stable ranking supplies all three candidates, including ties.
+    ordered_in_list = {
+        variable = nesnd_india_overseas_candidates
         limit = {
             nesnd_india_overseas_region_country = {
                 REGION = $REGION$
@@ -154,56 +169,29 @@ nesnd_india_overseas_pick_fir = {
             }
         }
         order_by = relations:root
-        position = 0
+        max = 3
         check_range_bounds = no
-        save_scope_as = india_overseas_pick_1
-    }
-    if = {
-        limit = {
-            any_country = {
-                nesnd_india_overseas_region_country = {
-                    REGION = $REGION$
-                    WHO = scope:india_overseas_self
-                }
-                count >= 2
-            }
-        }
-        ordered_country = {
+        if = {
             limit = {
-                nesnd_india_overseas_region_country = {
-                    REGION = $REGION$
-                    WHO = scope:india_overseas_self
+                NOT = {
+                    exists = scope:india_overseas_pick_1
                 }
             }
-            order_by = relations:root
-            position = 1
-            check_range_bounds = no
+            save_scope_as = india_overseas_pick_1
+        }
+        else_if = {
+            limit = {
+                NOT = {
+                    exists = scope:india_overseas_pick_2
+                }
+            }
             save_scope_as = india_overseas_pick_2
         }
-    }
-    if = {
-        limit = {
-            any_country = {
-                nesnd_india_overseas_region_country = {
-                    REGION = $REGION$
-                    WHO = scope:india_overseas_self
-                }
-                count >= 3
-            }
-        }
-        ordered_country = {
-            limit = {
-                nesnd_india_overseas_region_country = {
-                    REGION = $REGION$
-                    WHO = scope:india_overseas_self
-                }
-            }
-            order_by = relations:root
-            position = 2
-            check_range_bounds = no
+        else = {
             save_scope_as = india_overseas_pick_3
         }
     }
+    clear_variable_list = nesnd_india_overseas_candidates
 }
 
 # Deduct 50 dealings from the bar of scope:india_overseas_dir (1-5).
@@ -390,14 +378,18 @@ nesnd_india_overseas_open_claim = {
 
 # Up to three regional countries in REGION that hold an unclaimed state there, lowest relations with us first.
 nesnd_india_overseas_pick_claim = {
-    save_scope_as = india_overseas_self
+    nesnd_india_overseas_collect_candidates = {
+        REGION = $REGION$
+    }
     clear_saved_scope = india_overseas_pick_1
     clear_saved_scope = india_overseas_pick_2
     clear_saved_scope = india_overseas_pick_3
     clear_saved_scope = india_overseas_claim_state_1
     clear_saved_scope = india_overseas_claim_state_2
     clear_saved_scope = india_overseas_claim_state_3
-    ordered_country = {
+    # One stable ranking supplies all three candidates, including ties.
+    ordered_in_list = {
+        variable = nesnd_india_overseas_candidates
         limit = {
             nesnd_india_overseas_region_country = {
                 REGION = $REGION$
@@ -414,83 +406,25 @@ nesnd_india_overseas_pick_claim = {
             value = relations:root
             multiply = -1
         }
-        position = 0
+        max = 3
         check_range_bounds = no
-        save_scope_as = india_overseas_pick_1
-    }
-    if = {
-        limit = {
-            any_country = {
-                nesnd_india_overseas_region_country = {
-                    REGION = $REGION$
-                    WHO = scope:india_overseas_self
-                }
-                any_scope_state = {
-                    region = sr:$REGION$
-                    NOT = {
-                        has_claim_by = scope:india_overseas_self
-                    }
-                }
-                count >= 2
-            }
-        }
-        ordered_country = {
+        if = {
             limit = {
-                nesnd_india_overseas_region_country = {
-                    REGION = $REGION$
-                    WHO = scope:india_overseas_self
-                }
-                any_scope_state = {
-                    region = sr:$REGION$
-                    NOT = {
-                        has_claim_by = scope:india_overseas_self
-                    }
+                NOT = {
+                    exists = scope:india_overseas_pick_1
                 }
             }
-            order_by = {
-                value = relations:root
-                multiply = -1
+            save_scope_as = india_overseas_pick_1
+        }
+        else_if = {
+            limit = {
+                NOT = {
+                    exists = scope:india_overseas_pick_2
+                }
             }
-            position = 1
-            check_range_bounds = no
             save_scope_as = india_overseas_pick_2
         }
-    }
-    if = {
-        limit = {
-            any_country = {
-                nesnd_india_overseas_region_country = {
-                    REGION = $REGION$
-                    WHO = scope:india_overseas_self
-                }
-                any_scope_state = {
-                    region = sr:$REGION$
-                    NOT = {
-                        has_claim_by = scope:india_overseas_self
-                    }
-                }
-                count >= 3
-            }
-        }
-        ordered_country = {
-            limit = {
-                nesnd_india_overseas_region_country = {
-                    REGION = $REGION$
-                    WHO = scope:india_overseas_self
-                }
-                any_scope_state = {
-                    region = sr:$REGION$
-                    NOT = {
-                        has_claim_by = scope:india_overseas_self
-                    }
-                }
-            }
-            order_by = {
-                value = relations:root
-                multiply = -1
-            }
-            position = 2
-            check_range_bounds = no
+        else = {
             save_scope_as = india_overseas_pick_3
         }
     }
@@ -512,6 +446,7 @@ nesnd_india_overseas_pick_claim = {
             SAVE = india_overseas_claim_state_3
         }
     }
+    clear_variable_list = nesnd_india_overseas_candidates
 }
 
 # Target country scope; scope:india_overseas_self is the Indian country. Most populous unclaimed state in REGION.
@@ -654,13 +589,29 @@ nesnd_india_overseas_ai_monthly = {
 
 nesnd_india_overseas_ai_dir = {
     save_scope_as = india_overseas_self
+    # Build the local shortlist only when at least one action can be attempted.
+    if = {
+        limit = {
+            OR = {
+                AND = {
+                    nesnd_india_overseas_bar_$DIR$ >= 50
+                    gold_reserves >= nesnd_india_overseas_ai_reserve
+                }
+                nesnd_india_overseas_bar_$DIR$ >= 100
+            }
+        }
+        nesnd_india_overseas_collect_candidates = {
+            REGION = $REGION$
+        }
+    }
     if = {
         limit = {
             nesnd_india_overseas_bar_$DIR$ >= 50
             gold_reserves >= nesnd_india_overseas_ai_reserve
         }
         clear_saved_scope = india_overseas_ai_target
-        ordered_country = {
+        ordered_in_list = {
+            variable = nesnd_india_overseas_candidates
             limit = {
                 nesnd_india_overseas_region_country = {
                     REGION = $REGION$
@@ -702,7 +653,8 @@ nesnd_india_overseas_ai_dir = {
             chance = 20
             clear_saved_scope = india_overseas_ai_target
             clear_saved_scope = india_overseas_ai_state
-            ordered_country = {
+            ordered_in_list = {
+                variable = nesnd_india_overseas_candidates
                 limit = {
                     nesnd_india_overseas_region_country = {
                         REGION = $REGION$
@@ -745,6 +697,49 @@ nesnd_india_overseas_ai_dir = {
                     TARGET = scope:india_overseas_ai_target
                     STATE = scope:india_overseas_ai_state
                 }
+            }
+        }
+    }
+    clear_variable_list = nesnd_india_overseas_candidates
+}
+
+# Country scope. Rebuilt for each selection and cleared afterwards; no cross-action cache.
+nesnd_india_overseas_collect_candidates = {
+    clear_variable_list = nesnd_india_overseas_candidates
+    save_scope_as = india_overseas_self
+    sr:$REGION$ = {
+        every_scope_country = {
+            limit = {
+                nesnd_india_overseas_region_country = {
+                    REGION = $REGION$
+                    WHO = scope:india_overseas_self
+                }
+            }
+            scope:india_overseas_self = {
+                add_to_variable_list = {
+                    name = nesnd_india_overseas_candidates
+                    target = prev
+                }
+            }
+        }
+    }
+}
+
+nesnd_india_overseas_add_warning_candidate = {
+    save_scope_as = india_overseas_warning_candidate
+    scope:india_overseas_actor = {
+        if = {
+            limit = {
+                NOT = {
+                    is_target_in_variable_list = {
+                        name = nesnd_india_overseas_warning_candidates
+                        target = scope:india_overseas_warning_candidate
+                    }
+                }
+            }
+            add_to_variable_list = {
+                name = nesnd_india_overseas_warning_candidates
+                target = scope:india_overseas_warning_candidate
             }
         }
     }

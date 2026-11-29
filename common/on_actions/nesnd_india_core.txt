@@ -28,12 +28,12 @@ nesnd_india_country_pulse = {
 
 nesnd_india_initial_countries = {
     effect = {
-        every_country = {
-            limit = {
-                nesnd_india_needs_upkeep = yes
-            }
+        nesnd_india_identity_ensure_lists = yes
+        every_in_global_list = {
+            variable = nesnd_india_initial_upkeep
             nesnd_india_country_upkeep = yes
         }
+        clear_global_variable_list = nesnd_india_initial_upkeep
     }
 }
 
@@ -46,14 +46,22 @@ on_diplo_play_war_start = {
 
 nesnd_india_indep_open_armouries = {
     effect = {
-        every_country = {
-            limit = {
-                has_variable = nesnd_india_indep_stock
-                is_subject = yes
-                exists = overlord
-                has_war_with = overlord
+        nesnd_india_identity_ensure_lists = yes
+        if = {
+            limit = { has_global_variable_list = nesnd_india_armouries }
+            every_in_global_list = {
+                variable = nesnd_india_armouries
+                limit = {
+                    is_country_alive = yes
+                    has_variable = nesnd_india_indep_stock
+                    is_subject = yes
+                    exists = overlord
+                    has_war_with = overlord
+                }
+                add_to_list = india_armouries_to_open
             }
-            nesnd_india_indep_muster = yes
+            # Mustering removes the holder from the persistent list.
+            every_in_list = { list = india_armouries_to_open nesnd_india_indep_muster = yes }
         }
     }
 }
@@ -73,16 +81,10 @@ on_country_formed = {
 
 nesnd_india_recognition_check = {
     trigger = {
+        NOT = { has_variable = nesnd_india_recognition_fervor_done }
+        NOT = { is_country_type = unrecognized }
+        any_primary_culture = { nesnd_india_culture = yes }
         nesnd_india_country = yes
-        any_primary_culture = {
-            nesnd_india_culture = yes
-        }
-        NOT = {
-            is_country_type = unrecognized
-        }
-        NOT = {
-            has_variable = nesnd_india_recognition_fervor_done
-        }
     }
     effect = {
         nesnd_india_recognition_watch = yes
@@ -97,7 +99,7 @@ on_game_started_after_lobby = {
 
 nesnd_india_starting_economies = {
     effect = {
-        every_country = {
+        every_country_in_nesnd_india_contest = {
             limit = {
                 nesnd_india_capital_in_subcontinent = yes
             }
@@ -106,5 +108,39 @@ nesnd_india_starting_economies = {
                 months = 600
             }
         }
+    }
+}
+
+# Only the Mughal line has a worldwide direct-control threshold.
+on_monthly_pulse_country = {
+    on_actions = { nesnd_india_mughal_territory_month }
+}
+
+nesnd_india_mughal_territory_month = {
+    trigger = { nesnd_india_mughal_side = yes }
+    effect = { nesnd_india_contest_refresh_mughal_anywhere = yes }
+}
+
+# Bridge a new direct owner to the next monthly region snapshot.
+on_state_owner_change = {
+    on_actions = { nesnd_india_new_land_owner }
+}
+
+on_state_created = {
+    on_actions = { nesnd_india_new_land_owner }
+}
+
+nesnd_india_new_land_owner = {
+    trigger = {
+        nesnd_india_state = yes
+        owner ?= {
+            NOR = {
+                has_variable = nesnd_india_contest_direct_owner
+                has_variable = nesnd_india_recent_land
+            }
+        }
+    }
+    effect = {
+        owner = { set_variable = { name = nesnd_india_recent_land days = 40 } }
     }
 }

@@ -168,11 +168,33 @@ for i in range(1, 21):
     e.append(
         f"    else_if = {{ limit = {{ var:nesnd_india_case_tag ?= {i} }} nesnd_india_case_maintain = {{ R = $R$ STATE = $STATE$ TAG = IR{i} }} }}"
     )
-e += ["}", "nesnd_india_uprising_global_maintain = {"]
+e += ["}", "nesnd_india_uprising_register_case = {"]
 e += [
-    f"    s:{s} = {{ nesnd_india_uprising_maintain_region = {{ R = {s[6:].lower()} STATE = {s} }} }}"
+    "    if = { limit = { NOT = { is_target_in_global_variable_list = { name = nesnd_india_uprising_active_regions target = this } } } add_to_global_variable_list = { name = nesnd_india_uprising_active_regions target = this } }",
+    "}",
+    "# Bootstrap once, including saves whose existing cases predate the active index.",
+    "nesnd_india_uprising_ensure_case_index = {",
+    "    if = { limit = { NOT = { has_global_variable = nesnd_india_uprising_index_ready } }",
+    "        clear_global_variable_list = nesnd_india_uprising_active_regions",
+]
+e += [
+    f"        s:{s} = {{ if = {{ limit = {{ has_variable = nesnd_india_case_stage }} nesnd_india_uprising_register_case = yes }} }}"
     for s in REGIONS
 ]
+e += [
+    "        set_global_variable = nesnd_india_uprising_index_ready",
+    "    }",
+    "}",
+    "nesnd_india_uprising_global_maintain = {",
+    "    nesnd_india_uprising_ensure_case_index = yes",
+    "    if = { limit = { has_global_variable_list = nesnd_india_uprising_active_regions any_in_global_list = { variable = nesnd_india_uprising_active_regions always = yes } }",
+    "        # One dispatch in the original region order; never a 30-way scan per case.",
+]
+e += [
+    f"        if = {{ limit = {{ is_target_in_global_variable_list = {{ name = nesnd_india_uprising_active_regions target = s:{s} }} }} s:{s} = {{ nesnd_india_uprising_maintain_region = {{ R = {s[6:].lower()} STATE = {s} }} }} }}"
+    for s in REGIONS
+]
+e += ["    }"]
 e += ["}", "nesnd_india_uprising_transfer_cases = {"]
 e += [f"    s:{s} = {{ nesnd_india_migrate_commission_case = yes }}" for s in REGIONS]
 e += ["}"]

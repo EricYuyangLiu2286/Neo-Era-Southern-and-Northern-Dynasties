@@ -1,46 +1,12 @@
-﻿# Called by the global journal only. Province totals are temporary; region counts are shared by rivalry.
+﻿# One global scheduler refreshes caches before the engine re-evaluates involvement.
 nesnd_india_contest_refresh = {
     nesnd_india_contest_count = yes
-    every_country = {
-        remove_variable = nesnd_india_contest_outsider
-        remove_variable = nesnd_india_contest_native
-        if = {
-            limit = {
-                nesnd_india_contest_participant = yes
-            }
-            if = {
-                limit = {
-                    nesnd_india_capital_in_subcontinent = no
-                }
-                set_variable = nesnd_india_contest_outsider
-            }
-            else_if = {
-                limit = {
-                    nesnd_india_mughal_side = no
-                }
-                set_variable = nesnd_india_contest_native
-            }
-            if = {
-                limit = {
-                    NOT = {
-                        is_involved_in_journal_entry = nesnd_india_contest
-                    }
-                }
-                scope:journal_entry ?= {
-                    add_involved_country = prev
-                }
-            }
-        }
-    }
-    scope:journal_entry ?= {
-        every_scope_je_involved = {
-            limit = {
-                nesnd_india_contest_participant = no
-            }
-            scope:journal_entry = {
-                remove_involved_country = prev
-            }
-        }
+    nesnd_india_contest_sync_bar = yes
+}
+
+# Called by the global JE's immediate/monthly UI refresh, without another territory scan.
+nesnd_india_contest_sync_bar = {
+    global_var:nesnd_india_contest_journal ?= {
         set_bar_progress = {
             name = nesnd_india_contest_lead_bar
             value = 0
@@ -57,114 +23,399 @@ nesnd_india_contest_refresh = {
     }
 }
 
-# Reused after subjects become independent, so their invitations use their new realm's count.
-nesnd_india_contest_count = {
-    every_country = {
+# Clear the previous involvement snapshot. The supplement covers engine-list lag and a closed JE.
+nesnd_india_contest_clear_country_cache = {
+    if = {
+        limit = {
+            OR = {
+                has_variable = nesnd_india_contest_cached_participant
+                has_variable = nesnd_india_contest_cached_direct_regions
+                has_variable = nesnd_india_contest_direct_owner
+                has_variable = nesnd_india_contest_accounted
+                has_variable = nesnd_india_contest_outsider
+                has_variable = nesnd_india_contest_native
+            }
+        }
+        remove_variable = nesnd_india_contest_cached_participant
+        remove_variable = nesnd_india_contest_cached_direct_regions
+        remove_variable = nesnd_india_contest_direct_owner
+        remove_variable = nesnd_india_contest_accounted
+        remove_variable = nesnd_india_contest_outsider
+        remove_variable = nesnd_india_contest_native
+    }
+}
+
+# Country scope. Only actual regional owners and their highest overlords receive this mark.
+nesnd_india_contest_mark_participant = {
+    if = {
+        limit = {
+            NOT = {
+                has_variable = nesnd_india_contest_cached_participant
+            }
+        }
+        set_variable = nesnd_india_contest_cached_participant
+        add_to_global_variable_list = {
+            name = nesnd_india_contest_seen_countries
+            target = this
+        }
+    }
+}
+
+# Count each actual owner once, including zero-province state slices for participation.
+nesnd_india_contest_register_owner = {
+    if = {
+        limit = {
+            NOT = {
+                has_variable = nesnd_india_contest_direct_owner
+            }
+        }
+        set_variable = nesnd_india_contest_direct_owner
         set_variable = {
-            name = nesnd_india_contest_regions
+            name = nesnd_india_contest_cached_direct_regions
             value = 0
+        }
+        nesnd_india_contest_mark_participant = yes
+        top_overlord ?= {
+            nesnd_india_contest_mark_participant = yes
         }
         if = {
             limit = {
-                is_subject = yes
+                NOT = {
+                    is_country_type = decentralized
+                }
+                NOT = {
+                    OR = {
+                        global_var:nesnd_mug_france_power ?= this
+                        c:USM ?= this
+                        AND = {
+                            is_subject = yes
+                            exists = top_overlord
+                            OR = {
+                                global_var:nesnd_mug_france_power ?= top_overlord
+                                c:USM ?= top_overlord
+                            }
+                        }
+                        this.power_bloc ?= {
+                            global_var:nesnd_mug_france_power ?= this.power_bloc_leader
+                        }
+                        this.power_bloc ?= {
+                            c:USM ?= this.power_bloc_leader
+                        }
+                    }
+                }
             }
-            set_variable = {
-                name = nesnd_india_contest_head
-                value = top_overlord
-            }
-        }
-        else = {
-            set_variable = {
-                name = nesnd_india_contest_head
-                value = this
+            change_global_variable = {
+                name = nesnd_india_rivalry_unaligned_countries
+                add = 1
             }
         }
     }
-    every_state_region = {
+}
+
+# Engine members first, then newly discovered owners not yet in the engine list.
+nesnd_india_contest_account_participant = {
+    if = {
         limit = {
-            nesnd_india_subcontinent_region = yes
+            nesnd_india_contest_current_participant = yes
+            NOT = {
+                has_variable = nesnd_india_contest_accounted
+            }
         }
-        save_scope_as = india_region
-        remove_variable = nesnd_india_contest_controller
-        every_country = {
+        set_variable = nesnd_india_contest_accounted
+        # Capital-only members belong in the cleanup snapshot, not in the land-presence mark.
+        if = {
+            limit = {
+                NOT = {
+                    is_target_in_global_variable_list = {
+                        name = nesnd_india_contest_seen_countries
+                        target = this
+                    }
+                }
+            }
+            add_to_global_variable_list = {
+                name = nesnd_india_contest_seen_countries
+                target = this
+            }
+        }
+        if = {
             limit = {
                 is_subject = no
             }
-            set_variable = {
-                name = nesnd_india_contest_province_total
-                value = 0
+            change_global_variable = {
+                name = nesnd_india_contest_cached_independents
+                add = 1
             }
+        }
+        if = {
+            limit = {
+                nesnd_india_capital_in_subcontinent = no
+            }
+            set_variable = nesnd_india_contest_outsider
+        }
+        else_if = {
+            limit = {
+                nesnd_india_mughal_side = no
+            }
+            set_variable = nesnd_india_contest_native
+        }
+    }
+}
+
+nesnd_india_contest_rank_scoring_head = {
+    if = {
+        limit = {
+            is_subject = no
+            nesnd_india_contest_regions > 0
+            NOT = {
+                has_variable = nesnd_india_contest_ranked
+            }
+        }
+        set_variable = nesnd_india_contest_ranked
+        if = {
+            limit = {
+                nesnd_india_contest_regions > global_var:nesnd_india_contest_hegemon_highest
+            }
+            set_global_variable = {
+                name = nesnd_india_contest_hegemon_highest
+                value = nesnd_india_contest_regions
+            }
+            set_global_variable = {
+                name = nesnd_india_hegemon
+                value = this
+            }
+        }
+        else_if = {
+            limit = {
+                nesnd_india_contest_regions = global_var:nesnd_india_contest_hegemon_highest
+            }
+            remove_global_variable = nesnd_india_hegemon
+        }
+    }
+}
+
+# Region totals and direct-control counts share one bounded state traversal.
+nesnd_india_contest_count = {
+    global_var:nesnd_india_contest_journal ?= {
+        every_scope_je_involved = {
+            nesnd_india_contest_clear_country_cache = yes
+        }
+    }
+    every_in_global_list = {
+        variable = nesnd_india_contest_seen_countries
+        nesnd_india_contest_clear_country_cache = yes
+    }
+    clear_global_variable_list = nesnd_india_contest_seen_countries
+    every_in_global_list = {
+        variable = nesnd_india_contest_scoring_heads
+        remove_variable = nesnd_india_contest_cached_regions
+        remove_variable = nesnd_india_contest_ranked
+    }
+    clear_global_variable_list = nesnd_india_contest_scoring_heads
+    set_global_variable = {
+        name = nesnd_india_contest_cached_independents
+        value = 0
+    }
+    set_global_variable = {
+        name = nesnd_india_rivalry_unaligned_countries
+        value = 0
+    }
+    every_state_region_in_nesnd_india_contest = {
+        save_scope_as = india_region
+        remove_variable = nesnd_india_contest_controller
+        remove_variable = nesnd_india_contest_direct_controller
+        set_variable = {
+            name = nesnd_india_contest_direct_highest
+            value = 0
         }
         every_scope_state = {
             limit = {
                 exists = owner
             }
             save_scope_as = india_state
-            owner.var:nesnd_india_contest_head = {
-                change_variable = {
-                    name = nesnd_india_contest_province_total
-                    add = scope:india_state.nesnd_india_contest_provinces
-                }
+            owner = {
+                nesnd_india_contest_register_owner = yes
+                save_scope_as = india_region_head
             }
-        }
-        every_country = {
-            limit = {
-                is_subject = no
-                var:nesnd_india_contest_province_total > 0
+            owner.top_overlord ?= {
+                save_scope_as = india_region_head
             }
-            save_scope_as = india_candidate
             if = {
                 limit = {
-                    NOT = {
-                        any_country = {
-                            is_subject = no
-                            NOT = {
-                                this = scope:india_candidate
-                            }
-                            var:nesnd_india_contest_province_total >= scope:india_candidate.var:nesnd_india_contest_province_total
-                        }
-                    }
+                    num_provinces > scope:india_region.var:nesnd_india_contest_direct_highest
                 }
                 scope:india_region = {
                     set_variable = {
-                        name = nesnd_india_contest_controller
-                        value = scope:india_candidate
+                        name = nesnd_india_contest_direct_highest
+                        value = scope:india_state.num_provinces
+                    }
+                    set_variable = {
+                        name = nesnd_india_contest_direct_controller
+                        value = scope:india_state.owner
+                    }
+                }
+            }
+            else_if = {
+                limit = {
+                    num_provinces = scope:india_region.var:nesnd_india_contest_direct_highest
+                }
+                scope:india_region = {
+                    remove_variable = nesnd_india_contest_direct_controller
+                }
+            }
+            if = {
+                limit = {
+                    num_provinces > 0
+                }
+                scope:india_region_head = {
+                    if = {
+                        limit = {
+                            is_subject = no
+                        }
+                        if = {
+                            limit = {
+                                NOT = {
+                                    has_variable = nesnd_india_contest_local_provinces
+                                }
+                            }
+                            set_variable = {
+                                name = nesnd_india_contest_local_provinces
+                                value = 0
+                            }
+                            scope:india_region = {
+                                add_to_variable_list = {
+                                    name = nesnd_india_contest_local_heads
+                                    target = scope:india_region_head
+                                }
+                            }
+                        }
+                        change_variable = {
+                            name = nesnd_india_contest_local_provinces
+                            add = scope:india_state.num_provinces
+                        }
+                    }
+                }
+            }
+        }
+        var:nesnd_india_contest_direct_controller ?= {
+            change_variable = {
+                name = nesnd_india_contest_cached_direct_regions
+                add = 1
+            }
+        }
+        remove_variable = nesnd_india_contest_direct_highest
+        remove_variable = nesnd_india_contest_direct_controller
+        if = {
+            limit = {
+                has_variable_list = nesnd_india_contest_local_heads
+            }
+            set_variable = {
+                name = nesnd_india_contest_highest_total
+                value = 0
+            }
+            every_in_list = {
+                variable = nesnd_india_contest_local_heads
+                if = {
+                    limit = {
+                        var:nesnd_india_contest_local_provinces > scope:india_region.var:nesnd_india_contest_highest_total
+                    }
+                    scope:india_region = {
+                        set_variable = {
+                            name = nesnd_india_contest_highest_total
+                            value = prev.var:nesnd_india_contest_local_provinces
+                        }
+                        set_variable = {
+                            name = nesnd_india_contest_controller
+                            value = prev
+                        }
+                    }
+                }
+                else_if = {
+                    limit = {
+                        var:nesnd_india_contest_local_provinces = scope:india_region.var:nesnd_india_contest_highest_total
+                    }
+                    scope:india_region = {
+                        remove_variable = nesnd_india_contest_controller
+                    }
+                }
+                remove_variable = nesnd_india_contest_local_provinces
+            }
+            var:nesnd_india_contest_controller ?= {
+                if = {
+                    limit = {
+                        NOT = {
+                            has_variable = nesnd_india_contest_cached_regions
+                        }
+                    }
+                    set_variable = {
+                        name = nesnd_india_contest_cached_regions
+                        value = 0
+                    }
+                    add_to_global_variable_list = {
+                        name = nesnd_india_contest_scoring_heads
+                        target = this
                     }
                 }
                 change_variable = {
-                    name = nesnd_india_contest_regions
+                    name = nesnd_india_contest_cached_regions
                     add = 1
                 }
             }
+            clear_variable_list = nesnd_india_contest_local_heads
+            remove_variable = nesnd_india_contest_highest_total
         }
-    }
-    every_country = {
-        remove_variable = nesnd_india_contest_province_total
     }
     remove_global_variable = nesnd_india_hegemon
-    every_country = {
-        limit = {
-            is_subject = no
-            nesnd_india_contest_participant = yes
-            nesnd_india_contest_regions > 0
+    set_global_variable = {
+        name = nesnd_india_contest_hegemon_highest
+        value = 0
+    }
+    global_var:nesnd_india_contest_journal ?= {
+        every_scope_je_involved = {
+            nesnd_india_contest_account_participant = yes
+            nesnd_india_contest_rank_scoring_head = yes
         }
-        save_scope_as = india_candidate
+    }
+    every_in_global_list = {
+        variable = nesnd_india_contest_seen_countries
+        nesnd_india_contest_account_participant = yes
+    }
+    every_in_global_list = {
+        variable = nesnd_india_contest_scoring_heads
+        nesnd_india_contest_rank_scoring_head = yes
+    }
+    remove_global_variable = nesnd_india_contest_hegemon_highest
+    set_global_variable = nesnd_india_contest_cache_ready
+}
+
+# Country scope: invoked only by a Mughal candidate's own monthly pulse and identity initialization.
+nesnd_india_contest_refresh_mughal_anywhere = {
+    set_variable = {
+        name = nesnd_india_contest_cached_anywhere
+        value = 0
+    }
+    every_scope_state = {
+        limit = {
+            num_provinces > 0
+        }
+        save_scope_as = india_anywhere_state
         if = {
             limit = {
                 NOT = {
-                    any_country = {
-                        is_subject = no
-                        nesnd_india_contest_participant = yes
-                        NOT = {
-                            this = scope:india_candidate
+                    state_region = {
+                        any_scope_state = {
+                            NOT = {
+                                this = scope:india_anywhere_state
+                            }
+                            num_provinces >= scope:india_anywhere_state.num_provinces
                         }
-                        nesnd_india_contest_regions >= scope:india_candidate.nesnd_india_contest_regions
                     }
                 }
             }
-            set_global_variable = {
-                name = nesnd_india_hegemon
-                value = this
+            owner = {
+                change_variable = {
+                    name = nesnd_india_contest_cached_anywhere
+                    add = 1
+                }
             }
         }
     }
@@ -177,7 +428,7 @@ nesnd_india_contest_invite = {
             NOT = {
                 global_var:nesnd_india_contest_declared ?= this
             }
-            nesnd_india_contest_participant = yes
+            nesnd_india_contest_current_participant = yes
         }
         if = {
             limit = {
@@ -204,16 +455,7 @@ nesnd_india_contest_invite = {
         }
         else_if = {
             limit = {
-                OR = {
-                    any_scope_state = {
-                        nesnd_india_contest_land = yes
-                    }
-                    any_subject_or_below = {
-                        any_scope_state = {
-                            nesnd_india_contest_land = yes
-                        }
-                    }
-                }
+                has_variable = nesnd_india_contest_cached_participant
             }
             if = {
                 limit = {
@@ -239,71 +481,133 @@ nesnd_india_contest_invite = {
 
 # Release every nested subject first, then invite only countries with subcontinental land.
 nesnd_india_contest_release_subjects = {
+    save_scope_as = india_releasing_country
+    clear_variable_list = nesnd_india_contest_release_targets
     every_subject_or_below = {
-        set_variable = nesnd_india_contest_to_release
-    }
-    every_country = {
-        limit = {
-            has_variable = nesnd_india_contest_to_release
+        scope:india_releasing_country = {
+            add_to_variable_list = {
+                name = nesnd_india_contest_release_targets
+                target = prev
+            }
         }
+    }
+    nesnd_india_contest_release_saved_subjects = yes
+}
+
+# Snapshot subjects before make_independent mutates the hierarchy; no worldwide flag scans.
+nesnd_india_contest_release_land_subjects = {
+    save_scope_as = india_releasing_country
+    clear_variable_list = nesnd_india_contest_release_targets
+    every_subject_or_below = {
+        limit = {
+            any_scope_state = {
+                nesnd_india_contest_land = yes
+            }
+        }
+        scope:india_releasing_country = {
+            add_to_variable_list = {
+                name = nesnd_india_contest_release_targets
+                target = prev
+            }
+        }
+    }
+    nesnd_india_contest_release_saved_subjects = yes
+}
+
+# The same frozen list is used before and after the realm changes.
+nesnd_india_contest_release_saved_subjects = {
+    every_in_list = {
+        variable = nesnd_india_contest_release_targets
         make_independent = yes
     }
     nesnd_india_contest_count = yes
-    every_country = {
+    every_in_list = {
+        variable = nesnd_india_contest_release_targets
         limit = {
-            has_variable = nesnd_india_contest_to_release
-        }
-        remove_variable = nesnd_india_contest_to_release
-        if = {
-            limit = {
-                any_scope_state = {
-                    nesnd_india_contest_land = yes
-                }
+            any_scope_state = {
+                nesnd_india_contest_land = yes
             }
-            nesnd_india_contest_invite = yes
         }
+        nesnd_india_contest_invite = yes
     }
+    clear_variable_list = nesnd_india_contest_release_targets
 }
 
 # Culture scope variables are cleared before/after this one-off scan.
 nesnd_india_contest_primary_culture = {
     save_scope_as = india_winner
+    clear_variable_list = nesnd_india_contest_scanned_cultures
     set_variable = {
         name = nesnd_india_contest_largest_population
         value = 0
     }
-    every_state_region = {
-        limit = {
-            nesnd_india_subcontinent_region = yes
-        }
-        every_scope_state = {
+    # Accumulate each culture in the same state order as the former per-culture sum.
+    every_state_in_nesnd_india_contest = {
+        save_scope_as = india_culture_state
+        every_scope_culture = {
             limit = {
-                nesnd_india_contest_land = yes
+                NOT = {
+                    is_primary_culture_of = scope:india_winner
+                }
             }
-            every_scope_culture = {
+            save_scope_as = india_culture
+            if = {
                 limit = {
-                    NOT = {
-                        is_primary_culture_of = scope:india_winner
+                    scope:india_winner = {
+                        NOT = {
+                            is_target_in_variable_list = {
+                                name = nesnd_india_contest_scanned_cultures
+                                target = scope:india_culture
+                            }
+                        }
                     }
                 }
-                save_scope_as = india_culture
+                set_variable = {
+                    name = nesnd_india_contest_culture_population_total
+                    value = 0
+                }
                 scope:india_winner = {
-                    if = {
-                        limit = {
-                            nesnd_india_contest_culture_population > var:nesnd_india_contest_largest_population
-                        }
-                        set_variable = {
-                            name = nesnd_india_contest_largest_population
-                            value = nesnd_india_contest_culture_population
-                        }
-                        set_variable = {
-                            name = nesnd_india_contest_largest_culture
-                            value = scope:india_culture
-                        }
+                    add_to_variable_list = {
+                        name = nesnd_india_contest_scanned_cultures
+                        target = scope:india_culture
                     }
+                }
+            }
+            scope:india_culture_state = {
+                save_scope_value_as = {
+                    name = india_state_culture_population
+                    value = {
+                        value = "culture_percent_state(scope:india_culture)"
+                        multiply = state_population
+                    }
+                }
+            }
+            change_variable = {
+                name = nesnd_india_contest_culture_population_total
+                add = scope:india_state_culture_population
+            }
+        }
+    }
+    # Insertion order preserves the original first-encounter winner when population totals tie.
+    every_in_list = {
+        variable = nesnd_india_contest_scanned_cultures
+        save_scope_as = india_culture
+        scope:india_winner = {
+            if = {
+                limit = {
+                    scope:india_culture.var:nesnd_india_contest_culture_population_total > var:nesnd_india_contest_largest_population
+                }
+                set_variable = {
+                    name = nesnd_india_contest_largest_population
+                    value = scope:india_culture.var:nesnd_india_contest_culture_population_total
+                }
+                set_variable = {
+                    name = nesnd_india_contest_largest_culture
+                    value = scope:india_culture
                 }
             }
         }
+        remove_variable = nesnd_india_contest_culture_population_total
     }
     if = {
         limit = {
@@ -311,6 +615,7 @@ nesnd_india_contest_primary_culture = {
         }
         add_primary_culture = var:nesnd_india_contest_largest_culture
     }
+    clear_variable_list = nesnd_india_contest_scanned_cultures
     remove_variable = nesnd_india_contest_largest_population
     remove_variable = nesnd_india_contest_largest_culture
 }

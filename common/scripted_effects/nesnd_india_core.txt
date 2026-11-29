@@ -75,7 +75,10 @@ nesnd_india_country_upkeep = {
     nesnd_india_diplomacy_maintenance = yes
     nesnd_india_project_maintenance = yes
     nesnd_india_union_pick_host = yes
-    nesnd_india_order_upkeep = yes
+    if = {
+        limit = { has_global_variable = nesnd_india_contest_cache_ready }
+        nesnd_india_order_upkeep = yes
+    }
     nesnd_mug_upkeep = yes
     nesnd_india_unified_watch = yes
 }
@@ -114,39 +117,25 @@ nesnd_india_unified_watch = {
 # country is no longer unrecognized, its largest Indian primary culture gains +5 fervor target for
 # ten years (days = 3650). Once only.
 nesnd_india_recognition_watch = {
+    set_variable = nesnd_india_recognition_fervor_done
+    clear_saved_scope = india_recognized_culture
+    ordered_primary_culture = {
+        limit = {
+            nesnd_india_culture = yes
+        }
+        order_by = "root.culture_percent_country(this)"
+        position = 0
+        check_range_bounds = no
+        save_scope_as = india_recognized_culture
+    }
     if = {
         limit = {
-            nesnd_india_country = yes
-            any_primary_culture = {
-                nesnd_india_culture = yes
-            }
-            NOT = {
-                is_country_type = unrecognized
-            }
-            NOT = {
-                has_variable = nesnd_india_recognition_fervor_done
-            }
+            exists = scope:india_recognized_culture
         }
-        set_variable = nesnd_india_recognition_fervor_done
-        clear_saved_scope = india_recognized_culture
-        ordered_primary_culture = {
-            limit = {
-                nesnd_india_culture = yes
-            }
-            order_by = "root.culture_percent_country(this)"
-            position = 0
-            check_range_bounds = no
-            save_scope_as = india_recognized_culture
-        }
-        if = {
-            limit = {
-                exists = scope:india_recognized_culture
-            }
-            add_fervor_target_modifier = {
-                culture = scope:india_recognized_culture
-                days = 3650
-                multiplier = 5
-            }
+        add_fervor_target_modifier = {
+            culture = scope:india_recognized_culture
+            days = 3650
+            multiplier = 5
         }
     }
 }
@@ -179,37 +168,22 @@ nesnd_india_indep_choose_movement = {
     overlord = {
         save_scope_as = indep_lord
         clear_saved_scope = indep_choice_1
+        clear_saved_scope = indep_choice_2
+        clear_saved_scope = indep_choice_3
         ordered_political_movement = {
             order_by = political_movement_$SUPPORT$_support
-            position = 0
+            max = 3
             check_range_bounds = no
-            save_scope_as = indep_choice_1
-        }
-        clear_saved_scope = indep_choice_2
-        if = {
-            limit = {
-                any_political_movement = {
-                    count >= 2
-                }
+            if = {
+                limit = { NOT = { exists = scope:indep_choice_1 } }
+                save_scope_as = indep_choice_1
             }
-            ordered_political_movement = {
-                order_by = political_movement_$SUPPORT$_support
-                position = 1
-                check_range_bounds = no
+            else_if = {
+                limit = { NOT = { exists = scope:indep_choice_2 } }
                 save_scope_as = indep_choice_2
             }
-        }
-        clear_saved_scope = indep_choice_3
-        if = {
-            limit = {
-                any_political_movement = {
-                    count >= 3
-                }
-            }
-            ordered_political_movement = {
-                order_by = political_movement_$SUPPORT$_support
-                position = 2
-                check_range_bounds = no
+            else_if = {
+                limit = { NOT = { exists = scope:indep_choice_3 } }
                 save_scope_as = indep_choice_3
             }
         }
@@ -370,6 +344,10 @@ nesnd_india_indep_store = {
             value = -30
         }
     }
+    if = {
+        limit = { NOT = { has_variable = nesnd_india_indep_stock } }
+        add_to_global_variable_list = { name = nesnd_india_armouries target = this }
+    }
     set_variable = {
         name = nesnd_india_indep_stock
         value = {
@@ -378,6 +356,11 @@ nesnd_india_indep_store = {
             max = 5
         }
     }
+}
+
+nesnd_india_indep_clear_stock = {
+    remove_variable = nesnd_india_indep_stock
+    remove_list_global_variable = { name = nesnd_india_armouries target = this }
 }
 
 nesnd_india_indep_discovery = {
@@ -413,7 +396,7 @@ nesnd_india_indep_investigate = {
                 }
             }
             else = {
-                remove_variable = nesnd_india_indep_stock
+                nesnd_india_indep_clear_stock = yes
             }
         }
     }
@@ -478,7 +461,7 @@ nesnd_india_indep_muster = {
                 COUNT = 40
             }
         }
-        remove_variable = nesnd_india_indep_stock
+        nesnd_india_indep_clear_stock = yes
     }
 }
 
@@ -555,9 +538,8 @@ nesnd_india_indep_watch = {
         months = 24
     }
     save_scope_as = indep_lord
-    every_subject_or_below = {
+    every_direct_subject = {
         limit = {
-            is_direct_subject_of = scope:indep_lord
             has_journal_entry = nesnd_india_indep
             nesnd_india_indep_stores > 0
         }
@@ -699,5 +681,22 @@ nesnd_india_indep_record_departure = {
     }
     hidden_effect = {
         post_notification = nesnd_india_departure_notice
+    }
+}
+
+# Seed outstanding records in the same pass that initializes the identity lists.
+nesnd_india_index_legacy_records = {
+    if = {
+        limit = {
+            has_variable = nesnd_india_indep_stock
+            NOT = { is_target_in_global_variable_list = { name = nesnd_india_armouries target = this } }
+        }
+        add_to_global_variable_list = { name = nesnd_india_armouries target = this }
+    }
+    var:nesnd_mug_council_invite ?= {
+        if = {
+            limit = { NOT = { is_target_in_variable_list = { name = nesnd_mug_council_guests target = prev } } }
+            add_to_variable_list = { name = nesnd_mug_council_guests target = prev }
+        }
     }
 }

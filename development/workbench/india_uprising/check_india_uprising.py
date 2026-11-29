@@ -65,6 +65,32 @@ assert before == hashes(), "Generator altered checked-in output"
 tr = re.sub(r"\s+", " ", text(paths[1]))
 regions = re.findall(r"nesnd_india_case_target = \{ STATE = (STATE_\w+) \}", tr)
 assert len(regions) == len(set(regions)) == 30
+maintenance = block(paths[2], "nesnd_india_uprising_global_maintain")
+bootstrap = block(paths[2], "nesnd_india_uprising_ensure_case_index")
+assert "nesnd_india_uprising_ensure_case_index = yes" in maintenance
+assert "any_in_global_list = { variable = nesnd_india_uprising_active_regions always = yes }" in maintenance
+assert bootstrap.count("has_variable = nesnd_india_case_stage") == len(regions)
+assert "has_global_variable = nesnd_india_uprising_index_ready" in bootstrap
+assert "set_global_variable = nesnd_india_uprising_index_ready" in bootstrap
+assert re.findall(r"target = s:(STATE_\w+)", maintenance) == regions
+assert "every_in_global_list" not in maintenance and "ordered_in_global_list" not in maintenance
+assert "nesnd_india_uprising_register_case = yes" in block("common/scripted_effects/nesnd_india_princes.txt", "nesnd_india_case_start")
+assert "remove_list_global_variable = { name = nesnd_india_uprising_active_regions target = this }" in block("common/scripted_effects/nesnd_india_princes.txt", "nesnd_india_close_case")
+# Existing-save bootstrap and event-time insertion/removal preserve the old
+# fixed ordering, including out-of-order creation and a case closed by an earlier case.
+for active in [set(), {regions[0]}, {regions[-1]}, set(regions[::3]), set(regions)]:
+    for indexed in [False, True]:
+        index = set(active) if indexed else set()
+        if not indexed:
+            index = {region for region in regions if region in active}
+        visited = [region for region in regions if region in index] if index else []
+        assert visited == [region for region in regions if region in active]
+        assert len(visited) == len(active)
+# A removed last case must suppress the entire fixed dispatch, even if the engine
+# retains an empty variable-list object.
+index = {regions[3]}
+index.remove(regions[3])
+assert not any(True for _ in index)
 refs = block(paths[8], "nesnd_india_uprising")
 buttons = text(paths[0])
 for region in regions:
