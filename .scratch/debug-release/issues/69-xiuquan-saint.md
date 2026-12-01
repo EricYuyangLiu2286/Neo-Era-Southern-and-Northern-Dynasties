@@ -17,7 +17,7 @@ Evidence: [报告目录](<D:/Users/Eric Liu/Documents/Paradox Interactive/Victor
 
 ## 改了什么
 - 新增 `common/history/global/nesnd_xiuquan.txt`：开局在明（USM）生成人物，置于高凉，开日志。
-- 新增 `common/journal_entries/nesnd_xiuquan.txt`：全局日志；每周对账（州失效补位、人物转籍、参与国）；每月满条皈依、25%换州、1894.1.1去世；唯一结局为去世后隐藏失效。
+- 新增 `common/journal_entries/nesnd_xiuquan.txt`：全局日志；每周核对（州失效补位、人物转籍、参与国）；每月满条皈依、25%换州、1894.1.1去世；唯一结局为去世后隐藏失效。
 - 新增 `scripted_buttons/`、`scripted_progress_bars/`、`scripted_effects/`、`scripted_triggers/`、`static_modifiers/`、`on_actions/` 下各一个 `nesnd_xiuquan.txt`：驱逐按钮、传教条（每月+20，交战+10）、到达效果、所在国判定、「秀全的药箱」（荒废度恢复+200%、死亡率−2%≈年增长+0.1个百分点）、去世向玩家发事件。
 - 新增 `common/character_roles/nesnd_xiuquan_roles.txt`（传教士，无任期、不当利益集团领袖）、`common/character_templates/nesnd_xiuquan.txt`、`common/dna_data/nesnd_hong_xiuquan.txt`（自定数值）。
 - 新增 `events/nesnd_xiuquan.txt`（追认圣徒，占位视频）、`gui/journal_entry_widgets/nesnd_xiuquan.gui`（人物像）、中英本地化各一份（28键）。

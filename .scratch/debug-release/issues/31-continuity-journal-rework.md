@@ -1,4 +1,4 @@
-# 31 续接总账与日志链重整任务登记
+# 31 续接任务清单与日志链重整任务登记
 
 Record: implementation
 Category: enhancement
@@ -19,7 +19,7 @@ Evidence: [计划61](<D:/Users/Eric Liu/Documents/Paradox Interactive/Victoria 3
 
 ## 剩余待实施
 
-法国古吉拉特与两邦直辖/舰队已由[任务46](46-english-gujarat.md)实施。日本新政实质选择已写入主 MOD，待作者复测。旧法国/意大利线路、编辑器仍由原任务跟踪，任务31总账仍 open。
+法国古吉拉特与两邦直辖/舰队已由[任务46](46-english-gujarat.md)实施。日本新政实质选择已写入主 MOD，待作者复测。旧法国/意大利线路、编辑器仍由原任务跟踪，任务31任务清单仍 open。
 
 ## 原始待实施登记（由上方交付更新覆盖）
 
