@@ -19,12 +19,9 @@ WORK 为 `D:/Users/Eric Liu/Documents/Paradox Interactive/Victoria 3/nesnd-workb
 
 ## 版本与审查对象
 
-每次明确主 MOD、编辑候选、冻结运行副本、测试存档四个对象及指纹，遵循 [增量编辑](<C:/Users/Eric Liu/.codex/skills/nesnd-victoria3/references/incremental-editing.md>)。
-GitHub 源码保存目标为 [私有仓库](https://github.com/EricYuyangLiu2286/Neo-Era-Southern-and-Northern-Dynasties)，本地源码仓库为 `WORK/projects/nesnd-repository`。GitHub Issues 尚未替代本地任务跟踪。Git命令在该工作副本执行。主MOD是独立加载目录，不把Git元数据混入MOD快照。
+MOD 源码的 Git 仓库在 `D:/Users/Eric Liu/Documents/Paradox Interactive/Victoria 3/nesnd-source`。在源目录执行 Git 命令，用 `git rev-parse --show-toplevel` 核对仓库根目录。远端为[项目 GitHub 仓库](https://github.com/EricYuyangLiu2286/Neo-Era-Southern-and-Northern-Dynasties)。游戏加载的 MOD 文件夹由部署脚本生成。提交与部署约定见[项目入口](../../AGENTS.md)，任务记录见[本地任务约定](issue-tracker.md)。
 
-已有真实 Git 历史时使用明确提交/分支做审查基点。尚无 Git 历史的快照用共同父候选和逐文件 SHA 差异，报告为快照审查。不要伪造提交、工作树或 merge-base。
-候选合并使用 [现有三方差分流程](<C:/Users/Eric Liu/.codex/skills/nesnd-victoria3/references/incremental-editing.md>)，先核父版本。冻结 F1 早于工程配置，整包镜像会回退 AGENTS 和删除 `docs/agents/`。合入时保留目标目录已有文档和后续工作。
-Git 保存、候选生成、实机验收和主 MOD 合入分别记录。用户要求先审合并清单时，最后一次批准针对具体候选、差异及验收结果。已授权阶段不反复请求同一许可。
+审查分支时，写明比较的基点和目标提交。审查没有 Git 历史的候选快照时，以共同父版本为基准，逐文件比较哈希和差异。需要合入候选时，把候选和正式源各自相对父版本的改动做三方比较，保留正式源后续修改。合入范围和目标分支按作者本次要求执行。
 
 ## 双层反馈与完成标准
 
@@ -33,14 +30,12 @@ Git 保存、候选生成、实机验收和主 MOD 合入分别记录。用户�
 
 游戏不能秒级、无头或单命令复现时，保留最小真实场景与观察入口，先查当前源码及已存失败证据，再安排集中引擎运行。不得用替身模型满足通用技能的测试门槛。同一失败信号前后对应同一行为。UI预览和自然运行分列。
 复用通过证据须核源 SHA、游戏版本、依赖、场景和受影响闭包。`STATIC_PASS`、`ENGINE_PARTIAL`、`ENGINE_PASS`含义见任务约定，进游戏或日志未新增均不独立等于验收。
-采用 [备份与发布](<C:/Users/Eric Liu/.codex/skills/nesnd-victoria3/references/backup-release.md>) 的 pre-change/candidate/checkpoint/accepted 状态。只有实际通过的覆盖范围才能写入验收记录。
+备份做法见[备份与版本](<C:/Users/Eric Liu/.codex/skills/nesnd-victoria3/references/verification.md#4-备份与版本>)。只有实际通过的覆盖范围才能写入验收记录。
 
 ## Jomini 审查边界
 
 重复键、scope 链和跨数据库文件有引擎语义。代码气味只作问题线索，不据此合并 `create_pop`、`option`、`modifier` 等有效重复块，也不为套用 OO/API/schema/CI 术语改造游戏脚本。
 审查分别回答：是否保留本项目硬约束。是否满足已批准设计和具体玩家行为。原版同形是来源证据，仍需区分工具差距、继承缺陷与未核验接口。不以全局忽略或改动经济权重清空告警。
-当前开发范围、未完成项和实际授权以 [执行索引](../../.scratch/debug-release/map.md) 为准。旧设定与计划仍在其原有资料中。
+该批调试任务的范围和未完成项见[执行索引](../../.scratch/debug-release/map.md)。旧设定与计划仍在其原有资料中。
 
 失败结果按用户已确认的设计判定。2026-11-01用户明确接受包括日本在内的玩家失国/GAME OVER。它不再是当前发布缺陷，也不自动授权续玩救援、强制转国或新剧情。调试重点是事件顺序、条件下可达的既定目标，以及难度和玩家行动空间的实际证据。设计已明确时直接查证实施，减少重复设计追问。
-
-2026-11-01最新授权：按 [检查与交付](<C:/Users/Eric Liu/.codex/skills/nesnd-victoria3/references/verification.md>)收口按钮报错，复用既有实测，正式包排除QA。已知问题修复并完成必要检查、独立备份后直接合入主MOD与主Git分支。此授权取代本轮此前的最终合并再次审批。
