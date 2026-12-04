@@ -97,6 +97,7 @@ nesnd_cne_take_respite = {
 # (b) 战争结束而帝国未被羞辱，共和军日志的失败结局吞并共和军（nesnd_cne_republic_defeat）。
 # 两条路径互斥；30 天的锁只防同一次结算重复弹出。
 nesnd_cne_republicans_defeated = {
+    if = { limit = { c:CNE ?= this } set_variable = nesnd_cne_republic_settled }
     if = { limit = { c:CNE ?= this NOT = { has_variable = nesnd_cne_republicans_beaten } }
         set_variable = { name = nesnd_cne_republicans_beaten days = 30 }
         trigger_event = { id = nesnd_cne_confidence.7 popup = yes }
@@ -819,7 +820,6 @@ nesnd_cne_programs_cleanup = {
 	}
 	remove_variable = nesnd_cne_programs_running
 	remove_variable = nesnd_cne_funding_pending
-	remove_variable = nesnd_cne_ai_started_camp
 	remove_variable = nesnd_cne_ai_recovery_wait
 	remove_variable = nesnd_cne_ai_camp_wait
 	if = { limit = { hidden_trigger = { has_variable_list = nesnd_cne_reform_officers } }
@@ -828,7 +828,6 @@ nesnd_cne_programs_cleanup = {
 	}
 }
 nesnd_cne_programs_maintenance = {
-	remove_variable = nesnd_cne_ai_started_camp
 	nesnd_cne_check_coup = yes
 	if = { limit = { nesnd_cne_programs_live = yes }
 		if = { limit = { hidden_trigger = { has_variable = nesnd_cne_camp_alxa_active } }
@@ -926,7 +925,7 @@ nesnd_cne_programs_maintenance = {
 			if = { limit = { NOT = { exists = s:STATE_OUTER_MANCHURIA.region_state:CNE } } nesnd_cne_camp_outer_manchuria_stop = yes }
 			else = {
 				every_scope_character = { limit = { is_character_alive = yes is_commander = yes NOT = { has_modifier = nesnd_cne_camp_outer_manchuria_officers } } nesnd_cne_register_officer = yes add_modifier = { name = nesnd_cne_camp_outer_manchuria_officers } }
-				if = { limit = { is_ai = yes s:STATE_OUTER_MANCHURIA.region_state:CNE = { turmoil > 0.30 } } nesnd_cne_camp_outer_manchuria_stop = yes }
+				if = { limit = { is_ai = yes OR = { s:STATE_OUTER_MANCHURIA.region_state:CNE ?= { turmoil > 0.30 } s:STATE_BOLI.region_state:CNE ?= { turmoil > 0.30 } } } nesnd_cne_camp_outer_manchuria_stop = yes }
 			}
 		}
 		if = { limit = { hidden_trigger = { has_variable = nesnd_cne_camp_shaanbei_active } }
@@ -1007,7 +1006,7 @@ nesnd_cne_programs_maintenance = {
 				# A new camp needs every commander at loyalty 40 or more. One camp costs commanders 1 loyalty directly
 				# and army commanders more through 1 army approval (define LOYALTY_FROM_IG_APPROVAL), so they stay above 25.
 				if = { limit = { ig:ig_armed_forces = { ig_approval > -5 } nesnd_cne_active_camp_count < 3 nesnd_cne_program_can_start = yes hidden_trigger = { NOT = { has_variable = nesnd_cne_ai_camp_wait } } NOT = { nesnd_cne_ai_coup_risk = { LOYALTY = 40 } } }
-					ordered_scope_state = { limit = { nesnd_cne_initial_reform_state = yes hidden_trigger = { NOT = { has_variable = nesnd_cne_camp_state_active } } turmoil <= 0.30 } order_by = state_population position = 0 check_range_bounds = no
+					ordered_scope_state = { limit = { nesnd_cne_initial_reform_state = yes hidden_trigger = { NOT = { has_variable = nesnd_cne_camp_state_active } } turmoil <= 0.30 NOT = { AND = { state_region = s:STATE_BOLI NOT = { exists = s:STATE_OUTER_MANCHURIA.region_state:CNE } } } } order_by = state_population position = 0 check_range_bounds = no
 						if = { limit = { state_region = s:STATE_ALXA } owner = { nesnd_cne_camp_alxa_start = yes } }
 						if = { limit = { state_region = s:STATE_AMUR } owner = { nesnd_cne_camp_amur_start = yes } }
 						if = { limit = { state_region = s:STATE_BEIJING } owner = { nesnd_cne_camp_beijing_start = yes } }
@@ -1412,7 +1411,6 @@ nesnd_cne_republic_defeat = {
                 NOT = { has_variable = nesnd_cne_republic_humbled_empire }
             }
             c:CNE = {
-                set_variable = nesnd_cne_republic_settled
                 annex_with_incorporation = prev
                 nesnd_cne_republicans_defeated = yes
             }
