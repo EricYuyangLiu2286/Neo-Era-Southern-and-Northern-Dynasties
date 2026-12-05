@@ -1,0 +1,1495 @@
+﻿# 来源：nesnd_ottoman_central_asia.txt
+# Ottoman B13 foreign-affairs journal: "Central Asia" (both constitutional and sultanic routes).
+# Non-event outcomes omit event_outcome_desc so effects display natively.
+
+nesnd_ottoman_central_asia = {
+    is_shown_when_inactive = {
+        NOT = { has_variable = nesnd_ottoman_external_open_cd }
+        nesnd_ottoman_ca_start_ready = yes
+        NOR = {
+            nesnd_ottoman_meso_fallback_due = yes
+            nesnd_ottoman_levant_fallback_due = yes
+            nesnd_ottoman_na_start_ready = yes
+        }
+    }
+    possible = { always = yes }
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_foreign_affairs
+    activation_description = { always = yes }
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+
+    scripted_button = nesnd_ottoman_fund_tribes
+    scripted_button = nesnd_ottoman_ca_protect
+    scripted_button = nesnd_ottoman_ca_compact
+
+    immediate = {
+        nesnd_ottoman_ca_pick_foe = yes
+        set_variable = {
+            name = nesnd_ottoman_external_open_cd
+            months = 6
+        }
+
+        set_variable = {
+            name = nesnd_ottoman_ca_deadline
+            months = 240
+        }
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            nesnd_ottoman_ca_update_dependent_months = yes
+            if = {
+                limit = {
+                    NOT = { has_global_variable = nesnd_ca_foe }
+                    any_country = {
+                        nesnd_ottoman_ca_foe_candidate = yes
+                    }
+                }
+                nesnd_ottoman_ca_pick_foe = yes
+            }
+            if = {
+                limit = {
+                    NOT = { has_variable = nesnd_ottoman_ca_had_client }
+                    any_country = {
+                        nesnd_ottoman_ca_client = yes
+                    }
+                }
+                set_variable = nesnd_ottoman_ca_had_client
+            }
+        }
+    }
+
+    # 1. Hidden invalidation (tag changed away from TUR).
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = nesnd_ottoman_ca_invalid_conclusion
+        trigger = {
+            NOT = { c:TUR ?= this }
+        }
+        effect = {
+            set_variable = nesnd_ottoman_ca_closed
+            nesnd_ottoman_ca_cleanup = yes
+        }
+    }
+
+    # 2. Lost autonomy (R13: unable to act abroad for 12 consecutive months; may reopen after 24-month cooldown).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_ca_dependent_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_ca_dependent_tt
+                has_variable = nesnd_ottoman_ca_dependent_months
+                var:nesnd_ottoman_ca_dependent_months >= 12
+            }
+        }
+        effect = {
+            if = {
+                limit = {
+                    NOT = { has_modifier = nesnd_ottoman_lost_autonomy }
+                }
+                add_modifier = {
+                    name = nesnd_ottoman_lost_autonomy
+                }
+            }
+            custom_tooltip = nesnd_ottoman_ca_reopen_cd_tt
+            hidden_effect = {
+                set_variable = {
+                    name = nesnd_ottoman_ca_reopen_cd
+                    months = 24
+                }
+                nesnd_ottoman_ca_cleanup = yes
+            }
+        }
+    }
+
+    # 3. Local states crushed (R10/F1: TUR previously had a client, no native state remains, TUR holds no state in region, and a foe candidate holds it).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_ca_lost_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_ca_lost_tt
+                has_variable = nesnd_ottoman_ca_had_client
+                NOT = {
+                    any_country = {
+                        nesnd_ottoman_ca_native = yes
+                    }
+                }
+                NOT = {
+                    any_scope_state = {
+                        nesnd_ottoman_ca_region_state = yes
+                    }
+                }
+                any_country = {
+                    nesnd_ottoman_ca_foe_candidate = yes
+                }
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_ca_lost_mod
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_ca_closed
+                nesnd_ottoman_ca_cleanup = yes
+            }
+        }
+    }
+
+    # 4. Patron of Central Asia (R10: at least two local Central Asian states are Ottoman subjects, or the region is secured with no non-Ottoman native states).
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ottoman_ca_won_conclusion
+        trigger = {
+            OR = {
+                custom_tooltip = {
+                    text = nesnd_ottoman_ca_won_tt
+                    nesnd_ottoman_ca_clients_enough = yes
+                }
+                custom_tooltip = {
+                    text = nesnd_ottoman_ca_region_secured_tt
+                    nesnd_ottoman_ca_region_secured = yes
+                }
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_ca_patron_mod
+            }
+            if = {
+                limit = {
+                    has_journal_entry = nesnd_ottoman_recovery
+                }
+                je:nesnd_ottoman_recovery ?= {
+                    add_progress = {
+                        name = nesnd_ottoman_enthusiasm_bar
+                        value = 20
+                    }
+                }
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_ca_closed
+                nesnd_ottoman_ca_cleanup = yes
+            }
+        }
+    }
+
+    # 5. Situation changed (R12: stored foe became invalid and TUR is not at war with it; does not trigger when no foe is stored).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_ca_changed_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_ca_changed_tt
+                nesnd_ottoman_ca_situation_changed = yes
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_ottoman_ca_reopen_cd_tt
+            hidden_effect = {
+                set_variable = {
+                    name = nesnd_ottoman_ca_reopen_cd
+                    months = 24
+                }
+                nesnd_ottoman_ca_cleanup = yes
+            }
+        }
+    }
+
+    # 6. Shelved (240-month deadline elapsed while not in a play or war with the foe; when no foe is stored, checks deadline alone).
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_ca_shelved_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_ca_timeout_tt
+                NOT = { has_variable = nesnd_ottoman_ca_deadline }
+                nesnd_ottoman_ca_play_in_progress = no
+                nesnd_ottoman_ca_at_war_with_foe = no
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_ca_shelved_mod
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_ca_closed
+                nesnd_ottoman_ca_cleanup = yes
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = {
+                    nesnd_ottoman_ca_at_war_with_foe = yes
+                }
+                desc = nesnd_ottoman_ca_status_war
+            }
+            triggered_desc = {
+                trigger = {
+                    nesnd_ottoman_ca_play_in_progress = yes
+                }
+                desc = nesnd_ottoman_ca_status_play
+            }
+            triggered_desc = {
+                trigger = {
+                    any_country = {
+                        nesnd_ottoman_ca_client = yes
+                    }
+                }
+                desc = nesnd_ottoman_ca_status_one_client
+            }
+            triggered_desc = {
+                trigger = {
+                    any_country = {
+                        nesnd_ottoman_ca_local = yes
+                    }
+                }
+                desc = nesnd_ottoman_ca_status_locals
+            }
+            desc = nesnd_ottoman_ca_status_none
+        }
+    }
+}
+# 来源：nesnd_ottoman_holy_cities.txt
+# Ottoman B11 foreign-affairs journal: "The Holy Cities" (both success and sultanic failure routes).
+# Non-event outcomes omit event_outcome_desc so effects display natively.
+
+nesnd_ottoman_holy_cities = {
+    is_shown_when_inactive = { nesnd_ottoman_holy_fallback_due = yes }
+    possible = { always = yes }
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_foreign_affairs
+    activation_description = { always = yes }
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+
+    scripted_button = nesnd_ottoman_holy_plan
+    scripted_button = nesnd_ottoman_holy_offer
+
+    immediate = {
+        nesnd_ottoman_holy_pick_foe = yes
+        set_variable = {
+            name = nesnd_ottoman_holy_deadline
+            months = 240
+        }
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            nesnd_ottoman_holy_update_dependent_months = yes
+        }
+    }
+
+    # 1. Hidden invalidation (tag changed away from TUR).
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = nesnd_ottoman_holy_invalid_conclusion
+        trigger = {
+            NOT = { c:TUR ?= this }
+        }
+        effect = {
+            if = {
+                limit = {
+                    has_variable = nesnd_ottoman_caliph_claimed
+                }
+                remove_variable = nesnd_ottoman_caliph_claimed
+            }
+            set_variable = nesnd_ottoman_holy_closed
+            nesnd_ottoman_holy_cleanup = yes
+        }
+    }
+
+    # 2. Lost autonomy (R13: unable to act abroad for 12 consecutive months; may reopen after 24-month cooldown).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_holy_dependent_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_holy_dependent_tt
+                has_variable = nesnd_ottoman_holy_dependent_months
+                var:nesnd_ottoman_holy_dependent_months >= 12
+            }
+        }
+        effect = {
+            if = {
+                limit = {
+                    NOT = { has_modifier = nesnd_ottoman_lost_autonomy }
+                }
+                add_modifier = {
+                    name = nesnd_ottoman_lost_autonomy
+                }
+            }
+            custom_tooltip = nesnd_ottoman_holy_reopen_cd_tt
+            hidden_effect = {
+                set_variable = {
+                    name = nesnd_ottoman_holy_reopen_cd
+                    months = 24
+                }
+                nesnd_ottoman_holy_cleanup = yes
+            }
+        }
+    }
+
+    # 3. Holy Cities secured (R10: all states in STATE_HEDJAZ held by TUR or its subjects).
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ottoman_holy_won_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_holy_won_tt
+                nesnd_ottoman_holds_holy_cities = yes
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_caliphate
+            }
+            if = {
+                limit = {
+                    has_journal_entry = nesnd_ottoman_recovery
+                }
+                je:nesnd_ottoman_recovery ?= {
+                    add_progress = {
+                        name = nesnd_ottoman_enthusiasm_bar
+                        value = 20
+                    }
+                }
+            }
+            hidden_effect = {
+                if = {
+                    limit = {
+                        has_variable = nesnd_ottoman_caliph_claimed
+                    }
+                    remove_variable = nesnd_ottoman_caliph_claimed
+                }
+                set_variable = nesnd_ottoman_holy_closed
+                nesnd_ottoman_holy_cleanup = yes
+            }
+        }
+    }
+
+    # 4. Situation changed (R12: foe no longer valid and not currently at war with it; may reopen after 24-month cooldown).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_holy_changed_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_holy_changed_tt
+                nesnd_ottoman_holy_situation_changed = yes
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_ottoman_holy_claims_kept_tt
+            custom_tooltip = nesnd_ottoman_holy_reopen_cd_tt
+            hidden_effect = {
+                set_variable = {
+                    name = nesnd_ottoman_holy_reopen_cd
+                    months = 24
+                }
+                nesnd_ottoman_holy_cleanup = yes
+            }
+        }
+    }
+
+    # 5. Holy Cities remain under a rival caliph on deadline (240-month deadline elapsed while not in a play or war with the foe).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_holy_rival_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_holy_rival_tt
+                NOT = { has_variable = nesnd_ottoman_holy_deadline }
+                nesnd_ottoman_holy_play_in_progress = no
+                nesnd_ottoman_holy_at_war_with_foe = no
+                nesnd_rival_caliph_holds_holy_cities = yes
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_holy_lost_mod
+            }
+            ig:ig_devout ?= {
+                add_modifier = {
+                    name = nesnd_ottoman_holy_devout_anger
+                    months = 120
+                }
+            }
+            hidden_effect = {
+                if = {
+                    limit = {
+                        has_variable = nesnd_ottoman_caliph_claimed
+                    }
+                    remove_variable = nesnd_ottoman_caliph_claimed
+                }
+                set_variable = nesnd_ottoman_holy_closed
+                nesnd_ottoman_holy_cleanup = yes
+            }
+        }
+    }
+
+    # 6. Holy Cities unrecovered (240-month deadline elapsed while not in a play or war with the foe, and not wholly held by a rival caliph).
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_holy_shelved_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_holy_timeout_tt
+                NOT = { has_variable = nesnd_ottoman_holy_deadline }
+                nesnd_ottoman_holy_play_in_progress = no
+                nesnd_ottoman_holy_at_war_with_foe = no
+                nesnd_rival_caliph_holds_holy_cities = no
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_holy_shelved_mod
+            }
+            hidden_effect = {
+                if = {
+                    limit = {
+                        has_variable = nesnd_ottoman_caliph_claimed
+                    }
+                    remove_variable = nesnd_ottoman_caliph_claimed
+                }
+                set_variable = nesnd_ottoman_holy_closed
+                nesnd_ottoman_holy_cleanup = yes
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = {
+                    nesnd_ottoman_holy_at_war_with_foe = yes
+                }
+                desc = nesnd_ottoman_holy_status_war
+            }
+            triggered_desc = {
+                trigger = {
+                    nesnd_ottoman_holy_play_in_progress = yes
+                }
+                desc = nesnd_ottoman_holy_status_play
+            }
+            triggered_desc = {
+                trigger = {
+                    any_country = {
+                        nesnd_rival_caliph = yes
+                    }
+                }
+                desc = nesnd_ottoman_holy_status_rival_caliph
+            }
+            desc = nesnd_ottoman_holy_status_standoff
+        }
+    }
+}
+# 来源：nesnd_ottoman_islam_leader.txt
+# Ottoman success line, block 2: diplomacy and standing as Leader of the Islamic World.
+nesnd_ottoman_islam_leader = {
+    is_shown_when_inactive = { nesnd_ottoman_islam_leader_fallback_due = yes }
+    possible = { always = yes }
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_foreign_affairs
+    activation_description = { always = yes }
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    scripted_button = nesnd_ottoman_seek_qin_pact
+    scripted_button = nesnd_ottoman_challenge_russia
+
+    on_monthly_pulse = {
+        effect = {
+            # Months in a row without freedom to act abroad; read by the "lost autonomy" outcome.
+            if = {
+                limit = { nesnd_ottoman_can_act_abroad = yes }
+                if = {
+                    limit = { has_variable = nesnd_ottoman_dependent_months }
+                    remove_variable = nesnd_ottoman_dependent_months
+                }
+            }
+            else_if = {
+                limit = { has_variable = nesnd_ottoman_dependent_months }
+                change_variable = { name = nesnd_ottoman_dependent_months add = 1 }
+            }
+            else = {
+                set_variable = {
+                    name = nesnd_ottoman_dependent_months
+                    value = 1
+                }
+            }
+        }
+    }
+
+    immediate = {
+        set_variable = { name = nesnd_ottoman_islam_leader_wait months = 60 }
+        if = {
+            limit = {
+                NOT = { has_global_variable = nesnd_crimea_active }
+                NOT = { has_global_variable = nesnd_rtw_active }
+                nesnd_north_foe_valid = no
+            }
+            nesnd_north_pick_foe = yes
+        }
+        if = {
+            limit = { nesnd_north_foe_valid = yes }
+            global_var:nesnd_north_foe ?= {
+                if = {
+                    limit = {
+                        root = {
+                            NOT = {
+                                has_secret_goal = {
+                                    who = prev
+                                    secret_goal = antagonize
+                                }
+                            }
+                        }
+                    }
+                    root = {
+                        set_secret_goal = {
+                            country = prev
+                            secret_goal = antagonize
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    # R13: an external journal ends once the Ottoman state has been unable to act abroad for twelve months running
+    # (a subject, or Eastern Thrace not wholly held). R10: the bad outcomes are judged before the good one.
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_islam_leader_lost_autonomy_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_islam_leader_lost_autonomy_tt
+                has_variable = nesnd_ottoman_dependent_months
+                var:nesnd_ottoman_dependent_months >= 12
+            }
+        }
+        effect = {
+            if = {
+                limit = {
+                    NOT = { has_modifier = nesnd_ottoman_lost_autonomy }
+                }
+                add_modifier = { name = nesnd_ottoman_lost_autonomy }
+            }
+            hidden_effect = {
+                if = {
+                    limit = { has_variable = nesnd_ottoman_dependent_months }
+                    remove_variable = nesnd_ottoman_dependent_months
+                }
+            }
+            set_variable = { name = nesnd_ottoman_islam_leader_outcome value = flag:lost_autonomy }
+            set_variable = nesnd_ottoman_islam_leader_closed
+        }
+        event_outcome_desc = {
+            first_valid = {
+                triggered_desc = { desc = nesnd_ottoman_islam_leader_lost_autonomy_event_tt }
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_islam_leader_failed_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_islam_leader_failed_crimea_tt
+                global_var:nesnd_crimea_result ?= flag:russia
+            }
+            NOT = { owns_entire_state_region = STATE_BAGHDAD }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_ottoman_enthusiasm_reset_tt
+                je:nesnd_ottoman_recovery ?= {
+                    set_bar_progress = {
+                        name = nesnd_ottoman_enthusiasm_bar
+                        value = 0
+                    }
+                }
+            }
+            add_modifier = { name = nesnd_ottoman_crimean_humiliation }
+            set_variable = { name = nesnd_ottoman_islam_leader_outcome value = flag:failed }
+            set_variable = nesnd_ottoman_islam_leader_closed
+            trigger_event = { id = nesnd_ottoman_recovery.13 }
+            hidden_effect = {
+                if = {
+                    limit = { has_variable = nesnd_ottoman_dependent_months }
+                    remove_variable = nesnd_ottoman_dependent_months
+                }
+            }
+        }
+        event_outcome_desc = {
+            first_valid = {
+                triggered_desc = { desc = nesnd_ottoman_islam_leader_failed_event_tt }
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ottoman_islam_leader_win_conclusion
+        trigger = {
+            OR = {
+                custom_tooltip = {
+                    text = nesnd_ottoman_islam_leader_crimea_win_tt
+                    global_var:nesnd_crimea_result ?= flag:ottoman
+                }
+                custom_tooltip = {
+                    text = nesnd_ottoman_islam_leader_order_win_tt
+                    has_modifier = nesnd_ottoman_eastern_order
+                    NOT = { has_variable = nesnd_ottoman_islam_leader_wait }
+                }
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_ottoman_islam_leader }
+            nesnd_ottoman_claim_caucasus_central_asia = yes
+            set_variable = { name = nesnd_ottoman_islam_leader_outcome value = flag:leader }
+            set_variable = nesnd_ottoman_islam_leader_closed
+            trigger_event = { id = nesnd_ottoman_recovery.12 }
+            hidden_effect = {
+                if = {
+                    limit = { has_variable = nesnd_ottoman_dependent_months }
+                    remove_variable = nesnd_ottoman_dependent_months
+                }
+            }
+        }
+        event_outcome_desc = {
+            first_valid = {
+                triggered_desc = { desc = nesnd_ottoman_islam_leader_win_event_tt }
+            }
+        }
+    }
+
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        flags = { timeout }
+        conclusion_desc = nesnd_ottoman_islam_leader_timeout_conclusion
+        effect = {
+            add_modifier = { name = nesnd_ottoman_leader_unclaimed }
+            set_variable = { name = nesnd_ottoman_islam_leader_outcome value = flag:timeout }
+            set_variable = nesnd_ottoman_islam_leader_closed
+            hidden_effect = {
+                if = {
+                    limit = { has_variable = nesnd_ottoman_dependent_months }
+                    remove_variable = nesnd_ottoman_dependent_months
+                }
+            }
+        }
+        event_outcome_desc = {
+            first_valid = {
+                triggered_desc = { desc = nesnd_ottoman_islam_leader_timeout_event_tt }
+            }
+        }
+    }
+
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = nesnd_ottoman_islam_leader_invalid_conclusion
+        trigger = {
+            OR = {
+                NOT = { c:TUR ?= this }
+                NOT = { nesnd_ottoman_tanzimat_success = yes }
+            }
+        }
+        effect = {
+            if = {
+                limit = { has_variable = nesnd_ottoman_dependent_months }
+                remove_variable = nesnd_ottoman_dependent_months
+            }
+            set_variable = nesnd_ottoman_islam_leader_closed
+        }
+    }
+
+    timeout = 9125
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = { has_global_variable = nesnd_crimea_active }
+                desc = nesnd_ottoman_islam_leader_status_crimea
+            }
+            triggered_desc = {
+                trigger = { has_modifier = nesnd_ottoman_eastern_order }
+                desc = nesnd_ottoman_islam_leader_status_order
+            }
+            desc = nesnd_ottoman_islam_leader_status_ongoing
+        }
+    }
+}
+# 来源：nesnd_ottoman_levant.txt
+# Ottoman B10 foreign-affairs journal: "Levant" (both constitutional and sultanic routes).
+# Non-event outcomes omit event_outcome_desc so effects display natively.
+
+nesnd_ottoman_levant = {
+    is_shown_when_inactive = {
+        NOT = { has_variable = nesnd_ottoman_external_open_cd }
+        nesnd_ottoman_levant_fallback_due = yes
+        NOR = { nesnd_ottoman_meso_fallback_due = yes }
+    }
+    possible = { always = yes }
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_foreign_affairs
+    activation_description = { always = yes }
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+
+    scripted_button = nesnd_ottoman_levant_agitate
+    scripted_button = nesnd_ottoman_levant_plan
+    scripted_button = nesnd_ottoman_levant_recognize
+    scripted_button = nesnd_ottoman_levant_seek_help
+
+    immediate = {
+        if = {
+            limit = {
+                has_variable = nesnd_ottoman_levant_recognized
+            }
+            remove_variable = nesnd_ottoman_levant_recognized
+        }
+        nesnd_ottoman_levant_pick_foe = yes
+        nesnd_ottoman_levant_snapshot = yes
+        set_variable = {
+            name = nesnd_ottoman_external_open_cd
+            months = 6
+        }
+
+        set_variable = {
+            name = nesnd_ottoman_levant_deadline
+            months = 240
+        }
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            nesnd_ottoman_levant_update_dependent_months = yes
+        }
+    }
+
+    # 1. Hidden invalidation (tag changed away from TUR).
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = nesnd_ottoman_levant_invalid_conclusion
+        trigger = {
+            NOT = { c:TUR ?= this }
+        }
+        effect = {
+            set_variable = nesnd_ottoman_levant_closed
+            nesnd_ottoman_levant_cleanup = yes
+        }
+    }
+
+    # 2. Border lost (R10: bad outcome judged first).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_levant_lost_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_levant_lost_tt
+                nesnd_ottoman_levant_home_lost = yes
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_levant_lost_mod
+            }
+            custom_tooltip = {
+                text = nesnd_ottoman_levant_lost_claims_tt
+                nesnd_ottoman_levant_claim_lost_home = yes
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_levant_closed
+                nesnd_ottoman_levant_cleanup = yes
+            }
+        }
+    }
+
+    # 3. Lost autonomy (R13: unable to act abroad for 12 consecutive months; may reopen after 24-month cooldown).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_levant_dependent_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_levant_dependent_tt
+                has_variable = nesnd_ottoman_levant_dependent_months
+                var:nesnd_ottoman_levant_dependent_months >= 12
+            }
+        }
+        effect = {
+            if = {
+                limit = {
+                    NOT = { has_modifier = nesnd_ottoman_lost_autonomy }
+                }
+                add_modifier = {
+                    name = nesnd_ottoman_lost_autonomy
+                }
+            }
+            custom_tooltip = nesnd_ottoman_levant_reopen_cd_tt
+            hidden_effect = {
+                set_variable = {
+                    name = nesnd_ottoman_levant_reopen_cd
+                    months = 24
+                }
+                nesnd_ottoman_levant_cleanup = yes
+            }
+        }
+    }
+
+    # 4. Levant recovered (R10: all three target regions held by TUR or its subjects).
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ottoman_levant_won_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_levant_won_tt
+                nesnd_ottoman_levant_all_held = yes
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_levant_won_mod
+            }
+            if = {
+                limit = {
+                    has_journal_entry = nesnd_ottoman_recovery
+                }
+                je:nesnd_ottoman_recovery ?= {
+                    add_progress = {
+                        name = nesnd_ottoman_enthusiasm_bar
+                        value = 20
+                    }
+                }
+            }
+            every_country = {
+                limit = {
+                    nesnd_ottoman_east_intervener_candidate = yes
+                }
+                change_relations = {
+                    country = root
+                    value = -10
+                }
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_levant_closed
+                nesnd_ottoman_levant_cleanup = yes
+            }
+        }
+    }
+
+    # 5. Status quo recognized (set by event nesnd_ottoman_recovery.27 option a).
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ottoman_levant_recognized_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_levant_recognized_tt
+                has_variable = nesnd_ottoman_levant_recognized
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_levant_border_mod
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_levant_closed
+                nesnd_ottoman_levant_cleanup = yes
+            }
+        }
+    }
+
+    # 6. Situation changed (R12: foe no longer valid and not currently at war with it; may reopen after 24-month cooldown).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_levant_changed_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_levant_changed_tt
+                nesnd_ottoman_levant_situation_changed = yes
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_ottoman_levant_claims_kept_tt
+            custom_tooltip = nesnd_ottoman_levant_reopen_cd_tt
+            hidden_effect = {
+                set_variable = {
+                    name = nesnd_ottoman_levant_reopen_cd
+                    months = 24
+                }
+                nesnd_ottoman_levant_cleanup = yes
+            }
+        }
+    }
+
+    # 7. Shelved (240-month deadline elapsed while not in a play or war with the foe; replaces engine timeout so wars are never cut off).
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_levant_shelved_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_levant_timeout_tt
+                NOT = { has_variable = nesnd_ottoman_levant_deadline }
+                nesnd_ottoman_levant_play_in_progress = no
+                nesnd_ottoman_levant_at_war_with_foe = no
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_levant_shelved_mod
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_levant_closed
+                nesnd_ottoman_levant_cleanup = yes
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = {
+                    nesnd_ottoman_levant_at_war_with_foe = yes
+                }
+                desc = nesnd_ottoman_levant_status_war
+            }
+            triggered_desc = {
+                trigger = {
+                    nesnd_ottoman_levant_play_in_progress = yes
+                }
+                desc = nesnd_ottoman_levant_status_play
+            }
+            desc = nesnd_ottoman_levant_status_standoff
+        }
+    }
+}
+# 来源：nesnd_ottoman_meso.txt
+# Ottoman B9 foreign-affairs journal: "Mesopotamia" (both constitutional and sultanic routes).
+# Non-event outcomes omit event_outcome_desc so effects display natively.
+
+nesnd_ottoman_meso = {
+    is_shown_when_inactive = {
+        NOT = { has_variable = nesnd_ottoman_external_open_cd }
+        nesnd_ottoman_meso_fallback_due = yes
+    }
+    possible = { always = yes }
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_foreign_affairs
+    activation_description = { always = yes }
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+
+    scripted_button = nesnd_ottoman_meso_tribes
+    scripted_button = nesnd_ottoman_meso_plan
+    scripted_button = nesnd_ottoman_meso_demarcate
+
+    immediate = {
+        if = {
+            limit = {
+                has_variable = nesnd_ottoman_meso_demarcated
+            }
+            remove_variable = nesnd_ottoman_meso_demarcated
+        }
+        nesnd_ottoman_meso_pick_foe = yes
+        nesnd_ottoman_meso_snapshot = yes
+        set_variable = {
+            name = nesnd_ottoman_external_open_cd
+            months = 6
+        }
+
+        set_variable = {
+            name = nesnd_ottoman_meso_deadline
+            months = 240
+        }
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            nesnd_ottoman_meso_update_dependent_months = yes
+        }
+    }
+
+    # 1. Hidden invalidation (tag changed away from TUR).
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = nesnd_ottoman_meso_invalid_conclusion
+        trigger = {
+            NOT = { c:TUR ?= this }
+        }
+        effect = {
+            set_variable = nesnd_ottoman_meso_closed
+            nesnd_ottoman_meso_cleanup = yes
+        }
+    }
+
+    # 2. Southeast lost (R10: bad outcome judged first).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_meso_lost_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_meso_lost_tt
+                nesnd_ottoman_meso_home_lost = yes
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_meso_lost_mod
+            }
+            custom_tooltip = {
+                text = nesnd_ottoman_meso_lost_claims_tt
+                nesnd_ottoman_meso_claim_lost_home = yes
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_meso_closed
+                nesnd_ottoman_meso_cleanup = yes
+            }
+        }
+    }
+
+    # 3. Lost autonomy (R13: unable to act abroad for 12 consecutive months; may reopen after 24-month cooldown).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_meso_dependent_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_meso_dependent_tt
+                has_variable = nesnd_ottoman_meso_dependent_months
+                var:nesnd_ottoman_meso_dependent_months >= 12
+            }
+        }
+        effect = {
+            if = {
+                limit = {
+                    NOT = { has_modifier = nesnd_ottoman_lost_autonomy }
+                }
+                add_modifier = {
+                    name = nesnd_ottoman_lost_autonomy
+                }
+            }
+            custom_tooltip = nesnd_ottoman_meso_reopen_cd_tt
+            hidden_effect = {
+                set_variable = {
+                    name = nesnd_ottoman_meso_reopen_cd
+                    months = 24
+                }
+                nesnd_ottoman_meso_cleanup = yes
+            }
+        }
+    }
+
+    # 4. Mesopotamia recovered (R10: all three target regions held by TUR or its subjects).
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ottoman_meso_won_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_meso_won_tt
+                nesnd_ottoman_meso_all_held = yes
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_meso_won_mod
+            }
+            if = {
+                limit = {
+                    has_journal_entry = nesnd_ottoman_recovery
+                }
+                je:nesnd_ottoman_recovery ?= {
+                    add_progress = {
+                        name = nesnd_ottoman_enthusiasm_bar
+                        value = 20
+                    }
+                }
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_meso_closed
+                nesnd_ottoman_meso_cleanup = yes
+            }
+        }
+    }
+
+    # 5. Border demarcated (set by event nesnd_ottoman_recovery.24 option a).
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ottoman_meso_demarcated_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_meso_demarcated_tt
+                has_variable = nesnd_ottoman_meso_demarcated
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_meso_border_mod
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_meso_closed
+                nesnd_ottoman_meso_cleanup = yes
+            }
+        }
+    }
+
+    # 6. Situation changed (R12: foe no longer valid and not currently at war with it; may reopen after 24-month cooldown).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_meso_changed_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_meso_changed_tt
+                nesnd_ottoman_meso_situation_changed = yes
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_ottoman_meso_claims_kept_tt
+            custom_tooltip = nesnd_ottoman_meso_reopen_cd_tt
+            hidden_effect = {
+                set_variable = {
+                    name = nesnd_ottoman_meso_reopen_cd
+                    months = 24
+                }
+                nesnd_ottoman_meso_cleanup = yes
+            }
+        }
+    }
+
+    # 7. Shelved (240-month deadline elapsed while not in a play or war with the foe; replaces engine timeout so wars are never cut off).
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_meso_shelved_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_meso_timeout_tt
+                NOT = { has_variable = nesnd_ottoman_meso_deadline }
+                nesnd_ottoman_meso_play_in_progress = no
+                nesnd_ottoman_meso_at_war_with_foe = no
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_meso_shelved_mod
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_meso_closed
+                nesnd_ottoman_meso_cleanup = yes
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = {
+                    nesnd_ottoman_meso_at_war_with_foe = yes
+                }
+                desc = nesnd_ottoman_meso_status_war
+            }
+            triggered_desc = {
+                trigger = {
+                    nesnd_ottoman_meso_play_in_progress = yes
+                }
+                desc = nesnd_ottoman_meso_status_play
+            }
+            desc = nesnd_ottoman_meso_status_standoff
+        }
+    }
+}
+# 来源：nesnd_ottoman_north_africa.txt
+# Ottoman B12 foreign-affairs journal: "North Africa" (both constitutional and sultanic routes).
+# Non-event outcomes omit event_outcome_desc so effects display natively.
+
+nesnd_ottoman_north_africa = {
+    is_shown_when_inactive = {
+        NOT = { has_variable = nesnd_ottoman_external_open_cd }
+        nesnd_ottoman_na_start_ready = yes
+        NOR = {
+            nesnd_ottoman_meso_fallback_due = yes
+            nesnd_ottoman_levant_fallback_due = yes
+        }
+    }
+    possible = { always = yes }
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_foreign_affairs
+    activation_description = { always = yes }
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+
+    scripted_button = nesnd_ottoman_na_back
+    scripted_button = nesnd_ottoman_na_demarcate
+    scripted_button = nesnd_ottoman_na_reassert
+
+    immediate = {
+        nesnd_ottoman_na_pick_foe = yes
+        set_variable = {
+            name = nesnd_ottoman_external_open_cd
+            months = 6
+        }
+
+        set_variable = {
+            name = nesnd_ottoman_na_deadline
+            months = 240
+        }
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            nesnd_ottoman_na_update_dependent_months = yes
+            if = {
+                limit = {
+                    NOT = { has_global_variable = nesnd_na_foe }
+                    any_country = {
+                        nesnd_ottoman_na_foe_candidate = yes
+                    }
+                }
+                nesnd_ottoman_na_pick_foe = yes
+            }
+        }
+    }
+
+    # 1. Hidden invalidation (tag changed away from TUR).
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = nesnd_ottoman_na_invalid_conclusion
+        trigger = {
+            NOT = { c:TUR ?= this }
+        }
+        effect = {
+            set_variable = nesnd_ottoman_na_closed
+            nesnd_ottoman_na_cleanup = yes
+        }
+    }
+
+    # 2. Lost autonomy (R13: unable to act abroad for 12 consecutive months; may reopen after 24-month cooldown).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_na_dependent_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_na_dependent_tt
+                has_variable = nesnd_ottoman_na_dependent_months
+                var:nesnd_ottoman_na_dependent_months >= 12
+            }
+        }
+        effect = {
+            if = {
+                limit = {
+                    NOT = { has_modifier = nesnd_ottoman_lost_autonomy }
+                }
+                add_modifier = {
+                    name = nesnd_ottoman_lost_autonomy
+                }
+            }
+            custom_tooltip = nesnd_ottoman_na_reopen_cd_tt
+            hidden_effect = {
+                set_variable = {
+                    name = nesnd_ottoman_na_reopen_cd
+                    months = 24
+                }
+                nesnd_ottoman_na_cleanup = yes
+            }
+        }
+    }
+
+    # 3. Suzerainty lost (R10: all non-decentralized states in Tripoli and Tunisia fell to outsider major powers; local independence does not trigger this).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_na_lost_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_na_lost_tt
+                nesnd_ottoman_na_suzerainty_lost = yes
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_na_lost_mod
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_na_closed
+                nesnd_ottoman_na_cleanup = yes
+            }
+        }
+    }
+
+    # 4. Suzerainty in North Africa (R10: Tripoli and Tunisia held by TUR or subjects, and Algeria settled by demarcation or outsider exit).
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ottoman_na_won_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_na_won_tt
+                nesnd_ottoman_na_suzerainty_held = yes
+                nesnd_ottoman_na_algeria_settled = yes
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_na_suzerain_mod
+            }
+            if = {
+                limit = {
+                    has_journal_entry = nesnd_ottoman_recovery
+                }
+                je:nesnd_ottoman_recovery ?= {
+                    add_progress = {
+                        name = nesnd_ottoman_enthusiasm_bar
+                        value = 20
+                    }
+                }
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_na_closed
+                nesnd_ottoman_na_cleanup = yes
+            }
+        }
+    }
+
+    # 5. Situation changed (R12: stored foe became invalid and TUR is not at war with it; does not trigger when no foe is stored).
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_na_changed_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_na_changed_tt
+                nesnd_ottoman_na_situation_changed = yes
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_ottoman_na_claims_kept_tt
+            custom_tooltip = nesnd_ottoman_na_reopen_cd_tt
+            hidden_effect = {
+                set_variable = {
+                    name = nesnd_ottoman_na_reopen_cd
+                    months = 24
+                }
+                if = {
+                    limit = {
+                        has_variable = nesnd_ottoman_na_demarcated
+                    }
+                    remove_variable = nesnd_ottoman_na_demarcated
+                }
+                nesnd_ottoman_na_cleanup = yes
+            }
+        }
+    }
+
+    # 6. Shelved (240-month deadline elapsed while not in a play or war with the foe; when no foe is stored, checks deadline alone).
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        conclusion_desc = nesnd_ottoman_na_shelved_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_na_timeout_tt
+                NOT = { has_variable = nesnd_ottoman_na_deadline }
+                nesnd_ottoman_na_play_in_progress = no
+                nesnd_ottoman_na_at_war_with_foe = no
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_ottoman_na_shelved_mod
+            }
+            hidden_effect = {
+                set_variable = nesnd_ottoman_na_closed
+                nesnd_ottoman_na_cleanup = yes
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = {
+                    nesnd_ottoman_na_at_war_with_foe = yes
+                }
+                desc = nesnd_ottoman_na_status_war
+            }
+            triggered_desc = {
+                trigger = {
+                    nesnd_ottoman_na_play_in_progress = yes
+                }
+                desc = nesnd_ottoman_na_status_play
+            }
+            triggered_desc = {
+                trigger = {
+                    has_variable = nesnd_ottoman_na_demarcated
+                }
+                desc = nesnd_ottoman_na_status_demarcated
+            }
+            triggered_desc = {
+                trigger = {
+                    nesnd_ottoman_na_suzerainty_held = no
+                }
+                desc = nesnd_ottoman_na_status_suzerainty
+            }
+            desc = nesnd_ottoman_na_status_standoff
+        }
+    }
+}

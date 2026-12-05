@@ -1,0 +1,108 @@
+﻿# 来源：nesnd_japan.txt
+
+# Wu holds part of the home islands while Japan survives. Six months of peace open a war of annexation.
+nesnd_wu_eastern_expedition = {
+    icon = "gfx/interface/icons/event_icons/nesnd_usm_war_junk.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    can_revolution_inherit = no
+    possible = { nesnd_eastern_expedition_ready = yes }
+    is_shown_when_inactive = { nesnd_eastern_expedition_context = yes }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { nesnd_eastern_expedition_war_running = yes } desc = nesnd_wu_eastern_expedition_status_war }
+            triggered_desc = { trigger = { nesnd_eastern_expedition_ready = yes } desc = nesnd_wu_eastern_expedition_status_count }
+            desc = nesnd_wu_eastern_expedition_status_wait
+        }
+    }
+    scripted_progress_bar = nesnd_eastern_expedition_bar
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_eastern_expedition_done_conclusion
+        trigger = { custom_tooltip = {
+            text = nesnd_eastern_expedition_done_tt
+            NOT = { c:JAP ?= { is_country_alive = yes } }
+        } }
+        effect = { nesnd_eastern_expedition_concluded = yes }
+        event_outcome_desc = { desc = nesnd_eastern_expedition_done_effect_tt }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = nesnd_eastern_expedition_invalid_conclusion
+        trigger = {
+            c:JAP ?= { is_country_alive = yes }
+            NOT = { nesnd_eastern_expedition_context = yes }
+        }
+    }
+    # The bar has already counted this month. A full bar waits for peace, then opens the war and starts again.
+    on_monthly_pulse = { effect = {
+        if = { limit = {
+                scope:journal_entry ?= { "scripted_bar_progress(nesnd_eastern_expedition_bar)" >= 6 }
+                nesnd_eastern_expedition_ready = yes
+            }
+            nesnd_eastern_expedition_open = yes
+            scope:journal_entry ?= { set_bar_progress = { name = nesnd_eastern_expedition_bar value = 0 } }
+        }
+    } }
+    weight = 890
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+# 来源：nesnd_jp_nation.txt
+nesnd_jp_new_army = {
+    icon = "gfx/interface/icons/event_icons/nesnd_jp_army_cap.dds" group = je_group_historical_content
+	activation_description = { always = yes } can_revolution_inherit = no
+    is_shown_when_inactive = { nesnd_jp_nation_live = yes NOT = { has_variable = nesnd_jp_army_done } }
+    possible = { nesnd_jp_nation_live = yes custom_tooltip = { text = nesnd_ui_not_jp_army_done_tt NOT = { has_variable = nesnd_jp_army_done } } }
+    outcome = {
+    	header = je_standard_completion_header
+    	effect_header = je_standard_on_completion_header
+    	color = "gold_positive"
+    	conclusion_desc = je_standard_completion_conclusion_desc
+    	trigger = { hidden_trigger = { nesnd_jp_nation_live = yes } nesnd_jp_army_ready = yes }
+    	effect = { set_variable = nesnd_jp_army_done
+    	    ig:ig_armed_forces ?= {
+    	        set_interest_group_name = ig_armed_forces
+    	        if = { limit = { has_ideology = ideology:ideology_bakufu } remove_ideology = ideology_bakufu }
+    	    }
+    	    nesnd_jp_nation_sync = yes
+    	}
+    }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { OR = { NOT = { nesnd_jp_nation_live = yes } custom_tooltip = { text = nesnd_ui_jp_army_done_tt has_variable = nesnd_jp_army_done } } }
+    }
+    weight = 680 should_be_pinned_by_default_uninvolved_or_context = yes
+}
+nesnd_jp_islands = {
+    icon = "gfx/interface/icons/event_icons/nesnd_jp_two_islands.dds" group = je_group_historical_content
+	activation_description = { always = yes } can_revolution_inherit = no
+    is_shown_when_inactive = { nesnd_jp_islands_available = yes }
+    possible = { nesnd_jp_islands_available = yes }
+    immediate = {
+        if = { limit = { NOT = { has_variable = nesnd_jp_islands_claimed } }
+            s:STATE_KYUSHU = { add_claim = root }
+            s:STATE_SHIKOKU = { add_claim = root }
+            set_variable = nesnd_jp_islands_claimed
+        }
+    }
+    progressbar = yes current_value = { value = nesnd_jp_islands_score } goal_add_value = { value = 2 }
+    scripted_button = nesnd_jp_islands_settlement
+    outcome = {
+    	header = je_standard_completion_header
+    	effect_header = je_standard_on_completion_header
+    	color = "gold_positive"
+    	conclusion_desc = je_standard_completion_conclusion_desc
+    	trigger = { is_subject = no owns_entire_state_region = STATE_KYUSHU owns_entire_state_region = STATE_SHIKOKU custom_tooltip = { text = nesnd_ui_not_jp_islands_closed_tt NOT = { has_variable = nesnd_jp_islands_closed } } }
+    	effect = { set_variable = nesnd_jp_islands_closed add_modifier = { name = nesnd_jp_home_waters months = 120 } }
+    }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { OR = { NOT = { nesnd_jp_country = yes } custom_tooltip = { text = nesnd_ui_jp_islands_closed_tt has_variable = nesnd_jp_islands_closed } } }
+    }
+    weight = 600
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}

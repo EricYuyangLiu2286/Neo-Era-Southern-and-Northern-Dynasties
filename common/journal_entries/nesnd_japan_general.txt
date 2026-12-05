@@ -1,4 +1,193 @@
-﻿nesnd_jp_mining = {
+﻿# 来源：nesnd_japan.txt
+nesnd_japan_reunification = {
+    is_shown_in_lobby = { OR = { c:JAP ?= THIS c:JTK ?= THIS c:JIM ?= THIS } }
+    icon = "gfx/interface/icons/event_icons/nesnd_jp_castle.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    can_revolution_inherit = yes
+    possible = {
+        OR = { c:JAP ?= this c:JTK ?= this c:JIM ?= this }
+        custom_tooltip = { text = nesnd_ui_japan_partitioned_tt has_global_variable = nesnd_japan_partitioned }
+        custom_tooltip = { text = nesnd_ui_not_japan_unified_tt NOT = { has_variable = nesnd_japan_unified } }
+    }
+    is_shown_when_inactive = { OR = { c:JAP ?= this c:JTK ?= this c:JIM ?= this } }
+    immediate = { set_variable = nesnd_japan_unity_entered set_variable = nesnd_unification_absolute_v2  scope:journal_entry ?= { set_bar_progress = { name = nesnd_japan_unification_bar value = owner.nesnd_japan_unity_score } } }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { OR = { NOT = { nesnd_jp_country = yes } hidden_trigger = { NOT = { has_variable = nesnd_unification_absolute_v2 } } } }
+    }
+    scripted_progress_bar = nesnd_japan_unification_bar
+    outcome = {
+    	header = je_standard_completion_header
+    	effect_header = je_standard_on_completion_header
+    	color = "gold_positive"
+    	conclusion_desc = je_standard_completion_conclusion_desc
+    	trigger = { nesnd_japan_is_united = yes }
+    	effect = {
+    	    set_variable = nesnd_japan_unified
+    	    add_modifier = { name = nesnd_japan_integrated months = 120 }
+    	    trigger_event = { id = nesnd_japan.5 popup = yes }
+    	}
+    }
+    on_monthly_pulse = { effect = { nesnd_japan_review_old_split = yes } }
+    weight = 800
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+# 来源：nesnd_jp_cohesion.txt
+nesnd_jp_cohesion = {
+    icon = "gfx/interface/icons/event_icons/nesnd_jp_rice_bundle.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    can_revolution_inherit = no
+    is_shown_when_inactive = { nesnd_jp_country = yes hidden_trigger = { nesnd_cohesion_open = yes } }
+    possible = { nesnd_jp_country = yes nesnd_cohesion_open = yes }
+    immediate = {
+        nesnd_jp_initialize = yes
+        nesnd_jp_reset_culture_plan = yes
+        nesnd_jp_prepare_culture_plan = yes
+    }
+    scripted_progress_bar = nesnd_jp_cohesion_bar
+    scripted_button = nesnd_unity_material_subsidy
+    scripted_button = nesnd_unity_political_subsidy
+    outcome = {
+        header = nesnd_journal_closures_header
+        effect_header = nesnd_journal_closures_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_journal_closures_japan_cohesion_conclusion
+        trigger = { 
+            OR = {
+                custom_tooltip = { text = nesnd_journal_closures_japan_cohesion_tt NOT = { nesnd_jp_country = yes } } 
+                nesnd_cohesion_fixed_by_ideology = yes
+                nesnd_cohesion_fixed_by_ideas = yes
+            }
+        }
+        effect = { custom_tooltip = nesnd_journal_closures_conversion_plan_tt nesnd_jp_reset_culture_plan = yes
+    	    if = { limit = { has_modifier = nesnd_jp_divided_councils } remove_modifier = nesnd_jp_divided_councils } nesnd_jp_clear_unity_mood = yes
+    	    nesnd_unity_stop_subsidies = yes
+            hidden_effect = {
+                set_variable = nesnd_cohesion_fixed
+                remove_variable = nesnd_jp_cohesion_korea
+            }
+        }
+    }
+    on_monthly_pulse = { effect = { nesnd_jp_cohesion_monthly = yes } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { nesnd_jp_cohesion_value < 25 nesnd_jp_drift_toward_japanese = yes } desc = nesnd_jp_cohesion_doubt_jiangnan }
+            triggered_desc = { trigger = { nesnd_jp_cohesion_value < 25 } desc = nesnd_jp_cohesion_doubt }
+            triggered_desc = { trigger = { nesnd_jp_cohesion_value > 75 nesnd_jp_jiangnan_policy = yes } desc = nesnd_jp_cohesion_confident_jiangnan }
+            triggered_desc = { trigger = { nesnd_jp_cohesion_value > 75 } desc = nesnd_jp_cohesion_confident }
+            desc = nesnd_jp_cohesion_calm
+        }
+        # Next conversion: read from the plan that the monthly settlement will execute.
+        first_valid = {
+            triggered_desc = {
+                trigger = { nesnd_jp_culture_plan_valid = yes trigger_if = { limit = { has_variable = nesnd_jp_next_mode } var:nesnd_jp_next_mode = 1 } trigger_else = { always = no } }
+                desc = nesnd_jp_culture_preview_pop
+            }
+            triggered_desc = {
+                trigger = { nesnd_jp_culture_plan_valid = yes }
+                desc = nesnd_jp_culture_preview_state
+            }
+            triggered_desc = {
+                trigger = { has_variable = nesnd_jp_next_mode nesnd_jp_cohesion_value > 75 }
+                desc = nesnd_jp_culture_preview_missed
+            }
+            triggered_desc = {
+                trigger = { has_variable = nesnd_jp_next_mode nesnd_jp_cohesion_value < 25 }
+                desc = nesnd_jp_culture_preview_no_state
+            }
+            triggered_desc = {
+                trigger = { has_variable = nesnd_jp_next_mode }
+                desc = nesnd_jp_culture_preview_mid
+            }
+            desc = nesnd_jp_culture_preview_none
+        }
+    }
+    weight = 700
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+# 来源：nesnd_jp_establishment.txt
+nesnd_jp_establish_toyotomi = {
+    is_shown_in_lobby = { c:JAP ?= THIS }
+    icon = "gfx/interface/icons/event_icons/nesnd_jp_masu.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    can_revolution_inherit = no
+    is_shown_when_inactive = { nesnd_jp_establishment_needed = yes c:JAP ?= this }
+    possible = { nesnd_jp_establishment_needed = yes c:JAP ?= this custom_tooltip = { text = nesnd_ui_jp_statistics_ready_tt has_variable = nesnd_jp_statistics_ready } }
+    immediate = { set_variable = nesnd_jp_establishment_opened }
+    outcome = {
+    	header = je_standard_completion_header
+    	effect_header = je_standard_on_completion_header
+    	color = "gold_positive"
+    	conclusion_desc = je_standard_completion_conclusion_desc
+    	trigger = { nesnd_jp_establishment_ready = yes }
+    	effect = { nesnd_jp_finish_establishment = yes }
+    }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { OR = { NOT = { nesnd_jp_country = yes } NOT = { c:JAP ?= this } custom_tooltip = { text = nesnd_ui_jp_established_tt has_variable = nesnd_jp_established } } }
+    }
+    weight = 910
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+nesnd_jp_establish_edo = {
+    is_shown_in_lobby = { c:JTK ?= THIS }
+    icon = "gfx/interface/icons/event_icons/nesnd_jp_sekisho.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    can_revolution_inherit = no
+    is_shown_when_inactive = { nesnd_jp_establishment_needed = yes c:JTK ?= this }
+    possible = { nesnd_jp_establishment_needed = yes c:JTK ?= this custom_tooltip = { text = nesnd_ui_jp_statistics_ready_tt has_variable = nesnd_jp_statistics_ready } }
+    immediate = { set_variable = nesnd_jp_establishment_opened }
+    outcome = {
+    	header = je_standard_completion_header
+    	effect_header = je_standard_on_completion_header
+    	color = "gold_positive"
+    	conclusion_desc = je_standard_completion_conclusion_desc
+    	trigger = { nesnd_jp_establishment_ready = yes }
+    	effect = { nesnd_jp_finish_establishment = yes }
+    }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { OR = { NOT = { nesnd_jp_country = yes } NOT = { c:JTK ?= this } custom_tooltip = { text = nesnd_ui_jp_established_tt has_variable = nesnd_jp_established } } }
+    }
+    weight = 910
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+nesnd_jp_establish_kyoto = {
+    is_shown_in_lobby = { c:JIM ?= THIS }
+    icon = "gfx/interface/icons/event_icons/nesnd_jp_eboshi_abacus.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    can_revolution_inherit = no
+    is_shown_when_inactive = { nesnd_jp_establishment_needed = yes c:JIM ?= this }
+    possible = { nesnd_jp_establishment_needed = yes c:JIM ?= this custom_tooltip = { text = nesnd_ui_jp_statistics_ready_tt has_variable = nesnd_jp_statistics_ready } }
+    immediate = { set_variable = nesnd_jp_establishment_opened }
+    outcome = {
+    	header = je_standard_completion_header
+    	effect_header = je_standard_on_completion_header
+    	color = "gold_positive"
+    	conclusion_desc = je_standard_completion_conclusion_desc
+    	trigger = { nesnd_jp_establishment_ready = yes }
+    	effect = { nesnd_jp_finish_establishment = yes }
+    }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { OR = { NOT = { nesnd_jp_country = yes } NOT = { c:JIM ?= this } custom_tooltip = { text = nesnd_ui_jp_established_tt has_variable = nesnd_jp_established } } }
+    }
+    weight = 910
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+# 来源：nesnd_jp_industry.txt
+nesnd_jp_mining = {
     icon = "gfx/interface/icons/event_icons/nesnd_jp_iron_ore.dds"
     group = je_group_historical_content
     activation_description = { always = yes } can_revolution_inherit = no
@@ -307,4 +496,134 @@ nesnd_jp_food_processing = {
     }
 
     weight = 650 should_be_pinned_by_default_uninvolved_or_context = yes
+}
+# 来源：nesnd_jp_nation.txt
+nesnd_jp_nation = {
+    icon = "gfx/interface/icons/event_icons/nesnd_jp_senryobako.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes } can_revolution_inherit = no
+    is_shown_when_inactive = { nesnd_jp_nation_available = yes }
+    possible = { nesnd_jp_nation_available = yes }
+    immediate = { nesnd_jp_initialize = yes set_variable = nesnd_jp_nation_opened nesnd_jp_nation_sync = yes }
+    scripted_progress_bar = nesnd_jp_nation_bar
+    outcome = {
+    	header = je_standard_completion_header
+    	effect_header = je_standard_on_completion_header
+    	color = "gold_positive"
+    	conclusion_desc = je_standard_completion_conclusion_desc
+    	trigger = { is_subject = no is_at_war = no custom_tooltip = { text = nesnd_jp_nation_complete nesnd_jp_nation_score >= 3 nesnd_jp_sovereign_months >= 12 } }
+    	effect = { if = { limit = { NOT = { has_variable = nesnd_jp_nation_done } }
+    	        set_variable = nesnd_jp_nation_done capital ?= { set_variable = nesnd_jp_nation_done }
+    	        add_modifier = { name = nesnd_jp_independent_state months = 120 }
+    	        trigger_event = { id = nesnd_jp_development.1 popup = yes }
+    	    }
+    	}
+    }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { OR = { NOT = { nesnd_jp_country = yes } custom_tooltip = { text = nesnd_ui_jp_nation_done_tt has_variable = nesnd_jp_nation_done } } }
+    }
+    on_monthly_pulse = { effect = { nesnd_jp_nation_monthly = yes } }
+    status_desc = { first_valid = { triggered_desc = { trigger = { is_subject = yes } desc = nesnd_jp_nation_subject } desc = nesnd_jp_nation_independent } }
+    weight = 800 should_be_pinned_by_default_uninvolved_or_context = yes
+}
+# 来源：nesnd_jp_native_journals_overrides.txt
+REPLACE:je_meiji_restoration = {
+    icon = "gfx/interface/icons/invention_icons/egalitarianism.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    is_shown_in_lobby = { always = no }
+    is_shown_when_inactive = { always = no }
+    possible = { always = no }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { always = yes }
+    	effect = { if = { limit = { nesnd_jp_country = yes } nesnd_jp_initialize = yes } }
+    }
+}
+REPLACE:je_meiji_imperial_marriage = {
+    icon = "gfx/interface/icons/invention_icons/egalitarianism.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    is_shown_in_lobby = { always = no }
+    is_shown_when_inactive = { always = no }
+    possible = { always = no }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { always = yes }
+    	effect = { if = { limit = { nesnd_jp_country = yes } nesnd_jp_initialize = yes } }
+    }
+}
+REPLACE:je_meiji_main = {
+    icon = "gfx/interface/icons/invention_icons/egalitarianism.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    is_shown_in_lobby = { always = no }
+    is_shown_when_inactive = { always = no }
+    possible = { always = no }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { always = yes }
+    	effect = { if = { limit = { nesnd_jp_country = yes } nesnd_jp_initialize = yes } }
+    }
+}
+REPLACE:je_meiji_economy = {
+    icon = "gfx/interface/icons/invention_icons/egalitarianism.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    is_shown_in_lobby = { always = no }
+    is_shown_when_inactive = { always = no }
+    possible = { always = no }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { always = yes }
+    	effect = { if = { limit = { nesnd_jp_country = yes } nesnd_jp_initialize = yes } }
+    }
+}
+REPLACE:je_meiji_army = {
+    icon = "gfx/interface/icons/invention_icons/egalitarianism.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    is_shown_in_lobby = { always = no }
+    is_shown_when_inactive = { always = no }
+    possible = { always = no }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { always = yes }
+    	effect = { if = { limit = { nesnd_jp_country = yes } nesnd_jp_initialize = yes } }
+    }
+}
+REPLACE:je_meiji_diplomacy = {
+    icon = "gfx/interface/icons/invention_icons/egalitarianism.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    is_shown_in_lobby = { always = no }
+    is_shown_when_inactive = { always = no }
+    possible = { always = no }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { always = yes }
+    	effect = { if = { limit = { nesnd_jp_country = yes } nesnd_jp_initialize = yes } }
+    }
+}
+
+REPLACE:je_sakoku = {
+    icon = "gfx/interface/icons/invention_icons/egalitarianism.dds"
+    group = je_group_historical_content
+    activation_description = { always = yes }
+    is_shown_in_lobby = { always = no }
+    is_shown_when_inactive = { always = no }
+    possible = { always = no }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = { always = yes }
+    }
 }
