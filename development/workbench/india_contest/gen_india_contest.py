@@ -11,7 +11,7 @@ from india_script_format import format_script
 
 GAME = Path("D:/Program Files (x86)/Steam/steamapps/common/Victoria 3/game")
 def read_regions():
-    source = (ROOT / "common/scripted_triggers/nesnd_india_core.txt").read_text(encoding="utf-8-sig")
+    source = (ROOT / "common/scripted_triggers/nesnd_india.txt").read_text(encoding="utf-8-sig")
     source = re.sub(r"#[^\n]*", "", source)
     match = re.search(r"\bnesnd_india_subcontinent_region\s*=\s*\{", source)
     if not match:
@@ -119,7 +119,7 @@ nesnd_india_contest_independents = {
 }}
 """
     write("common/scripted_buttons/nesnd_india_contest_claims.txt", buttons)
-    p = ROOT / "common/journal_entries/nesnd_india_contest.txt"
+    p = ROOT / "common/journal_entries/nesnd_india_diplomacy.txt"
     if p.exists():
         text = p.read_text(encoding="utf-8-sig")
         text = re.sub(

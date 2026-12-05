@@ -122,7 +122,7 @@ write(
     HEADER + "\n\n".join(buttons) + "\n",
 )
 marked(
-    "common/journal_entries/nesnd_india_princes.txt",
+    "common/journal_entries/nesnd_india_military.txt",
     "UPRISING BUTTONS",
     "\n".join(refs),
     before="    # Every state of the subcontinent uprising regions",
