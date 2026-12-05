@@ -234,8 +234,8 @@ function Show-Uncommitted([bool]$AfterDeploy) {
     Say "！！提醒：源目录有 $($u.Count) 个文件尚未提交到 Git，其中 $($dep.Count) 个已经在 MOD 文件夹里（已部署、未提交）。" Yellow
     foreach ($x in ($u | Select-Object -First 20)) { Say ("    {0}  {1}" -f $(if ($x.Deployed) { '已部署' } else { '未部署' }), $x.Rel) Yellow }
     if ($u.Count -gt 20) { Say "    ……另有 $($u.Count - 20) 个，运行 git status 查看全部。" Yellow }
-    if ($AfterDeploy) { Say '任务做完后把本任务的改动提交到 Git；交付时写明提交号，或写明还有哪些文件没有提交。' Yellow }
-    else { Say '这些若是本任务正在改的文件，做完后提交；若是别的任务留下的，先告诉作者，不要代为提交或回退。' Yellow }
+    if ($AfterDeploy) { Say '任务做完后提交：本任务的改动，以及已部署的别处改动（按来源分开提交，写明来源）；交付时写明提交号，或写明还有哪些文件没有提交、为什么。' Yellow }
+    else { Say '这些都是项目改动，不回退。已部署的，交付时一并提交（写明来源）；会话日志仍标「进行中」且未部署的留给那个会话；来路不明的先告诉作者。' Yellow }
 }
 
 # ---------- 本地化位置 ----------
