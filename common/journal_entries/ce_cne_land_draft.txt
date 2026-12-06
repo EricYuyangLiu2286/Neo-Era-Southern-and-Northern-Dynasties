@@ -9,8 +9,9 @@
 		nesnd_refresh_land_display = yes
 	}
 
+	scripted_button = nesnd_land_survey
+	scripted_button = nesnd_land_military
 	scripted_button = nesnd_land_review
-
 	scripted_button = nesnd_land_suspend
 	on_monthly_pulse = { effect = { nesnd_land_monthly = yes } }
 	on_yearly_pulse = { random_events = { 50 = 0 10 = flavorCNE.4 10 = flavorCNE.5 10 = flavorCNE.6 10 = flavorCNE.7 10 = flavorCNE.8 } }
@@ -25,16 +26,14 @@
 			country_has_monarchy_law = yes
 			hidden_trigger = { NOT = { nesnd_cne_reform_failed = yes } nesnd_reform_active = yes has_variable = nesnd_reform_v2 var:nesnd_reform_samples >= 3 var:nesnd_reform_workforce > 0 }
 			nesnd_reform_land_rights = yes
-			institution_investment_level = { institution = institution_schools value >= 2 }
-			literacy_rate >= 0.48
 			bureaucracy >= 0
 			is_at_war = no
 			NOT = { has_modifier = declared_bankruptcy }
 			custom_tooltip = { text = nesnd_cne_employment_condition nesnd_reform_employment_ready = yes }
-			custom_tooltip = { text = nesnd_cne_livelihood_condition var:nesnd_reform_starving <= 0.08 var:nesnd_reform_sol >= 11 var:nesnd_reform_access >= 0.85 var:nesnd_reform_neglected_regions < 1 }
+			custom_tooltip = { text = nesnd_cne_livelihood_condition var:nesnd_reform_starving <= 0.08 var:nesnd_reform_access >= 0.85 var:nesnd_reform_neglected_regions < 1 }
 			custom_tooltip = { text = nesnd_cne_completion_condition var:cne_landreform_completion_tracker >= 100 }
 			custom_tooltip = { text = nesnd_cne_stability_condition var:nesnd_reform_good_months >= 12 }
-			custom_tooltip = { text = nesnd_cne_disorder_condition var:cne_landreform_failure_tracker < 50 }
+			custom_tooltip = { text = nesnd_cne_confidence_condition has_variable = nesnd_cne_confidence var:nesnd_cne_confidence >= 600 }
 		}
 		effect = { nesnd_land_success = yes }
 	}
@@ -48,7 +47,6 @@
 			custom_tooltip = { text = nesnd_cne_confidence_gone nesnd_cne_confidence_exhausted = yes }
 			custom_tooltip = { text = nesnd_cne_coup_failure nesnd_cne_coup_has_succeeded = yes }
 			custom_tooltip = { text = nesnd_cne_civil_failure nesnd_cne_native_civil_war = yes }
-			custom_tooltip = { text = nesnd_cne_crisis_failure nesnd_reform_extreme_crisis = yes }
 		} }
 		effect = { nesnd_cne_end_failed_reform = yes }
 	}
@@ -70,19 +68,7 @@
 	}
 	weight = 1200 should_be_pinned_by_default_uninvolved_or_context = yes
 
-
-
-
-
-
-
-
-
-
-
-
 	scripted_progress_bar = nesnd_land_completion_bar
-	scripted_progress_bar = nesnd_land_disorder_bar
 	on_weekly_pulse = { effect = { nesnd_cne_check_coup = yes nesnd_cne_confidence_watch = yes nesnd_refresh_land_display = yes } }
 	status_desc = { first_valid = {
 			triggered_desc = { trigger = { OR = { NOT = { has_variable = nesnd_reform_v2 } var:nesnd_reform_samples < 3 } } desc = nesnd_reform_status_warmup }
@@ -93,4 +79,397 @@
 			triggered_desc = { trigger = { nesnd_reform_healthy = yes } desc = nesnd_reform_status_healthy }
 			desc = nesnd_land_status_normal
 		} }
+}
+
+# 子目标一：土地的专权变法
+nesnd_cne_land_authority_je = {
+	icon = "gfx/interface/icons/event_icons/nesnd_cne_land_sale.dds"
+	group = je_group_historical_content
+	activation_description = { always = yes custom_tooltip = { text = nesnd_journal_closures_parent_cne always = yes } }
+	can_revolution_inherit = no
+	is_shown_when_inactive = { nesnd_cne_programs_live = yes NOT = { has_variable = nesnd_cne_land_authority_done } }
+	possible = {
+		nesnd_cne_programs_live = yes
+		hidden_trigger = { NOT = { has_variable = nesnd_cne_land_authority_done } }
+	}
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_cne_land_authority_peasants_tt
+				"pop_type_percent_country(pop_type:peasants)" <= 0.70
+			}
+			custom_tooltip = {
+				text = nesnd_cne_land_authority_mines_logging_tt
+				has_variable = nesnd_land_target_mines_logging
+				nesnd_cne_mines_logging_levels >= var:nesnd_land_target_mines_logging
+			}
+		}
+		effect = {
+			set_variable = nesnd_cne_land_authority_done
+			custom_tooltip = {
+				text = push_land_reform_forward_30
+				change_variable = { name = cne_landreform_completion_tracker add = 30 }
+				clamp_variable = { name = cne_landreform_completion_tracker min = 0 max = 100 }
+			}
+			add_modifier = { name = nesnd_cne_big_farm_tradition }
+			ig:ig_rural_folk ?= {
+				if = {
+					limit = { has_ideology = ideology:ideology_agrarian }
+					remove_ideology = ideology_agrarian
+				}
+				if = {
+					limit = { NOT = { has_ideology = ideology:ideology_ce_feixiyism } }
+					add_ideology = ideology_ce_feixiyism
+				}
+			}
+			hidden_effect = { nesnd_refresh_land_display = yes }
+		}
+	}
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = { NOT = { nesnd_cne_programs_live = yes } }
+	}
+	weight = 1150
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 子目标二：秦式经济的正午
+nesnd_cne_qin_economy_je = {
+	icon = "gfx/interface/icons/event_icons/nesnd_cne_urban.dds"
+	group = je_group_historical_content
+	activation_description = { always = yes custom_tooltip = { text = nesnd_journal_closures_parent_cne always = yes } }
+	can_revolution_inherit = no
+	is_shown_when_inactive = { nesnd_cne_programs_live = yes NOT = { has_variable = nesnd_cne_qin_economy_done } }
+	possible = {
+		nesnd_cne_programs_live = yes
+		hidden_trigger = { NOT = { has_variable = nesnd_cne_qin_economy_done } }
+	}
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_cne_qin_economy_urban_tt
+				has_variable = nesnd_land_target_urban
+				nesnd_cne_urban_center_levels >= var:nesnd_land_target_urban
+			}
+			custom_tooltip = {
+				text = nesnd_cne_qin_economy_light_tt
+				has_variable = nesnd_land_target_light
+				nesnd_cne_light_industry_levels >= var:nesnd_land_target_light
+			}
+			custom_tooltip = {
+				text = nesnd_cne_qin_economy_unemployment_tt
+				NOT = { any_scope_state = { state_unemployment_rate > 0.15 } }
+			}
+			custom_tooltip = {
+				text = nesnd_cne_qin_economy_sol_tt
+				has_variable = nesnd_reform_sol
+				var:nesnd_reform_sol >= 11
+			}
+		}
+		effect = {
+			set_variable = nesnd_cne_qin_economy_done
+			custom_tooltip = {
+				text = push_land_reform_forward_50
+				change_variable = { name = cne_landreform_completion_tracker add = 50 }
+				clamp_variable = { name = cne_landreform_completion_tracker min = 0 max = 100 }
+			}
+			add_modifier = { name = nesnd_cne_pressure_feedback_theory months = 600 }
+			ig:ig_intelligentsia ?= {
+				if = {
+					limit = { has_ideology = ideology:ideology_liberal }
+					remove_ideology = ideology_liberal
+				}
+				if = {
+					limit = { has_ideology = ideology:ideology_liberal_modern }
+					remove_ideology = ideology_liberal_modern
+				}
+				if = {
+					limit = { NOT = { has_ideology = ideology:ideology_managerial } }
+					add_ideology = ideology_managerial
+				}
+			}
+			hidden_effect = { nesnd_refresh_land_display = yes }
+		}
+	}
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = { NOT = { nesnd_cne_programs_live = yes } }
+	}
+	weight = 1140
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 子目标三：经济核算司的建议
+nesnd_cne_accounting_office_je = {
+	icon = "gfx/interface/icons/event_icons/nesnd_cne_land_reform.dds"
+	group = je_group_historical_content
+	activation_description = { always = yes custom_tooltip = { text = nesnd_journal_closures_parent_cne always = yes } }
+	can_revolution_inherit = no
+	is_shown_when_inactive = { nesnd_cne_programs_live = yes NOT = { has_variable = nesnd_cne_accounting_office_done } }
+	possible = {
+		nesnd_cne_programs_live = yes
+		hidden_trigger = { NOT = { has_variable = nesnd_cne_accounting_office_done } }
+	}
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_cne_accounting_tooling_tt
+				has_variable = nesnd_land_target_tooling
+				nesnd_cne_tooling_levels >= var:nesnd_land_target_tooling
+			}
+			custom_tooltip = {
+				text = nesnd_cne_accounting_shipyard_tt
+				has_variable = nesnd_land_target_shipyard
+				nesnd_cne_shipyard_levels >= var:nesnd_land_target_shipyard
+			}
+			any_scope_state = {
+				any_scope_building = {
+					is_building_type = building_railway
+					level >= 1
+				}
+				count >= 15
+			}
+			market = { market_number_goods_shortages <= 1 }
+		}
+		effect = {
+			set_variable = nesnd_cne_accounting_office_done
+			custom_tooltip = {
+				text = push_land_reform_forward_20
+				change_variable = { name = cne_landreform_completion_tracker add = 20 }
+				clamp_variable = { name = cne_landreform_completion_tracker min = 0 max = 100 }
+			}
+			add_modifier = { name = nesnd_cne_ample_supply_policy months = 360 }
+			hidden_effect = { nesnd_refresh_land_display = yes }
+		}
+	}
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = { NOT = { nesnd_cne_programs_live = yes } }
+	}
+	weight = 1130
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+
+# 支线 1：秦齐之争
+ce_cne_war_with_western_qin = {
+	icon = "gfx/interface/icons/event_icons/event_military.dds"
+	group = je_group_historical_content
+	can_revolution_inherit = no
+
+	is_shown_when_inactive = {
+		c:CNE ?= this
+		exists = c:QE1
+		NOT = { has_variable = nesnd_cne_qin_rivalry_done }
+	}
+
+	possible = {
+		c:CNE ?= this
+		exists = c:QE1
+		hidden_trigger = {
+			NOT = { has_variable = nesnd_cne_qin_rivalry_done }
+		}
+	}
+
+	scripted_progress_bar = nesnd_cne_laoqin_exodus_bar
+	scripted_button = nesnd_cne_qin_reconcile_button
+
+	immediate = {
+		nesnd_cne_laoqin_exodus_init = yes
+	}
+
+	on_weekly_pulse = {
+		effect = {
+			nesnd_cne_laoqin_exodus_week = yes
+		}
+	}
+
+	# 结局一：冰释前嫌
+	outcome = {
+		header = nesnd_cne_qin_peace_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_cne_qin_peace_conclusion_desc
+		trigger = {
+			OR = {
+				custom_tooltip = {
+					text = nesnd_cne_qin_allied_tt
+					any_scope_ally = { c:QE1 ?= this }
+				}
+				custom_tooltip = {
+					text = nesnd_cne_qin_accord_reached_tt
+					has_variable = nesnd_cne_qin_reconciliation_agreed
+				}
+			}
+		}
+		effect = {
+			set_variable = nesnd_cne_qin_rivalry_done
+			c:QE1 ?= {
+				change_relations = { country = root value = 100 }
+			}
+			custom_tooltip = {
+				text = nesnd_cne_qin_mutual_claims_cleared_tt
+				every_scope_state = {
+					limit = { c:QE1 ?= { has_claim = prev.state_region } }
+					state_region = { remove_claim = c:QE1 }
+				}
+				c:QE1 ?= {
+					every_scope_state = {
+						limit = { root = { has_claim = prev.state_region } }
+						state_region = { remove_claim = root }
+					}
+				}
+			}
+		}
+	}
+
+	# 结局二：夺取西域与蒙古（核心 5 州；若作者确认纳入图瓦/阿尔泰则补入）
+	outcome = {
+		header = nesnd_cne_qin_conquest_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_cne_qin_conquest_conclusion_desc
+		trigger = {
+			country_or_subject_owns_entire_state_region = STATE_DZUNGARIA
+			country_or_subject_owns_entire_state_region = STATE_TIANSHAN
+			country_or_subject_owns_entire_state_region = STATE_ILI
+			country_or_subject_owns_entire_state_region = STATE_WESTERN_TIANSHAN
+			country_or_subject_owns_entire_state_region = STATE_ULIASTAI
+		}
+		effect = {
+			set_variable = nesnd_cne_qin_rivalry_done
+			custom_tooltip = {
+				text = nesnd_cne_qin_conquest_infra_tt
+				s:STATE_GANSU = {
+					every_scope_state = {
+						limit = { owner = { OR = { this = root is_subject_of = root } } }
+						add_modifier = { name = nesnd_cne_western_corridor_infra }
+					}
+				}
+				s:STATE_HEXI = {
+					every_scope_state = {
+						limit = { owner = { OR = { this = root is_subject_of = root } } }
+						add_modifier = { name = nesnd_cne_western_corridor_infra }
+					}
+				}
+				s:STATE_DZUNGARIA = {
+					every_scope_state = {
+						limit = { owner = { OR = { this = root is_subject_of = root } } }
+						add_modifier = { name = nesnd_cne_western_corridor_infra }
+					}
+				}
+				s:STATE_TIANSHAN = {
+					every_scope_state = {
+						limit = { owner = { OR = { this = root is_subject_of = root } } }
+						add_modifier = { name = nesnd_cne_western_corridor_infra }
+					}
+				}
+			}
+		}
+	}
+
+	# 隐藏失效：西秦灭亡或中华帝国不再是 CNE
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			OR = {
+				NOT = { exists = c:QE1 }
+				NOT = { c:CNE ?= this }
+			}
+		}
+		effect = {
+			set_variable = nesnd_cne_qin_rivalry_done
+		}
+	}
+
+	weight = 1000
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 支线 2：牧仲棠的全球大国
+je_nesnd_cne_global_power = {
+	icon = "gfx/interface/icons/event_icons/event_trade.dds"
+	group = je_group_historical_content
+
+	is_shown_when_inactive = {
+		c:CNE ?= this
+		NOT = { has_variable = nesnd_cne_global_power_done }
+	}
+
+	possible = {
+		c:CNE ?= this
+		hidden_trigger = {
+			NOT = { has_variable = nesnd_cne_global_power_done }
+		}
+		custom_tooltip = {
+			text = nesnd_cne_global_power_targets_exist_tt
+			nesnd_cne_global_power_alive_targets >= 1
+		}
+	}
+
+	scripted_button = nesnd_cne_open_mutual_trade_button
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			OR = {
+				custom_tooltip = {
+					text = nesnd_cne_global_power_primary_tt
+					nesnd_cne_global_power_owned_targets >= 3
+				}
+				custom_tooltip = {
+					text = nesnd_cne_global_power_fallback_tt
+					nesnd_cne_foreign_owned_gdp >= 15000000
+				}
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_cne_global_power_reward
+				months = 240
+			}
+			custom_tooltip = {
+				text = nesnd_cne_unlock_financial_annexation_tt
+				set_variable = nesnd_cne_financial_annexation_unlocked
+			}
+			set_variable = nesnd_cne_global_power_done
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			OR = {
+				NOT = { c:CNE ?= this }
+				nesnd_cne_global_power_alive_targets < 1
+			}
+		}
+		effect = {
+			set_variable = nesnd_cne_global_power_done
+		}
+	}
+
+	can_revolution_inherit = no
+	transferable = no
+	weight = 90
 }

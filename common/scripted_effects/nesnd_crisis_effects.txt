@@ -1,6 +1,5 @@
 ﻿nesnd_land_init = {
     if = { limit = { NOT = { has_variable = cne_landreform_completion_tracker } } set_variable = { name = cne_landreform_completion_tracker value = 25 } }
-    if = { limit = { NOT = { has_variable = cne_landreform_failure_tracker } } set_variable = { name = cne_landreform_failure_tracker value = 20 } }
     if = { limit = { NOT = { has_variable = nesnd_land_months } } set_variable = { name = nesnd_land_months value = 0 } }
     if = { limit = { NOT = { has_variable = nesnd_reform_v2 } }
         set_variable = nesnd_reform_v2
@@ -8,6 +7,15 @@
         set_variable = { name = nesnd_reform_good_months value = 0 }
         set_variable = { name = nesnd_reform_bad_months value = 0 }
         nesnd_reform_measure = yes
+    }
+    if = {
+        limit = { NOT = { has_variable = nesnd_land_targets_init } }
+        set_variable = nesnd_land_targets_init
+        set_variable = { name = nesnd_land_target_mines_logging value = { value = nesnd_cne_mines_logging_levels add = 60 } }
+        set_variable = { name = nesnd_land_target_urban value = { value = nesnd_cne_urban_center_levels multiply = 1.1 ceiling = yes } }
+        set_variable = { name = nesnd_land_target_light value = { value = nesnd_cne_light_industry_levels add = 40 } }
+        set_variable = { name = nesnd_land_target_tooling value = { value = nesnd_cne_tooling_levels add = 20 } }
+        set_variable = { name = nesnd_land_target_shipyard value = { value = nesnd_cne_shipyard_levels add = 10 } }
     }
 
     nesnd_cne_programs_init = yes
@@ -21,25 +29,16 @@ nesnd_land_monthly = {
         nesnd_cne_programs_maintenance = yes
         if = { limit = { var:nesnd_reform_samples > 3 }
             nesnd_reform_regional_monthly = yes
-            change_variable = { name = cne_landreform_failure_tracker add = nesnd_cne_order_monthly_delta }
             if = { limit = { nesnd_cne_programs_live = yes } change_variable = { name = cne_landreform_completion_tracker add = nesnd_cne_land_monthly_delta } }
             if = { limit = { nesnd_reform_healthy = yes }
                 change_variable = { name = nesnd_reform_good_months add = 1 }
             } else = {
                 set_variable = { name = nesnd_reform_good_months value = 0 }
-
             }
             if = { limit = { nesnd_reform_distress = yes }
                 change_variable = { name = nesnd_reform_bad_months add = 1 }
             } else = { set_variable = { name = nesnd_reform_bad_months value = 0 } }
-
-
-
-
-
-
-
-            if = { limit = { var:cne_landreform_failure_tracker >= 55 NOT = { has_variable = nesnd_land_petition_seen } }
+            if = { limit = { has_variable = nesnd_cne_confidence var:nesnd_cne_confidence <= 450 NOT = { has_variable = nesnd_land_petition_seen } }
                 set_variable = nesnd_land_petition_seen
                 trigger_event = { id = nesnd_crisis.30 popup = yes }
             }
@@ -49,7 +48,6 @@ nesnd_land_monthly = {
             }
         }
         clamp_variable = { name = cne_landreform_completion_tracker min = 0 max = 100 }
-        clamp_variable = { name = cne_landreform_failure_tracker min = 0 max = 100 }
         nesnd_refresh_land_display = yes
     }
 }
@@ -63,14 +61,11 @@ nesnd_land_cleanup = {
     if = { limit = { c:CNE ?= this } nesnd_cne_programs_cleanup = yes } else = { nesnd_cne_cleanup_inherited_programs = yes }
 }
 nesnd_land_success = {
-    if = { limit = { nesnd_reform_active = yes NOT = { nesnd_cne_reform_failed = yes } nesnd_reform_healthy = yes hidden_trigger = { var:nesnd_reform_good_months >= 12 } hidden_trigger = { var:cne_landreform_completion_tracker >= 100 } }
+    if = { limit = { nesnd_reform_active = yes NOT = { nesnd_cne_reform_failed = yes } nesnd_reform_healthy = yes hidden_trigger = { var:nesnd_reform_good_months >= 12 } hidden_trigger = { var:cne_landreform_completion_tracker >= 100 } hidden_trigger = { has_variable = nesnd_cne_confidence var:nesnd_cne_confidence >= 600 } }
         set_variable = nesnd_land_succeeded
+        set_variable = nesnd_cne_midgame_livelihood_first
         # 完成的那一刻身上有任一让步修正：奖励换成减半的“不完全的改革”（flavorCNE.3 读此变量）。
         if = { limit = { nesnd_cne_has_concession = yes } set_variable = nesnd_cne_reform_conceded }
-        if = { limit = { var:nesnd_land_months <= 48 hidden_trigger = { var:nesnd_reform_good_months >= 24 } var:cne_landreform_failure_tracker < 30 }
-            if = { limit = { has_variable = nesnd_cne_reform_conceded } add_modifier = { name = nesnd_cne_incomplete_reform_rapid months = 120 } }
-            else = { add_modifier = { name = nesnd_land_rapid months = 120 } }
-        }
         nesnd_land_cleanup = yes
         trigger_event = { id = flavorCNE.3 popup = yes }
     }
@@ -144,7 +139,7 @@ nesnd_release_nsd = {
 }
 
 nesnd_land_collapse = {
-    if = { limit = { nesnd_reform_extreme_crisis = yes }
+    if = { limit = { nesnd_cne_confidence_exhausted = yes }
         nesnd_release_nsx = yes
         nesnd_release_nhb = yes
         nesnd_release_nsd = yes
