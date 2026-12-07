@@ -1031,14 +1031,33 @@ nesnd_cne_republic_setup = {
     set_variable = nesnd_cne_republican_challenger
     set_variable = { name = nesnd_cne_republic_launch_grace days = 7 }
     save_scope_as = nesnd_cne_new_republic
-    create_military_formation = {
-        name = nesnd_cne_republic_army
-        type = army
-        hq_region = scope:nesnd_cne_new_republic.capital.region
-        combat_unit = { type = unit_type:combat_unit_type_line_infantry state_region = scope:nesnd_cne_new_republic.capital.state_region count = 12 }
-        combat_unit = { type = unit_type:combat_unit_type_cannon_artillery state_region = scope:nesnd_cne_new_republic.capital.state_region count = 3 }
+    nesnd_rising_military_tech = yes
+    create_character = { first_name = nesnd_republic_commander_first last_name = nesnd_republic_commander_last is_general = yes interest_group = ig_armed_forces ideology = ideology_republican_leader save_scope_as = nesnd_rising_general }
+    # Tier by CNE's standing army (barracks levels track regular battalions).
+    if = {
+        limit = { c:CNE ?= { country_has_building_type_levels = { target = bt:building_barrack value >= 250 } } }
+        nesnd_rising_raise_army = { NAME = nesnd_cne_republic_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region INF = 33 CAV = 11 ART = 11 }
+        nesnd_rising_raise_army = { NAME = nesnd_cne_republic_second_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region INF = 33 CAV = 11 ART = 11 }
+        nesnd_rising_raise_conscripts = { NAME = nesnd_cne_republic_levy_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region COUNT = 40 }
     }
-    create_character = { first_name = nesnd_republic_commander_first last_name = nesnd_republic_commander_last is_general = yes interest_group = ig_armed_forces ideology = ideology_republican_leader }
+    else_if = {
+        limit = { c:CNE ?= { country_has_building_type_levels = { target = bt:building_barrack value >= 180 } } }
+        nesnd_rising_raise_army = { NAME = nesnd_cne_republic_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region INF = 27 CAV = 9 ART = 9 }
+        nesnd_rising_raise_army = { NAME = nesnd_cne_republic_second_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region INF = 27 CAV = 9 ART = 9 }
+        nesnd_rising_raise_conscripts = { NAME = nesnd_cne_republic_levy_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region COUNT = 30 }
+    }
+    else_if = {
+        limit = { c:CNE ?= { country_has_building_type_levels = { target = bt:building_barrack value >= 110 } } }
+        nesnd_rising_raise_army = { NAME = nesnd_cne_republic_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region INF = 18 CAV = 6 ART = 6 }
+        nesnd_rising_raise_army = { NAME = nesnd_cne_republic_second_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region INF = 18 CAV = 6 ART = 6 }
+        nesnd_rising_raise_conscripts = { NAME = nesnd_cne_republic_levy_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region COUNT = 20 }
+    }
+    else = {
+        nesnd_rising_raise_army = { NAME = nesnd_cne_republic_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region INF = 12 CAV = 4 ART = 4 }
+        nesnd_rising_raise_army = { NAME = nesnd_cne_republic_second_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region INF = 12 CAV = 4 ART = 4 }
+        nesnd_rising_raise_conscripts = { NAME = nesnd_cne_republic_levy_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region COUNT = 10 }
+    }
+    add_modifier = { name = nesnd_cne_republic_rising months = 36 is_decaying = yes }
     if = { limit = { NOT = { has_journal_entry = nesnd_cne_republic_journal } } add_journal_entry = { type = nesnd_cne_republic_journal } }
     trigger_event = { id = nesnd_cne_confidence.2 popup = yes }
 }
@@ -1170,6 +1189,79 @@ nesnd_rising_clear_inherited = {
     remove_variable = nesnd_rep_interrupted
     remove_variable = nesnd_yan_count
     remove_variable = nesnd_yan_interrupted
+}
+
+# Rising country scope. Gives the unit techs CNE's army already fields.
+nesnd_rising_military_tech = {
+    add_technology_researched = standing_army
+    add_technology_researched = mandatory_service
+    add_technology_researched = military_drill
+    add_technology_researched = gunsmithing
+    add_technology_researched = line_infantry
+    add_technology_researched = artillery
+    add_technology_researched = army_reserves
+    add_technology_researched = napoleonic_warfare
+    add_technology_researched = general_staff
+    if = {
+        limit = { c:CNE ?= { has_technology_researched = percussion_cap } NOT = { has_technology_researched = percussion_cap } }
+        add_technology_researched = percussion_cap
+    }
+    if = {
+        limit = { c:CNE ?= { has_technology_researched = field_works } NOT = { has_technology_researched = field_works } }
+        add_technology_researched = field_works
+    }
+    if = {
+        limit = { c:CNE ?= { has_technology_researched = rifling } NOT = { has_technology_researched = rifling } }
+        add_technology_researched = rifling
+    }
+}
+
+# Rising country scope, right after a formation saved as nesnd_rising_army.
+# Uses a general saved as nesnd_rising_general if one exists, otherwise hires one.
+nesnd_rising_staff_army = {
+    if = {
+        limit = { exists = scope:nesnd_rising_army }
+        if = {
+            limit = { NOT = { exists = scope:nesnd_rising_general } }
+            create_character = { is_general = yes interest_group = ig_armed_forces save_scope_as = nesnd_rising_general }
+        }
+        scope:nesnd_rising_general = {
+            set_commander_rank = 2
+            transfer_to_formation = scope:nesnd_rising_army
+        }
+        scope:nesnd_rising_army = {
+            add_organization = 100
+            fully_mobilize_army = yes
+        }
+    }
+    clear_saved_scope = nesnd_rising_army
+    clear_saved_scope = nesnd_rising_general
+}
+
+# Rising country scope. Regular army of skirmishers, dragoons and mobile artillery.
+nesnd_rising_raise_army = {
+    create_military_formation = {
+        name = $NAME$
+        type = army
+        hq_region = $HQ$
+        combat_unit = { type = unit_type:combat_unit_type_skirmish_infantry state_region = $STATE$ count = $INF$ }
+        combat_unit = { type = unit_type:combat_unit_type_dragoons state_region = $STATE$ count = $CAV$ }
+        combat_unit = { type = unit_type:combat_unit_type_mobile_artillery state_region = $STATE$ count = $ART$ }
+        save_scope_as = nesnd_rising_army
+    }
+    nesnd_rising_staff_army = yes
+}
+
+# Rising country scope. Conscripted skirmishers.
+nesnd_rising_raise_conscripts = {
+    create_military_formation = {
+        name = $NAME$
+        type = army
+        hq_region = $HQ$
+        combat_unit = { type = unit_type:combat_unit_type_skirmish_infantry service_type = conscript state_region = $STATE$ count = $COUNT$ }
+        save_scope_as = nesnd_rising_army
+    }
+    nesnd_rising_staff_army = yes
 }
 
 
