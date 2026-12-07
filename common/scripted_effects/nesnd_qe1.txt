@@ -321,8 +321,32 @@ nesnd_qe1_fr_resolve_sync = {
 }
 
 # 每月：结算两条地区条，开闭运动，文化退转，认领起事，判定战果，连锁响应。
-# 记下西秦有过的最多州数，供「失地」一项使用。
+# State scope. 将由「边疆诸部」脱离西秦的州地区记入豁免表（调用前存 scope:nesnd_qe1_fr_mother 为西秦）。
+nesnd_qe1_fr_exempt_state_region = {
+	if = {
+		limit = {
+			exists = scope:nesnd_qe1_fr_mother
+			NOT = {
+				scope:nesnd_qe1_fr_mother = {
+					has_variable_list = nesnd_qe1_fr_detached_regions
+					is_target_in_variable_list = { name = nesnd_qe1_fr_detached_regions target = prev.state_region }
+				}
+			}
+		}
+		scope:nesnd_qe1_fr_mother = { add_to_variable_list = { name = nesnd_qe1_fr_detached_regions target = prev.state_region } }
+	}
+}
+# 记下西秦有过的最多州数，供「失地」一项使用；已重新直辖的豁免州地区先移出豁免表。
 nesnd_qe1_record_peak_states = {
+	if = {
+		limit = { has_variable_list = nesnd_qe1_fr_detached_regions }
+		every_scope_state = {
+			if = {
+				limit = { owner = { is_target_in_variable_list = { name = nesnd_qe1_fr_detached_regions target = prev.state_region } } }
+				owner = { remove_list_variable = { name = nesnd_qe1_fr_detached_regions target = prev.state_region } }
+			}
+		}
+	}
 	if = { limit = { NOT = { has_variable = nesnd_qe1_peak_states } } set_variable = { name = nesnd_qe1_peak_states value = nesnd_qe1_state_count } }
 	else_if = { limit = { nesnd_qe1_state_count > var:nesnd_qe1_peak_states } set_variable = { name = nesnd_qe1_peak_states value = nesnd_qe1_state_count } }
 }
@@ -461,7 +485,9 @@ nesnd_qe1_fr_claim_risings = {
 		set_variable = nesnd_qe1_fr_afg_risen
 		set_variable = { name = nesnd_qe1_fr_recent_rising years = 5 }
 		set_variable = { name = nesnd_qe1_fr_afg_recent years = 5 }
-		c:AFG = { save_scope_as = nesnd_qe1_fr_rising_country nesnd_qe1_fr_setup_afg = yes nesnd_qe1_fr_big_host = { NAME = nesnd_qe1_fr_afg_army } }
+		save_scope_as = nesnd_qe1_fr_mother
+		c:AFG = { every_scope_state = { nesnd_qe1_fr_exempt_state_region = yes } save_scope_as = nesnd_qe1_fr_rising_country nesnd_qe1_fr_setup_afg = yes nesnd_qe1_fr_big_host = { NAME = nesnd_qe1_fr_afg_army } }
+		clear_saved_scope = nesnd_qe1_fr_mother
 		trigger_event = { id = nesnd_qe1_frontier.3 popup = yes }
 	}
 	if = {
@@ -478,7 +504,9 @@ nesnd_qe1_fr_claim_risings = {
 		set_variable = nesnd_qe1_fr_kaz_risen
 		set_variable = { name = nesnd_qe1_fr_recent_rising years = 5 }
 		set_variable = { name = nesnd_qe1_fr_kaz_recent years = 5 }
-		c:UZB = { save_scope_as = nesnd_qe1_fr_rising_country nesnd_qe1_fr_setup_kaz = yes nesnd_qe1_fr_big_host = { NAME = nesnd_qe1_fr_kaz_army } }
+		save_scope_as = nesnd_qe1_fr_mother
+		c:UZB = { every_scope_state = { nesnd_qe1_fr_exempt_state_region = yes } save_scope_as = nesnd_qe1_fr_rising_country nesnd_qe1_fr_setup_kaz = yes nesnd_qe1_fr_big_host = { NAME = nesnd_qe1_fr_kaz_army } }
+		clear_saved_scope = nesnd_qe1_fr_mother
 		trigger_event = { id = nesnd_qe1_frontier.4 popup = yes }
 	}
 }
@@ -567,6 +595,7 @@ nesnd_qe1_fr_setup_kaz = {
 nesnd_qe1_fr_release = {
 	if = {
 		limit = { any_scope_state = { $REGION$ = yes } }
+		save_scope_as = nesnd_qe1_fr_mother
 		if = {
 			limit = { NOT = { exists = c:$TAG$ } }
 			clear_saved_scope = nesnd_qe1_fr_seed
@@ -577,13 +606,19 @@ nesnd_qe1_fr_release = {
 			}
 			if = {
 				limit = { exists = scope:nesnd_qe1_fr_seed }
+				scope:nesnd_qe1_fr_seed = { nesnd_qe1_fr_exempt_state_region = yes }
 				create_country = { tag = $TAG$ origin = root state = scope:nesnd_qe1_fr_seed }
 			}
 		}
 		if = {
 			limit = { exists = c:$TAG$ }
-			every_scope_state = { limit = { $REGION$ = yes } set_state_owner = c:$TAG$ }
+			every_scope_state = {
+				limit = { $REGION$ = yes }
+				nesnd_qe1_fr_exempt_state_region = yes
+				set_state_owner = c:$TAG$
+			}
 		}
+		clear_saved_scope = nesnd_qe1_fr_mother
 	}
 }
 
