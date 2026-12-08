@@ -1,0 +1,166 @@
+﻿# 极东银行（美洲第 10 批，设计稿三.2「皇室的证券」）。
+
+# 吴的南方内战已了结：政府方胜设全局 nesnd_south_settled，起义方胜由胜者设 usm_rebel_winner_of_the_civil_war。
+# 写法照源目录 common/journal_entries/nesnd_south_holdouts.txt:8，起义方的变量按设计稿认任一国。
+nesnd_feb_south_settled = {
+	custom_tooltip = {
+		text = nesnd_feb_south_settled_tt
+		OR = {
+			has_global_variable = nesnd_south_settled
+			any_country = { has_variable = usm_rebel_winner_of_the_civil_war }
+		}
+	}
+}
+
+# 银行开着：开设后、垮台前。
+nesnd_feb_bank_open = {
+	has_global_variable = nesnd_feb_total
+	NOT = { has_global_variable = nesnd_feb_fallen }
+}
+
+# 本国是银行主人。
+nesnd_feb_is_owner = {
+	has_global_variable = nesnd_feb_owner
+	this = global_var:nesnd_feb_owner
+}
+
+# 「极东银行」日志的候选国：已有主人时只认主人；还没开设时认浙海任一块的拥有国，开设当天由 nesnd_feb_update_owner 定下人口最多一块的拥有国。
+nesnd_feb_owner_candidate = {
+	trigger_if = {
+		limit = { has_global_variable = nesnd_feb_owner }
+		this = global_var:nesnd_feb_owner
+	}
+	trigger_else = {
+		s:STATE_ZHEJIANG = {
+			any_scope_state = { owner = root }
+		}
+	}
+}
+
+# 初始可入股、开「极东银行的证券」的国家：埃及；印加不再是君主制时也开这一本。
+nesnd_feb_initial_country = {
+	OR = {
+		c:EGY ?= this
+		AND = {
+			c:TWT ?= this
+			NOT = { has_law_or_variant = law_type:law_monarchy }
+		}
+	}
+}
+
+# 要先接触极东银行才可入股的九国：远南、东洲、登莱、日本三国、英国、奥地利、奥斯曼。
+nesnd_feb_contact_country = {
+	OR = {
+		c:YN1 ?= this
+		c:HUS ?= this
+		c:SHA ?= this
+		c:JAP ?= this
+		c:JTK ?= this
+		c:JIM ?= this
+		c:GBR ?= this
+		c:AUS ?= this
+		c:TUR ?= this
+	}
+}
+
+# 第一次接触极东银行：与吴关系为正，且在华南、北印度、南印度或安第斯任一战略区的利益等级不低于「积极参与」。
+nesnd_feb_contact_conditions = {
+	custom_tooltip = {
+		text = nesnd_feb_wu_relations_tt
+		exists = c:USM
+		c:USM = { "relations(root)" > 0 }
+	}
+	custom_tooltip = {
+		text = nesnd_feb_interest_tt
+		OR = {
+			has_strategic_region_interest_tier = {
+				strategic_region = sr:region_south_china
+				value >= 2
+			}
+			has_strategic_region_interest_tier = {
+				strategic_region = sr:region_north_india
+				value >= 2
+			}
+			has_strategic_region_interest_tier = {
+				strategic_region = sr:region_south_india
+				value >= 2
+			}
+			has_strategic_region_interest_tier = {
+				strategic_region = sr:region_andes
+				value >= 2
+			}
+		}
+	}
+}
+
+# 不与银行主人交战，也不互为宿敌（两个方向都算）。不满足时三个按钮都不能按，这一年也不分红。
+nesnd_feb_not_hostile_to_owner = {
+	custom_tooltip = {
+		text = nesnd_feb_not_hostile_tt
+		trigger_if = {
+			limit = { has_global_variable = nesnd_feb_owner }
+			NOT = { has_war_with = global_var:nesnd_feb_owner }
+			NOT = { any_rival_country = { this = global_var:nesnd_feb_owner } }
+			NOT = { any_rivaling_country = { this = global_var:nesnd_feb_owner } }
+		}
+	}
+}
+
+# 银行所在州区里，银行主人的那一块被别国控制（写法照原版 08_russia_provisional_government.txt:420-423）。
+nesnd_feb_seat_occupied = {
+	has_global_variable = nesnd_feb_owner
+	trigger_if = {
+		limit = { has_global_variable = nesnd_feb_in_guangdong }
+		s:STATE_GUANGDONG = {
+			any_scope_state = {
+				owner = global_var:nesnd_feb_owner
+				controller ?= { NOT = { this = global_var:nesnd_feb_owner } }
+			}
+		}
+	}
+	trigger_else = {
+		s:STATE_ZHEJIANG = {
+			any_scope_state = {
+				owner = global_var:nesnd_feb_owner
+				controller ?= { NOT = { this = global_var:nesnd_feb_owner } }
+			}
+		}
+	}
+}
+
+# 银行所在州动荡不低于 0.2（turmoil，原版 india_decisions.txt:192）。
+nesnd_feb_seat_unrest = {
+	has_global_variable = nesnd_feb_owner
+	trigger_if = {
+		limit = { has_global_variable = nesnd_feb_in_guangdong }
+		s:STATE_GUANGDONG = {
+			any_scope_state = {
+				owner = global_var:nesnd_feb_owner
+				turmoil >= 0.2
+			}
+		}
+	}
+	trigger_else = {
+		s:STATE_ZHEJIANG = {
+			any_scope_state = {
+				owner = global_var:nesnd_feb_owner
+				turmoil >= 0.2
+			}
+		}
+	}
+}
+
+# AI 做空、卖出的条件：违约、负债率过半、打仗而首都被占，或银行所在州动荡。
+nesnd_feb_ai_in_trouble = {
+	OR = {
+		in_default = yes
+		scaled_debt >= 0.5
+		AND = {
+			is_at_war = yes
+			capital ?= {
+				controller ?= { NOT = { this = prev.owner } }
+			}
+		}
+		nesnd_feb_seat_unrest = yes
+	}
+}

@@ -1,0 +1,298 @@
+﻿# 极东银行（美洲第 10 批，设计稿三.2「皇室的证券」）。
+# 银行主人一本「极东银行」；印加是君主制时开「皇室的证券」，埃及、不再是君主制的印加和接触过银行的九国开「极东银行的证券」。
+# 每月检查与每年核算写在 common/scripted_effects/nesnd_far_east_bank.txt；每年核算挂银行主人日志的 on_yearly_pulse（照原版 00_autocracy.txt:65）。
+# 垮台由每月检查、每年核算或做空执行，三本日志读 nesnd_feb_fallen 收尾，日志不再回来。
+
+# 极东银行：银行主人的日志。主人随浙海（迁址后广东）人口最多一块的拥有国变，新主人的日志接着开。
+nesnd_feb_bank = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/invention_icons/central_banking.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			NOT = { has_global_variable = nesnd_feb_fallen }
+			nesnd_feb_owner_candidate = yes
+		}
+	}
+
+	possible = {
+		nesnd_feb_south_settled = yes
+		hidden_trigger = {
+			nesnd_feb_owner_candidate = yes
+		}
+	}
+
+	status_desc = {
+		first_valid = {
+			triggered_desc = {
+				desc = nesnd_feb_status_closed
+				trigger = {
+					NOT = { nesnd_feb_bank_open = yes }
+				}
+			}
+			triggered_desc = {
+				desc = nesnd_feb_bank_status_guangdong
+				trigger = {
+					has_global_variable = nesnd_feb_in_guangdong
+				}
+			}
+			desc = nesnd_feb_bank_status_zhejiang
+		}
+	}
+
+	scripted_button = nesnd_feb_short_button
+
+	immediate = {
+		nesnd_feb_open = yes
+		if = {
+			limit = { NOT = { has_variable = nesnd_feb_gdp_last } }
+			set_variable = { name = nesnd_feb_gdp_last value = gdp }
+		}
+	}
+
+	on_monthly_pulse = {
+		effect = {
+			nesnd_feb_monthly = yes
+		}
+	}
+
+	on_yearly_pulse = {
+		effect = {
+			if = {
+				limit = {
+					nesnd_feb_bank_open = yes
+					nesnd_feb_is_owner = yes
+				}
+				nesnd_feb_yearly = yes
+			}
+		}
+	}
+
+	outcome = {
+		header = nesnd_feb_fallen_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_feb_fallen_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_feb_fallen_tt
+				has_global_variable = nesnd_feb_fallen
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_feb_owner_fallen_effect_tt
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			OR = {
+				is_country_alive = no
+				AND = {
+					has_global_variable = nesnd_feb_owner
+					NOT = { this = global_var:nesnd_feb_owner }
+				}
+			}
+		}
+	}
+
+	weight = 100
+	can_revolution_inherit = no
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 皇室的证券：印加是君主制时的证券日志。不再是君主制即隐藏收起，改开「极东银行的证券」，持股记在国家变量上照旧。
+nesnd_feb_royal_securities = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/invention_icons/banking.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			c:TWT ?= this
+			NOT = { has_global_variable = nesnd_feb_fallen }
+			NOT = { nesnd_feb_is_owner = yes }
+		}
+		has_law_or_variant = law_type:law_monarchy
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_feb_bank_open_tt
+			nesnd_feb_bank_open = yes
+		}
+	}
+
+	status_desc = {
+		first_valid = {
+			triggered_desc = {
+				desc = nesnd_feb_status_closed
+				trigger = {
+					NOT = { nesnd_feb_bank_open = yes }
+				}
+			}
+			desc = nesnd_feb_securities_status
+		}
+	}
+
+	scripted_button = nesnd_feb_buy_button
+	scripted_button = nesnd_feb_sell_button
+	scripted_button = nesnd_feb_short_button
+
+	immediate = {
+		if = {
+			limit = { NOT = { has_variable = nesnd_feb_stake } }
+			set_variable = { name = nesnd_feb_stake value = 0 }
+		}
+	}
+
+	on_monthly_pulse = {
+		effect = {
+			nesnd_feb_monthly = yes
+		}
+	}
+
+	outcome = {
+		header = nesnd_feb_fallen_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_feb_fallen_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_feb_fallen_tt
+				has_global_variable = nesnd_feb_fallen
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_feb_royal_fallen_effect_tt
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			OR = {
+				NAND = {
+					c:TWT ?= this
+					is_country_alive = yes
+				}
+				NOT = { has_law_or_variant = law_type:law_monarchy }
+				nesnd_feb_is_owner = yes
+			}
+		}
+	}
+
+	weight = 100
+	can_revolution_inherit = no
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 极东银行的证券：埃及与不再是君主制的印加，银行开设即开；其余九国第一次接触极东银行时开，此后不再看接触条件。
+nesnd_feb_securities = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/invention_icons/banking.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			OR = {
+				nesnd_feb_initial_country = yes
+				nesnd_feb_contact_country = yes
+			}
+			NOT = { has_global_variable = nesnd_feb_fallen }
+			NOT = { nesnd_feb_is_owner = yes }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_feb_bank_open_tt
+			nesnd_feb_bank_open = yes
+		}
+		trigger_if = {
+			limit = {
+				nesnd_feb_contact_country = yes
+				NOT = { has_variable = nesnd_feb_contacted }
+			}
+			nesnd_feb_contact_conditions = yes
+		}
+	}
+
+	status_desc = {
+		first_valid = {
+			triggered_desc = {
+				desc = nesnd_feb_status_closed
+				trigger = {
+					NOT = { nesnd_feb_bank_open = yes }
+				}
+			}
+			desc = nesnd_feb_securities_status
+		}
+	}
+
+	scripted_button = nesnd_feb_buy_button
+	scripted_button = nesnd_feb_sell_button
+	scripted_button = nesnd_feb_short_button
+
+	immediate = {
+		set_variable = nesnd_feb_contacted
+		if = {
+			limit = { NOT = { has_variable = nesnd_feb_stake } }
+			set_variable = { name = nesnd_feb_stake value = 0 }
+		}
+	}
+
+	on_monthly_pulse = {
+		effect = {
+			nesnd_feb_monthly = yes
+		}
+	}
+
+	outcome = {
+		header = nesnd_feb_fallen_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_feb_fallen_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_feb_fallen_tt
+				has_global_variable = nesnd_feb_fallen
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_feb_securities_fallen_effect_tt
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			OR = {
+				is_country_alive = no
+				NOR = {
+					nesnd_feb_initial_country = yes
+					nesnd_feb_contact_country = yes
+				}
+				nesnd_feb_is_owner = yes
+			}
+		}
+	}
+
+	weight = 100
+	can_revolution_inherit = no
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
