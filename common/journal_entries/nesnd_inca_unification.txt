@@ -1,0 +1,1115 @@
+﻿# 印加统一线（美洲第 11 批，设计稿三.2）。
+# 四方之地一主四子照原版秘鲁-玻利维亚邦联 02_peru_bolivia.txt 与西班牙「经济复兴」06_economic_regeneration.txt；
+# 南方的门户 → 安第斯的军团照作者东洲水师两条（波涛与蒸汽、东洲水师的使命）；
+# 太阳之子的天下、智利问题、安第斯同盟、大塔万廷苏尤照原版德意志统一 00_german_unification.txt 与大清再统一 00_reunify_china.txt。
+# 身份一律用 nesnd_is_inca（TWT，或由印加成立的 ATW），成立大塔万廷苏尤后照常运行。
+
+# 四方之地：三个藩是并入印加、继续做藩，还是脱离。条 0–100，起点 20。开局即开。
+nesnd_inca_four_quarters = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_map.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			nesnd_is_inca = yes
+			NOT = { has_variable = nesnd_inca_four_quarters_done }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_fq_has_tributary_tt
+			OR = {
+				c:ECU ?= { is_subject_of = root }
+				c:CQ1 ?= { is_subject_of = root }
+				c:AMZ ?= { is_subject_of = root }
+			}
+		}
+	}
+
+	scripted_progress_bar = nesnd_inca_four_quarters_bar
+	scripted_button = nesnd_inca_court_quito
+	scripted_button = nesnd_inca_court_cauca
+	scripted_button = nesnd_inca_court_forest
+
+	immediate = {
+		nesnd_fq_record_tributary = { TAG = ECU }
+		nesnd_fq_record_tributary = { TAG = CQ1 }
+		nesnd_fq_record_tributary = { TAG = AMZ }
+		set_variable = { name = nesnd_fq_amz_rubber_base value = nesnd_fq_amz_rubber_levels }
+		set_variable = { name = nesnd_fq_tributary_income_base value = nesnd_fq_tributary_income }
+		add_journal_entry = { type = nesnd_fq_quito_church }
+		add_journal_entry = { type = nesnd_fq_northern_road }
+		add_journal_entry = { type = nesnd_fq_forest_rubber }
+		add_journal_entry = { type = nesnd_fq_tribute_trade }
+		# 第三方：南美各共和国各收到一次「钳制印加」，照原版 peru_bolivia_events.4（events/brazil/peru_bolivia.txt:190-200）。
+		save_scope_as = nesnd_inca_actor
+		every_country_in_south_america = {
+			limit = {
+				NOT = { this = root }
+				NOT = { is_subject_of = root }
+				NOT = { is_country_type = decentralized }
+				NOT = { has_law_or_variant = law_type:law_monarchy }
+			}
+			trigger_event = { id = nesnd_inca_unification.1 days = 7 popup = yes }
+		}
+	}
+
+	on_monthly_pulse = {
+		effect = {
+			nesnd_fq_check_departure = { TAG = ECU }
+			nesnd_fq_check_departure = { TAG = CQ1 }
+			nesnd_fq_check_departure = { TAG = AMZ }
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NAND = {
+				nesnd_is_inca = yes
+				is_country_alive = yes
+			}
+		}
+		effect = {
+			set_variable = nesnd_inca_four_quarters_done
+		}
+	}
+
+	outcome = {
+		header = nesnd_fq_unified_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_fq_unified_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_fq_all_annexed_tt
+				nesnd_fq_all_annexed = yes
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_fq_unified
+				years = 30
+			}
+			custom_tooltip = nesnd_fq_unified_choice_tt
+			hidden_effect = {
+				set_variable = nesnd_inca_four_quarters_done
+				trigger_event = { id = nesnd_inca_unification.2 popup = yes }
+			}
+		}
+	}
+
+	outcome = {
+		header = nesnd_fq_lost_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_fq_lost_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_fq_all_lost_tt
+				nesnd_fq_lost = { TAG = ECU REGION = STATE_ECUADOR }
+				nesnd_fq_lost = { TAG = CQ1 REGION = STATE_CAUCA }
+				nesnd_fq_lost = { TAG = AMZ REGION = STATE_PASTAZA }
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_fq_lost_tributaries
+				years = 20
+			}
+			custom_tooltip = nesnd_fq_lost_choice_tt
+			hidden_effect = {
+				set_variable = nesnd_inca_four_quarters_done
+				remove_variable = nesnd_fq_held_ECU
+				remove_variable = nesnd_fq_held_CQ1
+				remove_variable = nesnd_fq_held_AMZ
+				trigger_event = { id = nesnd_inca_unification.3 popup = yes }
+			}
+		}
+	}
+
+	weight = 1000
+	should_be_pinned_by_default_involved = yes
+	can_revolution_inherit = yes
+}
+
+# 四方之地·基多的教堂（子日志）：本国对天主教的接纳不低于「中」，基多藩激进派不到 15%。
+nesnd_fq_quito_church = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_four_quarters }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			country_average_religious_acceptance = {
+				target = rel:catholic
+				value >= religious_acceptance_medium
+			}
+			custom_tooltip = {
+				text = nesnd_fq_quito_calm_tt
+				trigger_if = {
+					limit = { exists = c:ECU }
+					c:ECU = { radical_population_fraction < 0.15 }
+				}
+			}
+		}
+		effect = {
+			if = {
+				limit = { exists = c:ECU }
+				c:ECU = {
+					add_modifier = {
+						name = nesnd_fq_quito_church_reward
+						years = 20
+					}
+				}
+			}
+			else = {
+				custom_tooltip = nesnd_journal_effect_revealed_tt
+			}
+			custom_tooltip = nesnd_fq_up_30_tt
+			hidden_effect = { nesnd_fq_add = { AMOUNT = 30 } }
+		}
+	}
+
+	weight = 900
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 四方之地·北方的驿道（子日志）：利马、基多、考卡都有 2 级以上铁路；基多、考卡两藩与本国同在一个市场。
+nesnd_fq_northern_road = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_map.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_four_quarters }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			any_scope_state = {
+				state_region = s:STATE_LIMA
+				state_has_building_type_levels = {
+					target = bt:building_railway
+					value >= 2
+				}
+			}
+			custom_tooltip = {
+				text = nesnd_fq_quito_rail_tt
+				s:STATE_ECUADOR = {
+					any_scope_state = {
+						state_has_building_type_levels = {
+							target = bt:building_railway
+							value >= 2
+						}
+					}
+				}
+			}
+			custom_tooltip = {
+				text = nesnd_fq_cauca_rail_tt
+				s:STATE_CAUCA = {
+					any_scope_state = {
+						state_has_building_type_levels = {
+							target = bt:building_railway
+							value >= 2
+						}
+					}
+				}
+			}
+			custom_tooltip = {
+				text = nesnd_fq_northern_market_tt
+				trigger_if = {
+					limit = { exists = c:ECU }
+					c:ECU = { market_capital.market = root.market_capital.market }
+				}
+				trigger_if = {
+					limit = { exists = c:CQ1 }
+					c:CQ1 = { market_capital.market = root.market_capital.market }
+				}
+			}
+		}
+		effect = {
+			custom_tooltip = {
+				text = nesnd_fq_northern_road_reward_tt
+				s:STATE_LIMA = {
+					every_scope_state = {
+						limit = { owner = root }
+						add_modifier = { name = nesnd_fq_northern_road_reward years = 20 }
+					}
+				}
+				s:STATE_ECUADOR = {
+					every_scope_state = {
+						add_modifier = { name = nesnd_fq_northern_road_reward years = 20 }
+					}
+				}
+				s:STATE_CAUCA = {
+					every_scope_state = {
+						add_modifier = { name = nesnd_fq_northern_road_reward years = 20 }
+					}
+				}
+			}
+			custom_tooltip = nesnd_fq_up_20_tt
+			hidden_effect = { nesnd_fq_add = { AMOUNT = 20 } }
+		}
+	}
+
+	weight = 900
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 四方之地·林地的橡胶（子日志）：林地藩的橡胶园比开启时多 5 级，与本国关系在友好以上。
+nesnd_fq_forest_rubber = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_trade.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_four_quarters }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_fq_rubber_goal_tt
+				exists = c:AMZ
+				nesnd_fq_amz_rubber_levels >= nesnd_fq_amz_rubber_goal
+			}
+			custom_tooltip = {
+				text = nesnd_fq_forest_friendly_tt
+				nesnd_fq_friendly = { TAG = AMZ }
+			}
+		}
+		effect = {
+			if = {
+				limit = { exists = c:AMZ }
+				c:AMZ = {
+					add_modifier = {
+						name = nesnd_fq_forest_rubber_reward
+						years = 20
+					}
+				}
+			}
+			else = {
+				custom_tooltip = nesnd_journal_effect_revealed_tt
+			}
+			custom_tooltip = nesnd_fq_up_15_tt
+			hidden_effect = { nesnd_fq_add = { AMOUNT = 15 } }
+		}
+	}
+
+	weight = 900
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 四方之地·册封与互市（子日志）：三藩与本国关系都在友好以上，三藩每周收入合计比开启时多四分之一。
+nesnd_fq_tribute_trade = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_trade.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_four_quarters }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_fq_tributaries_friendly_tt
+				nesnd_fq_friendly = { TAG = ECU }
+				nesnd_fq_friendly = { TAG = CQ1 }
+				nesnd_fq_friendly = { TAG = AMZ }
+			}
+			custom_tooltip = {
+				text = nesnd_fq_tributary_income_tt
+				nesnd_fq_tributary_income >= nesnd_fq_tributary_income_goal
+			}
+		}
+		effect = {
+			custom_tooltip = {
+				text = nesnd_fq_tribute_trade_reward_tt
+				c:ECU ?= { add_modifier = { name = nesnd_fq_tribute_trade_reward years = 20 } }
+				c:CQ1 ?= { add_modifier = { name = nesnd_fq_tribute_trade_reward years = 20 } }
+				c:AMZ ?= { add_modifier = { name = nesnd_fq_tribute_trade_reward years = 20 } }
+			}
+			custom_tooltip = nesnd_fq_up_15_tt
+			hidden_effect = { nesnd_fq_add = { AMOUNT = 15 } }
+		}
+	}
+
+	weight = 900
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 南方的门户：南部三州的兵营、铁路与总参谋部。三年战争了结、储位已定后开。完成时设 nesnd_inca_southern_gate_done（第 8 批安第斯的矿脉读它）。
+nesnd_inca_southern_gate = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_military.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			nesnd_is_inca = yes
+			NOT = { has_variable = nesnd_inca_southern_gate_done }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_three_years_war_over_check_tt
+			has_global_variable = nesnd_three_years_war_over
+		}
+		custom_tooltip = {
+			text = nesnd_inca_succession_settled_tt
+			has_global_variable = nesnd_inca_succession_settled
+		}
+	}
+
+	immediate = {
+		set_variable = { name = nesnd_inca_gate_barracks_base value = nesnd_inca_gate_barracks_levels }
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NAND = {
+				nesnd_is_inca = yes
+				is_country_alive = yes
+			}
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_gate_barracks_tt
+				has_variable = nesnd_inca_gate_barracks_base
+				nesnd_inca_gate_barracks_levels >= nesnd_inca_gate_barracks_goal
+			}
+			any_scope_state = {
+				state_region = s:STATE_TARAPACA
+				state_has_building_type_levels = {
+					target = bt:building_railway
+					value >= 1
+				}
+			}
+			any_scope_state = {
+				state_region = s:STATE_ANTOFAGASTA
+				state_has_building_type_levels = {
+					target = bt:building_railway
+					value >= 1
+				}
+			}
+			has_technology_researched = general_staff
+		}
+		effect = {
+			custom_tooltip = {
+				text = nesnd_inca_southern_gate_reward_tt
+				every_scope_state = {
+					limit = { nesnd_southern_gate_state = yes }
+					add_modifier = { name = nesnd_inca_southern_gate_garrison years = 20 }
+				}
+			}
+			custom_tooltip = nesnd_inca_southern_gate_next_tt
+			hidden_effect = {
+				set_variable = nesnd_inca_southern_gate_done
+				remove_variable = nesnd_inca_gate_barracks_base
+			}
+		}
+	}
+
+	weight = 900
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 安第斯的军团：营数比开启时多 10，并且多于拉普拉塔加上它的附属国。完成时宣称圣地亚哥、洛斯里奥斯（设计稿三.2 流程图）。
+nesnd_inca_andean_legion = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_military.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			nesnd_is_inca = yes
+			NOT = { has_variable = nesnd_inca_andean_legion_done }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_inca_southern_gate_done_tt
+			has_variable = nesnd_inca_southern_gate_done
+		}
+		has_technology_researched = general_staff
+	}
+
+	immediate = {
+		set_variable = { name = nesnd_inca_legion_army_base value = army_size }
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NAND = {
+				nesnd_is_inca = yes
+				is_country_alive = yes
+			}
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_legion_army_tt
+				has_variable = nesnd_inca_legion_army_base
+				army_size >= nesnd_inca_legion_army_goal
+			}
+			custom_tooltip = {
+				text = nesnd_inca_legion_outnumber_tt
+				army_size > nesnd_la_plata_bloc_army
+			}
+		}
+		effect = {
+			custom_tooltip = {
+				text = nesnd_inca_legion_claims_tt
+				s:STATE_SANTIAGO = {
+					if = {
+						limit = { root = { NOT = { owns_entire_state_region = STATE_SANTIAGO } } }
+						add_claim = root
+					}
+				}
+				s:STATE_LOS_RIOS = {
+					if = {
+						limit = { root = { NOT = { owns_entire_state_region = STATE_LOS_RIOS } } }
+						add_claim = root
+					}
+				}
+			}
+			add_modifier = {
+				name = nesnd_inca_andean_legion_reward
+				years = 20
+			}
+			custom_tooltip = nesnd_inca_andean_legion_next_tt
+			hidden_effect = {
+				set_variable = nesnd_inca_andean_legion_done
+				remove_variable = nesnd_inca_legion_army_base
+			}
+		}
+	}
+
+	weight = 900
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 太阳之子的天下：条 0–100，起点 25；三本子日志由它加入。照「德意志统一的理念」。
+nesnd_inca_sun_child = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/waving_flag.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			nesnd_is_inca = yes
+			has_variable = nesnd_inca_andean_legion_done
+			NOT = { has_variable = nesnd_inca_sun_closed }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_inca_andean_legion_done_tt
+			has_variable = nesnd_inca_andean_legion_done
+		}
+		has_technology_researched = nationalism
+	}
+
+	scripted_progress_bar = nesnd_inca_sun_bar
+
+	immediate = {
+		add_journal_entry = { type = nesnd_inca_indigenous_supremacy }
+		add_journal_entry = { type = nesnd_inca_four_peoples }
+		add_journal_entry = { type = nesnd_inca_andean_roads }
+	}
+
+	on_monthly_pulse = {
+		effect = {
+			if = {
+				limit = { has_variable = nesnd_inca_sun_pending }
+				scope:journal_entry ?= {
+					add_progress = { name = nesnd_inca_sun_bar value = root.var:nesnd_inca_sun_pending }
+				}
+				remove_variable = nesnd_inca_sun_pending
+			}
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NAND = {
+				nesnd_is_inca = yes
+				is_country_alive = yes
+			}
+		}
+		effect = {
+			set_variable = nesnd_inca_sun_closed
+			nesnd_inca_unification_fail = yes
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_sun_full_tt
+				scope:journal_entry = {
+					scripted_bar_progress = { name = nesnd_inca_sun_bar value >= 100 }
+				}
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_inca_sun_done_tt
+			hidden_effect = {
+				set_variable = nesnd_inca_sun_done
+				set_variable = nesnd_inca_sun_closed
+			}
+		}
+	}
+
+	weight = 1000
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 太阳之子的天下·原住民至上（子日志）：克丘亚文化狂热不低于 40，艾马拉不低于 30。照原版 00_german_unification.txt:174-181。
+nesnd_inca_indigenous_supremacy = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/waving_flag.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_sun_child }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			cu:quechua ?= {
+				culture_current_fervor >= 40
+			}
+			cu:aimara ?= {
+				culture_current_fervor >= 30
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_inca_indigenous_supremacy_reward
+				years = 20
+			}
+			custom_tooltip = nesnd_inca_sun_up_50_tt
+			hidden_effect = { nesnd_inca_sun_add = { AMOUNT = 50 } }
+		}
+	}
+
+	weight = 900
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 太阳之子的天下·四族共主（子日志）：四族接纳度在「二等公民」以上（60），四族激进派都不到 15%，本部各州都已并入。
+nesnd_inca_four_peoples = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_sun_child }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			country_average_cultural_acceptance = { target = cu:quechua value >= acceptance_status_4 }
+			country_average_cultural_acceptance = { target = cu:aimara value >= acceptance_status_4 }
+			country_average_cultural_acceptance = { target = cu:north_andean value >= acceptance_status_4 }
+			country_average_cultural_acceptance = { target = cu:south_andean value >= acceptance_status_4 }
+			NOT = { radical_fraction = { value >= 0.15 culture = cu:quechua } }
+			NOT = { radical_fraction = { value >= 0.15 culture = cu:aimara } }
+			NOT = { radical_fraction = { value >= 0.15 culture = cu:north_andean } }
+			NOT = { radical_fraction = { value >= 0.15 culture = cu:south_andean } }
+			custom_tooltip = {
+				text = nesnd_inca_heartland_incorporated_tt
+				NOT = {
+					any_scope_state = {
+						state_region = { has_variable = nesnd_inca_old_land }
+						is_incorporated = no
+					}
+				}
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_inca_four_peoples_reward
+				years = 20
+			}
+			custom_tooltip = nesnd_inca_sun_up_30_tt
+			hidden_effect = { nesnd_inca_sun_add = { AMOUNT = 30 } }
+		}
+	}
+
+	weight = 900
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 太阳之子的天下·安第斯的道路（子日志）：利马、阿雷基帕、拉巴斯、波托西、卡哈马卡至少 4 州有铁路；本国已并入各州的市场接入都不低于 85%。
+nesnd_inca_andean_roads = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_map.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_sun_child }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_andean_rail_tt
+				any_scope_state = {
+					filter = {
+						OR = {
+							state_region = s:STATE_LIMA
+							state_region = s:STATE_AREQUIPA
+							state_region = s:STATE_LA_PAZ
+							state_region = s:STATE_POTOSI
+							state_region = s:STATE_CAJAMARCA
+						}
+					}
+					state_has_building_type_levels = {
+						target = bt:building_railway
+						value >= 1
+					}
+					count >= 4
+				}
+			}
+			custom_tooltip = {
+				text = nesnd_inca_market_access_tt
+				NOT = {
+					any_scope_state = {
+						is_incorporated = yes
+						market_access < 0.85
+					}
+				}
+			}
+		}
+		effect = {
+			custom_tooltip = {
+				text = nesnd_inca_andean_roads_reward_tt
+				every_scope_state = {
+					limit = { state_region = { has_variable = nesnd_inca_old_land } }
+					add_modifier = { name = nesnd_inca_andean_roads_reward years = 20 }
+				}
+			}
+			custom_tooltip = nesnd_inca_sun_up_20_tt
+			hidden_effect = { nesnd_inca_sun_add = { AMOUNT = 20 } }
+		}
+	}
+
+	weight = 900
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 智利问题：照「石勒苏益格-荷尔斯泰因问题」。与太阳之子的天下同时开，对手是拉普拉塔的「夺回智利海岸」。
+nesnd_inca_chile_question = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_scales.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			nesnd_is_inca = yes
+			has_variable = nesnd_inca_andean_legion_done
+			NOT = { has_variable = nesnd_inca_chile_question_closed }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_inca_andean_legion_done_tt
+			has_variable = nesnd_inca_andean_legion_done
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NAND = {
+				nesnd_is_inca = yes
+				is_country_alive = yes
+			}
+		}
+		effect = {
+			set_variable = nesnd_inca_chile_question_closed
+			nesnd_inca_unification_fail = yes
+		}
+	}
+
+	outcome = {
+		header = nesnd_inca_chile_question_settled_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_inca_chile_question_settled_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_chile_question_tt
+				OR = {
+					AND = {
+						owns_entire_state_region = STATE_SANTIAGO
+						owns_entire_state_region = STATE_LOS_RIOS
+					}
+					c:CHL ?= { is_subject_of = root }
+					c:CHL ?= {
+						NOT = { overlord ?= { c:ARG ?= this } }
+					}
+				}
+			}
+		}
+		effect = {
+			if = {
+				limit = {
+					any_scope_state = { state_region = s:STATE_ANTOFAGASTA }
+					any_scope_state = { state_region = s:STATE_TARAPACA }
+				}
+				add_modifier = {
+					name = nesnd_saltpetre_export
+					years = 20
+				}
+			}
+			else = {
+				custom_tooltip = nesnd_journal_effect_revealed_tt
+			}
+			custom_tooltip = nesnd_inca_chile_question_next_tt
+			hidden_effect = {
+				set_variable = nesnd_inca_chile_question_done
+				set_variable = nesnd_inca_chile_question_closed
+			}
+		}
+	}
+
+	weight = 900
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 安第斯同盟：照南北德意志邦联 00_german_unification.txt:336-491。期限 30 年（设计稿一.6）。
+nesnd_inca_andean_league = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/waving_flag.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			nesnd_is_inca = yes
+			has_variable = nesnd_inca_sun_done
+			NOT = { has_variable = nesnd_inca_andean_league_closed }
+		}
+	}
+
+	possible = {
+		is_subject = no
+		is_country_type = recognized
+		country_rank >= rank_value:major_power
+	}
+
+	timeout = 10950
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NAND = {
+				nesnd_is_inca = yes
+				is_country_alive = yes
+			}
+		}
+		effect = {
+			set_variable = nesnd_inca_andean_league_closed
+			nesnd_inca_unification_fail = yes
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_chile_question_done_tt
+				has_variable = nesnd_inca_chile_question_done
+			}
+			has_technology_researched = nationalism
+			is_unification_candidate = ATW
+			custom_tooltip = {
+				text = nesnd_inca_sole_candidate_tt
+				NOT = {
+					any_country = {
+						NOT = { this = root }
+						is_unification_candidate = ATW
+					}
+				}
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_inca_league_invite_tt
+			hidden_effect = {
+				save_scope_as = nesnd_annex_requester
+				every_country = {
+					limit = { nesnd_andean_league_invitee = yes }
+					trigger_event = { id = nesnd_inca_unification.13 popup = yes }
+				}
+				set_variable = nesnd_inca_andean_league_done
+				set_variable = nesnd_inca_andean_league_closed
+			}
+		}
+	}
+
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		flags = { timeout }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		effect = {
+			custom_tooltip = nesnd_inca_unification_failed_tt
+			hidden_effect = {
+				set_variable = nesnd_inca_andean_league_closed
+				nesnd_inca_unification_fail = yes
+			}
+		}
+	}
+
+	weight = 1000
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 大塔万廷苏尤：照「德意志统一」与大清再统一 00_reunify_china.txt:100-141。成立走引擎的重大统一（country_formation ATW）。期限 30 年。
+nesnd_inca_great_tawantinsuyu = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/waving_flag.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			nesnd_is_inca = yes
+			has_variable = nesnd_inca_andean_league_done
+			NOT = { has_variable = nesnd_inca_great_tawantinsuyu_closed }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_inca_andean_league_done_tt
+			has_variable = nesnd_inca_andean_league_done
+		}
+		country_rank >= rank_value:major_power
+		has_technology_researched = pan-nationalism
+		is_subject = no
+	}
+
+	timeout = 10950
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NAND = {
+				nesnd_is_inca = yes
+				is_country_alive = yes
+			}
+		}
+		effect = {
+			set_variable = nesnd_inca_great_tawantinsuyu_closed
+			nesnd_inca_unification_fail = yes
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_atw_formed_tt
+				c:ATW ?= this
+			}
+			custom_tooltip = {
+				text = nesnd_inca_four_peoples_united_tt
+				NOT = {
+					any_country = {
+						is_in_geographic_region = geographic_region_south_america
+						nesnd_four_peoples_country = yes
+						NOT = { this = root }
+						NOT = { is_subject_of = root }
+					}
+				}
+			}
+			is_at_war = no
+			NOT = { has_law_or_variant = law_type:law_peasant_levies }
+		}
+		effect = {
+			custom_tooltip = nesnd_inca_great_tawantinsuyu_choice_tt
+			hidden_effect = {
+				set_variable = nesnd_inca_great_tawantinsuyu_done
+				set_variable = nesnd_inca_great_tawantinsuyu_closed
+				trigger_event = { id = nesnd_inca_unification.30 popup = yes }
+			}
+		}
+	}
+
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		flags = { timeout }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		effect = {
+			custom_tooltip = nesnd_inca_unification_failed_tt
+			hidden_effect = {
+				set_variable = nesnd_inca_great_tawantinsuyu_closed
+				nesnd_inca_unification_fail = yes
+			}
+		}
+	}
+
+	weight = 1000
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
