@@ -266,3 +266,97 @@ nesnd_europe_play_ended = {
     }
     clear_saved_scope = nesnd_europe_ended_play
 }
+
+nesnd_british_na_open_initial = {
+    if = {
+        limit = { nesnd_gbr_na_identity = yes NOT = { has_journal_entry = nesnd_gbr_na_capital } nesnd_british_na_project_available = { DONE = nesnd_gbr_na_capital_done FAILED = nesnd_gbr_na_capital_failed } }
+        add_journal_entry = { type = nesnd_gbr_na_capital }
+    }
+    if = {
+        limit = { nesnd_que_na_identity = yes }
+        if = {
+            limit = { NOT = { has_journal_entry = nesnd_que_iron } nesnd_british_na_project_available = { DONE = nesnd_que_iron_done FAILED = nesnd_que_iron_failed } }
+            add_journal_entry = { type = nesnd_que_iron }
+        }
+        if = {
+            limit = { NOT = { has_journal_entry = nesnd_que_militia } nesnd_british_na_project_available = { DONE = nesnd_que_militia_done FAILED = nesnd_que_militia_failed } }
+            add_journal_entry = { type = nesnd_que_militia }
+        }
+    }
+    if = {
+        limit = { nesnd_ont_na_identity = yes }
+        if = {
+            limit = { NOT = { has_journal_entry = nesnd_ont_farm } nesnd_british_na_project_available = { DONE = nesnd_ont_farm_done FAILED = nesnd_ont_farm_failed } }
+            add_journal_entry = { type = nesnd_ont_farm }
+        }
+        if = {
+            limit = { NOT = { has_journal_entry = nesnd_ont_militia } nesnd_british_na_project_available = { DONE = nesnd_ont_militia_done FAILED = nesnd_ont_militia_failed } }
+            add_journal_entry = { type = nesnd_ont_militia }
+        }
+    }
+}
+
+nesnd_gbr_na_select_bond_recipient = {
+    clear_saved_scope = nesnd_gbr_na_previous_bond_recipient
+    clear_saved_scope = nesnd_gbr_na_bond_recipient
+    if = {
+        limit = { exists = var:nesnd_gbr_na_bond_offer }
+        ordered_direct_subject = {
+            limit = { nesnd_gbr_na_subject = yes }
+            order_by = gdp
+            max = num_subjects
+            check_range_bounds = no
+            if = {
+                limit = {
+                    exists = scope:nesnd_gbr_na_previous_bond_recipient
+                    NOT = { exists = scope:nesnd_gbr_na_bond_recipient }
+                }
+                save_scope_as = nesnd_gbr_na_bond_recipient
+            }
+            if = {
+                limit = { this ?= prev.var:nesnd_gbr_na_bond_offer }
+                save_scope_as = nesnd_gbr_na_previous_bond_recipient
+            }
+        }
+    }
+    if = {
+        limit = { NOT = { exists = scope:nesnd_gbr_na_bond_recipient } }
+        ordered_direct_subject = {
+            limit = { nesnd_gbr_na_subject = yes }
+            order_by = gdp
+            max = 1
+            check_range_bounds = no
+            save_scope_as = nesnd_gbr_na_bond_recipient
+        }
+    }
+    if = {
+        limit = { exists = scope:nesnd_gbr_na_bond_recipient }
+        set_variable = { name = nesnd_gbr_na_bond_offer value = scope:nesnd_gbr_na_bond_recipient days = 45 }
+        trigger_event = { id = nesnd_europe_america.11 popup = yes }
+    }
+    clear_saved_scope = nesnd_gbr_na_previous_bond_recipient
+    clear_saved_scope = nesnd_gbr_na_bond_recipient
+}
+
+# Record these awards before the contest opens. Its opening reads both holders' credits.
+nesnd_british_na_record_progress = {
+    if = {
+        limit = { OR = { nesnd_gbr_na_identity = yes nesnd_gbr_na_subject = yes } }
+        c:GBR ?= { nesnd_british_na_add_credit = { AMOUNT = $AMOUNT$ } }
+    }
+    else_if = {
+        limit = {
+            c:CAN ?= this
+            NOT = { c:GBR ?= { any_direct_subject = { nesnd_gbr_na_subject = yes } } }
+        }
+        nesnd_british_na_add_credit = { AMOUNT = $AMOUNT$ }
+    }
+}
+
+nesnd_british_na_add_credit = {
+    if = {
+        limit = { NOT = { has_variable = nesnd_british_na_progress_credit } }
+        set_variable = { name = nesnd_british_na_progress_credit value = 0 }
+    }
+    change_variable = { name = nesnd_british_na_progress_credit add = $AMOUNT$ }
+}
