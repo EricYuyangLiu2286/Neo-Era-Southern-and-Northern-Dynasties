@@ -1,0 +1,133 @@
+﻿# Country scope (Mexico). This is shared with the Goldlands and royalist war.
+nesnd_mex_shift_faction_balance = {
+	if = {
+		limit = { has_journal_entry = nesnd_mex_faction_balance }
+		je:nesnd_mex_faction_balance = {
+			add_progress = { name = nesnd_mex_faction_balance_bar value = $AMOUNT$ }
+		}
+	}
+}
+
+# Country scope (Dongzhou). Check the membership after acting before sending the receipt.
+nesnd_mex_answer_bloc_request = {
+	c:MEX ?= {
+		if = {
+			limit = { is_in_same_power_bloc = c:HUS }
+			trigger_event = { id = nesnd_mexican_republic.3 popup = yes }
+		}
+		else = { trigger_event = { id = nesnd_mexican_republic.4 popup = yes } }
+	}
+}
+
+nesnd_mex_open_equality = {
+	if = {
+		limit = { NOT = { has_modifier = nesnd_mex_equality_promises } }
+		add_modifier = { name = nesnd_mex_equality_promises }
+	}
+	if = {
+		limit = {
+			NOT = { country_has_primary_culture = cu:$CULTURE$ }
+			NOT = {
+				any_political_movement = {
+					is_political_movement_type = movement_cultural_minority
+					culture ?= cu:$CULTURE$
+				}
+			}
+		}
+		create_political_movement = { type = movement_cultural_minority culture = cu:$CULTURE$ }
+	}
+	every_scope_state = {
+		limit = { $STATES$ = yes }
+		add_modifier = { name = $EXPECTATIONS$ }
+		add_radicals_in_state = { value = 0.10 culture = cu:$CULTURE$ }
+	}
+}
+
+# After the outcome flag is set, leave the common modifier only if another project is active.
+nesnd_mex_finish_equality = {
+	if = {
+		limit = {
+			NOR = {
+				AND = {
+					has_journal_entry = nesnd_mex_yucatan_question
+					NOT = { has_variable = nesnd_mex_yucatan_resolved }
+				}
+				AND = {
+					has_journal_entry = nesnd_mex_descendant_equality
+					NOT = { has_variable = nesnd_mex_descendants_resolved }
+				}
+			}
+		}
+		remove_modifier = nesnd_mex_equality_promises
+	}
+}
+
+nesnd_mex_clear_yucatan_expectations = {
+	s:STATE_YUCATAN = {
+		every_scope_state = {
+			limit = { has_modifier = nesnd_mex_yucatan_expectations }
+			remove_modifier = nesnd_mex_yucatan_expectations
+		}
+	}
+	s:STATE_CHIAPAS = {
+		every_scope_state = {
+			limit = { has_modifier = nesnd_mex_yucatan_expectations }
+			remove_modifier = nesnd_mex_yucatan_expectations
+		}
+	}
+}
+
+nesnd_mex_clear_descendant_expectations = {
+	s:STATE_RIO_GRANDE = {
+		every_scope_state = {
+			limit = { has_modifier = nesnd_mex_descendants_expectations }
+			remove_modifier = nesnd_mex_descendants_expectations
+		}
+	}
+}
+
+# Country scope (Mexico). The corresponding button supplies an eligible state portion.
+nesnd_mex_release_country = {
+	ordered_scope_state = {
+		limit = {
+			$STATES$ = yes
+			is_capital = no
+		}
+		order_by = gdp
+		max = 1
+		save_temporary_scope_as = nesnd_mex_first_release_state
+	}
+	random_scope_state = {
+		limit = {
+			$STATES$ = yes
+			is_capital = no
+			NOT = { this = scope:nesnd_mex_first_release_state }
+		}
+		save_temporary_scope_as = nesnd_mex_second_release_state
+	}
+	if = {
+		limit = { exists = scope:nesnd_mex_second_release_state }
+		create_country = {
+			tag = $TAG$
+			origin = this
+			state = scope:nesnd_mex_first_release_state
+			state = scope:nesnd_mex_second_release_state
+		}
+	}
+	else = {
+		create_country = {
+			tag = $TAG$
+			origin = this
+			state = scope:nesnd_mex_first_release_state
+		}
+	}
+	if = {
+		limit = { c:$TAG$ ?= { is_country_alive = yes } }
+		set_variable = $RELEASED$
+		create_bidirectional_truce = { country = c:$TAG$ months = 60 }
+		if = {
+			limit = { overlord ?= c:HUS }
+			c:HUS = { create_diplomatic_pact = { country = c:$TAG$ type = protectorate } }
+		}
+	}
+}

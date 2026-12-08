@@ -1,0 +1,228 @@
+﻿nesnd_mex_golden_forest_send_diaspora = {
+	random_scope_state = {
+		limit = { nesnd_gold_forest_nahua_state = yes }
+		save_scope_as = nesnd_gold_forest_source
+	}
+	c:HUS ?= {
+		random_scope_state = {
+			limit = { nesnd_gold_forest_border_state = yes }
+			save_scope_as = nesnd_gold_forest_destination
+		}
+	}
+	scope:nesnd_gold_forest_source = {
+		every_scope_pop = {
+			limit = { culture = cu:nahua }
+			move_partial_pop = { state = scope:nesnd_gold_forest_destination population_ratio = 0.05 }
+		}
+	}
+	clear_saved_scope = nesnd_gold_forest_source
+	clear_saved_scope = nesnd_gold_forest_destination
+
+	set_variable = { name = nesnd_mex_golden_forest_diaspora_cooldown months = 12 }
+	remove_modifier = nesnd_mex_golden_forest_attraction
+	add_modifier = { name = nesnd_mex_golden_forest_attraction days = 1095 }
+	trigger_event = { on_action = nesnd_mex_gold_forest_end_activism days = 1096 }
+	every_political_movement = {
+		limit = { nesnd_mex_royalist_movement = yes }
+		remove_modifier = nesnd_mex_golden_forest_activism
+		add_modifier = { name = nesnd_mex_golden_forest_activism days = 1095 }
+	}
+}
+
+nesnd_hus_golden_forest_return_diaspora = {
+	# Prefer a Mexican-owned portion of the historical capital region.
+	if = {
+		limit = { c:MEX ?= { is_country_alive = yes } }
+		s:STATE_MEXICO = {
+			random_scope_state = {
+				limit = { owner ?= c:MEX }
+				save_scope_as = nesnd_gold_forest_destination
+			}
+		}
+		if = {
+			limit = { NOT = { exists = scope:nesnd_gold_forest_destination } }
+			c:MEX.capital ?= { save_scope_as = nesnd_gold_forest_destination }
+		}
+	}
+	else = {
+		# If Mexico was annexed, return to Mexican territory under its current owner.
+		s:STATE_MEXICO = {
+			random_scope_state = {
+				limit = { is_largest_state_in_region = yes }
+				save_scope_as = nesnd_gold_forest_destination
+			}
+		}
+	}
+	if = {
+		limit = { exists = scope:nesnd_gold_forest_destination }
+		c:HUS ?= {
+			every_scope_state = {
+				limit = {
+					nesnd_gold_forest_border_state = yes
+					NOT = { this = scope:nesnd_gold_forest_destination }
+				}
+				every_scope_pop = {
+					limit = { culture = { nesnd_hus_native_culture = yes } }
+					move_partial_pop = { state = scope:nesnd_gold_forest_destination population_ratio = 0.20 }
+				}
+			}
+		}
+		clear_saved_scope = nesnd_gold_forest_destination
+	}
+}
+
+nesnd_hus_golden_forest_peace_reward = {
+	c:HUS ?= {
+		activate_law = law_type:law_nesnd_hus_hierarchy_abolished
+		add_primary_culture = cu:nahua
+	}
+	c:MEX ?= {
+		if = {
+			limit = { is_country_alive = yes }
+			add_modifier = { name = nesnd_mex_golden_forest_stability years = 10 }
+			nesnd_mex_shift_faction_balance = { AMOUNT = 20 }
+		}
+	}
+}
+
+nesnd_hus_golden_forest_claim_destiny = {
+	activate_law = law_type:law_nesnd_hus_hierarchy_abolished
+	add_modifier = { name = nesnd_hus_golden_forest_destiny years = 30 }
+
+	# The current region includes Caribbean islands. The old island group isolates them.
+	every_state_region_in_central_america = {
+		limit = { NOT = { is_in_geographic_region = geographic_region_caribbean_old } }
+		nesnd_hus_golden_forest_claim_foreign_state = yes
+	}
+	s:STATE_TEXAS = { nesnd_hus_golden_forest_claim_foreign_state = yes }
+}
+
+nesnd_hus_golden_forest_claim_foreign_state = {
+	if = {
+		limit = {
+			any_scope_state = {
+				owner = { NOT = { c:HUS ?= this } }
+				NOT = { has_claim_by = c:HUS }
+			}
+		}
+		add_claim = c:HUS
+	}
+}
+
+nesnd_mex_royalist_register_case = {
+	# Track the two country objects, including the rebel country's change of tag.
+	remove_global_variable = nesnd_mex_royalist_result
+	remove_global_variable = nesnd_mex_royalist_aided
+	remove_global_variable = nesnd_mex_royalist_arms_sent
+	set_global_variable = nesnd_mex_royalist_case_active
+	set_global_variable = { name = nesnd_mex_royalist_government value = root }
+	set_global_variable = { name = nesnd_mex_royalist_rebels value = scope:target }
+	add_journal_entry = { type = nesnd_mex_royalist_revolt }
+	c:HUS ?= {
+		if = {
+			limit = { is_country_alive = yes }
+			add_journal_entry = { type = nesnd_hus_mex_royalist_revolt }
+		}
+	}
+}
+
+nesnd_hus_royalist_join_war = {
+	global_var:nesnd_mex_royalist_government = {
+		random_scope_war = {
+			limit = { nesnd_mex_royalist_tracked_war = yes }
+			join_war = { target = c:HUS side = global_var:nesnd_mex_royalist_government }
+			if = {
+				limit = { is_war_participant = c:HUS }
+				set_global_variable = nesnd_mex_royalist_aided
+				nesnd_mex_royalist_notify_parties = { EVENT = nesnd_mexican_crossborder.2 }
+			}
+		}
+	}
+}
+
+nesnd_hus_royalist_send_arms = {
+	set_global_variable = nesnd_mex_royalist_arms_sent
+	set_global_variable = nesnd_mex_royalist_aided
+	global_var:nesnd_mex_royalist_government = {
+		add_modifier = { name = nesnd_mex_east_ocean_arms years = 3 }
+	}
+	nesnd_mex_royalist_notify_parties = { EVENT = nesnd_mexican_crossborder.3 }
+}
+
+nesnd_mex_royalist_notify_parties = {
+	c:HUS = { trigger_event = { id = $EVENT$ } }
+	global_var:nesnd_mex_royalist_government = { trigger_event = { id = $EVENT$ } }
+}
+
+nesnd_mex_royalist_resolve = {
+	if = {
+		limit = {
+			global_var:nesnd_mex_royalist_government ?= {
+				is_country_alive = yes
+				c:MEX ?= this
+				nesnd_mex_crossborder_republic = yes
+			}
+			NOT = { global_var:nesnd_mex_royalist_rebels ?= { is_country_alive = yes } }
+		}
+		set_global_variable = { name = nesnd_mex_royalist_result value = 1 }
+		global_var:nesnd_mex_royalist_government = { nesnd_mex_royalist_government_reward = yes }
+	}
+	else_if = {
+		limit = {
+			global_var:nesnd_mex_royalist_rebels ?= { is_country_alive = yes c:MEX ?= this }
+			NOT = { global_var:nesnd_mex_royalist_government ?= { is_country_alive = yes } }
+		}
+		set_global_variable = { name = nesnd_mex_royalist_result value = 2 }
+		global_var:nesnd_mex_royalist_rebels = { nesnd_mex_royalist_restore_monarchy = yes }
+	}
+	else = {
+		set_global_variable = { name = nesnd_mex_royalist_result value = 3 }
+	}
+	remove_global_variable = nesnd_mex_royalist_case_active
+	remove_global_variable = nesnd_mex_royalist_government
+	remove_global_variable = nesnd_mex_royalist_rebels
+	remove_global_variable = nesnd_mex_royalist_arms_sent
+}
+
+nesnd_mex_royalist_government_reward = {
+	remove_modifier = nesnd_mex_republican_recovery
+	add_modifier = { name = nesnd_mex_republican_recovery days = 7300 }
+	trigger_event = { on_action = nesnd_mex_royalist_end_restraint days = 7301 }
+	every_political_movement = {
+		limit = { nesnd_mex_royalist_movement = no }
+		remove_modifier = nesnd_mex_republican_movement_restraint
+		add_modifier = { name = nesnd_mex_republican_movement_restraint days = 7300 }
+	}
+	if = {
+		limit = { c:HUS ?= { is_country_alive = yes } }
+		change_relations = { country = c:HUS value = 20 }
+		if = {
+			limit = { nesnd_mex_golden_forest_subject = yes }
+			add_liberty_desire = -10
+		}
+		if = {
+			limit = { has_global_variable = nesnd_mex_royalist_aided }
+			c:HUS = { add_modifier = { name = nesnd_hus_mex_republic_support years = 20 } }
+			nesnd_mex_shift_faction_balance = { AMOUNT = 20 }
+		}
+	}
+}
+
+nesnd_mex_royalist_restore_monarchy = {
+	activate_law = law_type:law_monarchy
+	if = {
+		limit = {
+			any_scope_character = { has_template = nesnd_a2_itzcoatl is_character_alive = yes }
+		}
+		random_scope_character = {
+			limit = { has_template = nesnd_a2_itzcoatl is_character_alive = yes }
+			set_character_as_ruler = yes
+		}
+	}
+	else = { create_character = { template = nesnd_a2_itzcoatl } }
+	if = {
+		limit = { NOT = { has_journal_entry = nesnd_mex_royalist_revolt } }
+		add_journal_entry = { type = nesnd_mex_royalist_revolt }
+	}
+	trigger_event = { id = nesnd_mexican_crossborder.4 }
+}

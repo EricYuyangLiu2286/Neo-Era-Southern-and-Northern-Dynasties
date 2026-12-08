@@ -1,0 +1,341 @@
+﻿nesnd_mex_faction_balance = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_scales.dds"
+	activation_description = { always = yes }
+	can_revolution_inherit = no
+	transferable = no
+	should_be_pinned_by_default_uninvolved_or_context = yes
+	weight = 100
+
+	is_shown_when_inactive = {
+		c:MEX ?= this
+		nesnd_mex_is_republic = yes
+		NOT = { has_variable = nesnd_mex_factions_resolved }
+	}
+	possible = { always = yes }
+	scripted_progress_bar = nesnd_mex_faction_balance_bar
+
+	immediate = {
+		remove_variable = nesnd_mex_north_centre
+		remove_variable = nesnd_mex_south_centre
+		ordered_scope_state = {
+			limit = { nesnd_mex_northern_economy_state = yes }
+			order_by = gdp
+			max = 1
+			root = { set_variable = { name = nesnd_mex_north_centre value = prev.state_region } }
+		}
+		ordered_scope_state = {
+			limit = { nesnd_mex_southern_economy_state = yes }
+			order_by = gdp
+			max = 1
+			root = { set_variable = { name = nesnd_mex_south_centre value = prev.state_region } }
+		}
+	}
+
+	modifiers_while_active = { nesnd_mex_clergy_campaign }
+	scaling_modifiers_while_active = {
+		modifier = nesnd_mex_north_pressure
+		value = { value = nesnd_mex_faction_north_pressure_factor }
+	}
+	scaling_modifiers_while_active = {
+		modifier = nesnd_mex_south_pressure
+		value = { value = nesnd_mex_faction_south_pressure_factor }
+	}
+	scaling_modifiers_while_active = {
+		modifier = nesnd_mex_southern_sentiment
+		value = { value = nesnd_mex_faction_southern_sentiment_factor }
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = { NOT = { c:MEX ?= this } }
+	}
+
+	outcome = {
+		header = nesnd_mex_south_victory_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_mex_south_victory_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_mex_south_victory_tt
+				OR = {
+					scope:journal_entry ?= { "scripted_bar_progress(nesnd_mex_faction_balance_bar)" <= -50 }
+					nesnd_mex_faction_territorial_crisis = yes
+				}
+			}
+		}
+		effect = {
+			set_variable = nesnd_mex_factions_resolved
+			add_modifier = { name = nesnd_mex_autonomous_republic years = 10 }
+			add_modifier = { name = nesnd_mex_southern_clergy }
+		}
+	}
+
+	outcome = {
+		header = nesnd_mex_north_victory_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_mex_north_victory_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_mex_north_victory_tt
+				scope:journal_entry ?= { "scripted_bar_progress(nesnd_mex_faction_balance_bar)" >= 50 }
+				NOT = { nesnd_mex_faction_territorial_crisis = yes }
+			}
+		}
+		effect = {
+			set_variable = nesnd_mex_factions_resolved
+			add_modifier = { name = nesnd_mex_pro_dongzhou_government years = 10 }
+			custom_tooltip = nesnd_mex_north_bloc_offer_tt
+			hidden_effect = {
+				c:HUS ?= {
+					if = {
+						limit = { nesnd_mex_bloc_can_join = yes }
+						power_bloc = { save_scope_as = nesnd_mex_requested_bloc }
+						trigger_event = { id = nesnd_mexican_republic.1 popup = yes }
+					}
+					else_if = {
+						limit = { nesnd_mex_bloc_can_found = yes }
+						trigger_event = { id = nesnd_mexican_republic.2 popup = yes }
+					}
+				}
+			}
+		}
+	}
+
+	outcome = {
+		flags = { hidden }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = { NOT = { nesnd_mex_is_republic = yes } }
+	}
+}
+
+nesnd_mex_yucatan_question = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_scales.dds"
+	activation_description = { always = yes }
+	can_revolution_inherit = no
+	transferable = no
+	should_be_pinned_by_default_uninvolved_or_context = yes
+	weight = 100
+
+	is_shown_when_inactive = {
+		c:MEX ?= this
+		NOT = { has_variable = nesnd_mex_yucatan_resolved }
+	}
+	possible = { any_scope_state = { nesnd_mex_yucatan_state = yes } }
+	scripted_button = nesnd_mex_release_maya
+
+	immediate = {
+		nesnd_mex_open_equality = {
+			CULTURE = mayan
+			STATES = nesnd_mex_yucatan_state
+			EXPECTATIONS = nesnd_mex_yucatan_expectations
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = { NOT = { c:MEX ?= this } }
+		effect = {
+			set_variable = nesnd_mex_yucatan_resolved
+			hidden_effect = {
+				nesnd_mex_clear_yucatan_expectations = yes
+				nesnd_mex_finish_equality = yes
+			}
+		}
+	}
+
+	outcome = {
+		header = nesnd_mex_equality_peace_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_mex_yucatan_peace_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_mex_equality_peace_tt
+				has_variable = nesnd_mex_yucatan_released
+			}
+		}
+		effect = {
+			set_variable = nesnd_mex_yucatan_resolved
+			custom_tooltip = nesnd_mex_equality_faction_release_tt
+			hidden_effect = {
+				nesnd_mex_clear_yucatan_expectations = yes
+				nesnd_mex_finish_equality = yes
+				nesnd_mex_shift_faction_balance = { AMOUNT = -10 }
+				remove_variable = nesnd_mex_yucatan_released
+			}
+		}
+	}
+
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_mex_equality_unrest_tt
+				OR = {
+					nesnd_mex_equality_insurrection = yes
+					NOT = { any_scope_state = { nesnd_mex_yucatan_state = yes } }
+				}
+				NOT = { has_variable = nesnd_mex_yucatan_released }
+			}
+		}
+		effect = {
+			set_variable = nesnd_mex_yucatan_resolved
+			hidden_effect = {
+				nesnd_mex_clear_yucatan_expectations = yes
+				nesnd_mex_finish_equality = yes
+				nesnd_mex_shift_faction_balance = { AMOUNT = -25 }
+				remove_modifier = nesnd_mex_equality_unrest
+			}
+			add_modifier = { name = nesnd_mex_equality_unrest years = 10 }
+			custom_tooltip = nesnd_mex_equality_faction_penalty_tt
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_mex_equality_date_tt
+				game_date >= 1845.1.1
+				NOT = { nesnd_mex_equality_insurrection = yes }
+				any_scope_state = { nesnd_mex_yucatan_state = yes }
+				NOT = { has_variable = nesnd_mex_yucatan_released }
+			}
+		}
+		effect = {
+			set_variable = nesnd_mex_yucatan_resolved
+			add_primary_culture = cu:mayan
+			hidden_effect = {
+				nesnd_mex_clear_yucatan_expectations = yes
+				nesnd_mex_finish_equality = yes
+			}
+			trigger_event = { id = nesnd_mexican_republic.5 popup = yes }
+		}
+	}
+}
+
+nesnd_mex_descendant_equality = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_scales.dds"
+	activation_description = { always = yes }
+	can_revolution_inherit = no
+	transferable = no
+	should_be_pinned_by_default_uninvolved_or_context = yes
+	weight = 100
+
+	is_shown_when_inactive = {
+		c:MEX ?= this
+		NOT = { has_variable = nesnd_mex_descendants_resolved }
+	}
+	possible = { any_scope_state = { nesnd_mex_descendant_state = yes } }
+	scripted_button = nesnd_mex_release_rio_grande
+
+	immediate = {
+		nesnd_mex_open_equality = {
+			CULTURE = mexican
+			STATES = nesnd_mex_descendant_state
+			EXPECTATIONS = nesnd_mex_descendants_expectations
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = { NOT = { c:MEX ?= this } }
+		effect = {
+			set_variable = nesnd_mex_descendants_resolved
+			hidden_effect = {
+				nesnd_mex_clear_descendant_expectations = yes
+				nesnd_mex_finish_equality = yes
+			}
+		}
+	}
+
+	outcome = {
+		header = nesnd_mex_equality_peace_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_mex_descendants_peace_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_mex_equality_peace_tt
+				has_variable = nesnd_mex_descendants_released
+			}
+		}
+		effect = {
+			set_variable = nesnd_mex_descendants_resolved
+			custom_tooltip = nesnd_mex_equality_faction_release_tt
+			hidden_effect = {
+				nesnd_mex_clear_descendant_expectations = yes
+				nesnd_mex_finish_equality = yes
+				nesnd_mex_shift_faction_balance = { AMOUNT = -10 }
+				remove_variable = nesnd_mex_descendants_released
+			}
+		}
+	}
+
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_mex_equality_unrest_tt
+				OR = {
+					nesnd_mex_equality_insurrection = yes
+					NOT = { any_scope_state = { nesnd_mex_descendant_state = yes } }
+				}
+				NOT = { has_variable = nesnd_mex_descendants_released }
+			}
+		}
+		effect = {
+			set_variable = nesnd_mex_descendants_resolved
+			hidden_effect = {
+				nesnd_mex_clear_descendant_expectations = yes
+				nesnd_mex_finish_equality = yes
+				nesnd_mex_shift_faction_balance = { AMOUNT = -25 }
+				remove_modifier = nesnd_mex_equality_unrest
+			}
+			add_modifier = { name = nesnd_mex_equality_unrest years = 10 }
+			custom_tooltip = nesnd_mex_equality_faction_penalty_tt
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_mex_equality_date_tt
+				game_date >= 1845.1.1
+				NOT = { nesnd_mex_equality_insurrection = yes }
+				any_scope_state = { nesnd_mex_descendant_state = yes }
+				NOT = { has_variable = nesnd_mex_descendants_released }
+			}
+		}
+		effect = {
+			set_variable = nesnd_mex_descendants_resolved
+			add_primary_culture = cu:mexican
+			hidden_effect = {
+				nesnd_mex_clear_descendant_expectations = yes
+				nesnd_mex_finish_equality = yes
+			}
+			trigger_event = { id = nesnd_mexican_republic.6 popup = yes }
+		}
+	}
+}
