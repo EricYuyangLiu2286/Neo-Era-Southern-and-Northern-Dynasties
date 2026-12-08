@@ -1,237 +1,546 @@
-﻿nesnd_khanate_clear_selection = {
- every_scope_state = {
-  if = { limit = { has_variable = nesnd_khanate_selected } remove_variable = nesnd_khanate_selected }
-  if = { limit = { has_variable = nesnd_khanate_excluded } remove_variable = nesnd_khanate_excluded }
- }
- clear_saved_scope = nesnd_khanate_1 clear_saved_scope = nesnd_khanate_2 clear_saved_scope = nesnd_khanate_3 clear_saved_scope = nesnd_khanate_4
- clear_saved_scope = nesnd_khanate_capital
+﻿nesnd_native_khanate_refresh_compact = {
+	if = {
+		limit = {
+			nesnd_hus_original_country = yes
+			NOT = { has_variable = nesnd_native_khanate_pressure_initialized }
+			exists = scope:journal_entry
+		}
+		set_variable = nesnd_native_khanate_pressure_initialized
+		scope:journal_entry = { add_progress = { name = nesnd_khanate_pressure_bar value = 20 } }
+	}
+	if = {
+		limit = {
+			nesnd_hus_original_country = yes
+			has_variable = nesnd_hus_registration_done
+			nesnd_hus_native_route = yes
+			NOT = { has_variable = nesnd_native_khanate_registration_bonus }
+			exists = scope:journal_entry
+		}
+		set_variable = nesnd_native_khanate_registration_bonus
+		scope:journal_entry ?= {
+			add_progress = { name = nesnd_khanate_stability_bar value = 20 }
+		}
+	}
 }
-nesnd_khanate_choose_next = {
- random_scope_state = {
-  limit = { nesnd_khanate_selected_neighbour = yes }
-  set_variable = nesnd_khanate_selected save_scope_as = nesnd_khanate_$SLOT$
- }
+
+nesnd_native_khanate_add_pressure = {
+	if = {
+		limit = { nesnd_native_khanate_pressure_active = yes }
+		je:nesnd_khanate_emergence ?= {
+			add_progress = { name = nesnd_khanate_pressure_bar value = $AMOUNT$ }
+		}
+	}
 }
+
+nesnd_native_khanate_renew_pact = {
+	nesnd_native_khanate_add_pressure = { AMOUNT = -20 }
+	save_temporary_scope_as = nesnd_khanate_compact_country
+	every_scope_culture = {
+		limit = { nesnd_native_khanate_target_culture = yes }
+		save_temporary_scope_as = nesnd_khanate_compact_culture
+		scope:nesnd_khanate_compact_country = {
+			add_culture_acceptance_modifier = {
+				culture = scope:nesnd_khanate_compact_culture days = 1095 multiplier = 10
+			}
+			every_scope_state = {
+				limit = { nesnd_native_khanate_plains_state = yes }
+				add_culture_standard_of_living_modifier = {
+					culture = scope:nesnd_khanate_compact_culture days = 1095 multiplier = 1
+				}
+			}
+		}
+	}
+}
+
+nesnd_native_khanate_stabilize = {
+	set_variable = nesnd_khanate_compact_settled
+	nesnd_native_khanate_accept_cultures = yes
+}
+
+nesnd_native_khanate_accept_cultures = {
+	save_temporary_scope_as = nesnd_khanate_accepting_country
+	every_scope_culture = {
+		limit = { nesnd_native_khanate_target_culture = yes }
+		save_temporary_scope_as = nesnd_khanate_accepted_culture
+		scope:nesnd_khanate_accepting_country = {
+			add_culture_acceptance_modifier = {
+				culture = scope:nesnd_khanate_accepted_culture days = 7300 multiplier = 10
+			}
+		}
+	}
+}
+
 nesnd_khanate_create = {
- if = { limit = {
-  nesnd_hus_original_country = yes has_variable = nesnd_khanate_campaign_started NOT = { has_global_variable = nesnd_khanate_created }
-  exists = c:USA NOT = { exists = c:NKH } NOT = { has_variable = nesnd_khanate_selection_wait }
- }
-  set_variable = { name = nesnd_khanate_selection_wait months = 1 }
-  save_scope_as = nesnd_khanate_original_hus
-  c:USA = {
-   nesnd_khanate_clear_selection = yes
-   if = { limit = { any_scope_state = { count >= 5 state_population > 0 } }
-    while = {
-     count = 15 limit = { NOT = { exists = scope:nesnd_khanate_4 } any_scope_state = { nesnd_khanate_eligible_state = yes NOT = { has_variable = nesnd_khanate_excluded } } }
-     random_scope_state = { limit = { nesnd_khanate_eligible_state = yes NOT = { has_variable = nesnd_khanate_excluded } } set_variable = nesnd_khanate_selected save_scope_as = nesnd_khanate_1 }
-     nesnd_khanate_choose_next = { SLOT = 2 } nesnd_khanate_choose_next = { SLOT = 3 } nesnd_khanate_choose_next = { SLOT = 4 }
-     if = { limit = { NOT = { exists = scope:nesnd_khanate_4 } }
-      every_scope_state = { limit = { has_variable = nesnd_khanate_selected } set_variable = nesnd_khanate_excluded remove_variable = nesnd_khanate_selected }
-      clear_saved_scope = nesnd_khanate_1 clear_saved_scope = nesnd_khanate_2 clear_saved_scope = nesnd_khanate_3
-     }
-    }
-   }
-   if = { limit = {
-    exists = scope:nesnd_khanate_1 exists = scope:nesnd_khanate_2 exists = scope:nesnd_khanate_3 exists = scope:nesnd_khanate_4
-    any_scope_state = { count = 4 has_variable = nesnd_khanate_selected nesnd_khanate_eligible_state = yes }
-    any_scope_state = { state_population > 0 NOT = { has_variable = nesnd_khanate_selected } }
-   }
-    ordered_scope_state = { limit = { NOT = { has_variable = nesnd_khanate_selected } state_population > 0 } order_by = state_population max = 1 state_region = { save_scope_as = nesnd_khanate_usa_capital } }
-    if = { limit = { capital = { has_variable = nesnd_khanate_selected } exists = scope:nesnd_khanate_usa_capital } nesnd_a2_set_capital = { TARGET = nesnd_khanate_usa_capital } }
-    create_country = {
-     tag = NKH origin = this
-     state = scope:nesnd_khanate_1 state = scope:nesnd_khanate_2 state = scope:nesnd_khanate_3 state = scope:nesnd_khanate_4
-     on_created = {
-      set_variable = nesnd_native_khanate set_variable = nesnd_a2_khanate_adopted make_independent = yes
-      set_variable = { name = nesnd_khanate_usa_epoch value = 1 } set_variable = { name = nesnd_khanate_hus_epoch value = 1 }
-      set_variable = { name = nesnd_khanate_original_usa value = c:USA }
-      set_variable = { name = nesnd_khanate_original_hus value = scope:nesnd_khanate_original_hus }
-      ordered_scope_state = { order_by = state_population max = 1 state_region = { save_scope_as = nesnd_khanate_capital } }
-      if = { limit = { exists = scope:nesnd_khanate_capital } nesnd_a2_set_capital = { TARGET = nesnd_khanate_capital } }
-     }
-    }
-    if = { limit = { nesnd_khanate_exists = yes c:NKH = { any_scope_state = { count = 4 state_population > 0 } } }
-     set_global_variable = nesnd_khanate_created
-     c:NKH = {
-      every_scope_state = { state_region = { add_claim = c:USA add_claim = scope:nesnd_khanate_original_hus } remove_variable = nesnd_khanate_selected }
-      set_variable = { name = nesnd_khanate_usa_outcome value = 0 } set_variable = { name = nesnd_khanate_hus_outcome value = 0 }
-      trigger_event = { id = nesnd_native_khanate.1 days = 1 }
-     }
-     nesnd_khanate_transfer_native_half = yes
-     c:NKH = { save_scope_as = nesnd_a2_khanate }
-     scope:nesnd_khanate_original_hus = { nesnd_khanate_transfer_native_half = yes trigger_event = { id = nesnd_hus_registration.1 popup = yes } }
-    }
-   }
-   nesnd_khanate_clear_selection = yes clear_saved_scope = nesnd_khanate_usa_capital
-  }
-  clear_saved_scope = nesnd_khanate_original_hus
- }
+	save_temporary_scope_as = nesnd_khanate_origin
+	ordered_scope_state = {
+		limit = {
+			nesnd_native_khanate_plains_state = yes
+			nesnd_native_khanate_pop_share = yes
+			nesnd_native_khanate_radical_share = yes
+			state_population > 0
+		}
+		order_by = state_population
+		max = 1
+		save_temporary_scope_as = nesnd_khanate_center
+	}
+	set_local_variable = { name = nesnd_khanate_plains_count value = 0 }
+	c:HUS ?= { nesnd_khanate_count_plains = yes }
+	c:USA ?= { nesnd_khanate_count_plains = yes }
+	if = {
+		limit = {
+			exists = scope:nesnd_khanate_center
+			local_var:nesnd_khanate_plains_count >= 3
+			NOT = { c:NKH ?= { is_country_alive = yes } }
+		}
+		scope:nesnd_khanate_center = {
+			add_to_temporary_list = nesnd_khanate_defectors
+			every_neighbouring_state = {
+				limit = {
+					nesnd_native_khanate_plains_state = yes
+					state_population > 0
+					is_capital = no
+					owner ?= { OR = { nesnd_hus_original_country = yes c:USA ?= this } }
+				}
+				add_to_temporary_list = nesnd_khanate_neighbours
+				if = {
+					limit = { turmoil >= 0.10 }
+					if = {
+						limit = { state_region = { nesnd_native_khanate_homeland_region = yes } }
+						add_to_temporary_list = nesnd_khanate_defection_candidates
+					}
+					else = {
+						random_list = {
+							50 = { add_to_temporary_list = nesnd_khanate_defection_candidates }
+							50 = { add_to_temporary_list = nesnd_khanate_rejected_rebels }
+						}
+					}
+				}
+			}
+		}
+		ordered_in_list = {
+			list = nesnd_khanate_defection_candidates
+			order_by = state_population
+			max = { value = local_var:nesnd_khanate_plains_count multiply = 0.75 floor = yes subtract = 1 }
+			add_to_temporary_list = nesnd_khanate_defectors
+		}
+	}
+	if = {
+		limit = { any_in_list = { list = nesnd_khanate_defectors count >= 2 } }
+		nesnd_khanate_materialize = yes
+	}
+	if = {
+		limit = { NOT = { has_variable = nesnd_khanate_revolt_started } }
+		je:nesnd_khanate_emergence ?= {
+			set_bar_progress = { name = nesnd_khanate_pressure_bar value = 50 }
+		}
+	}
 }
-nesnd_khanate_transfer_native_half = {
- if = { limit = { nesnd_khanate_exists = yes is_country_alive = yes NOT = { c:NKH ?= this } NOT = { has_variable = nesnd_khanate_population_sent } }
-  set_variable = nesnd_khanate_population_sent
-  every_scope_state = { every_scope_pop = {
-   limit = { culture = { nesnd_hus_native_culture = yes } }
-   clear_saved_scope = nesnd_khanate_destination
-   c:NKH = { random_scope_state = { limit = { state_population > 0 } save_scope_as = nesnd_khanate_destination } }
-   if = { limit = { exists = scope:nesnd_khanate_destination scope:nesnd_khanate_destination = { owner = c:NKH } }
-    move_partial_pop = { state = scope:nesnd_khanate_destination population_ratio = 0.5 }
-   }
-  } }
-  clear_saved_scope = nesnd_khanate_destination
- }
+
+nesnd_khanate_count_plains = {
+	every_scope_state = {
+		limit = { nesnd_native_khanate_plains_state = yes state_population > 0 }
+		change_local_variable = { name = nesnd_khanate_plains_count add = 1 }
+	}
 }
-# COUNTRY scope; each type has a national upper bound, inherited levels count.
-nesnd_khanate_facility = {
- set_variable = { name = nesnd_a2_facility_total value = 0 }
- save_scope_as = nesnd_a2_facility_country
- if = { limit = { exists = scope:nesnd_a2_facility_country has_variable = nesnd_a2_facility_total }
- every_scope_state = { every_scope_building = {
-  limit = { is_building_type = $BUILDING$ }
-  scope:nesnd_a2_facility_country = { change_variable = { name = nesnd_a2_facility_total add = prev.level } }
- } }
- while = {
-  count = 4 limit = { var:nesnd_a2_facility_total < $CAP$ }
-  random_scope_state = {
-   limit = { NOT = { any_scope_building = { is_building_type = $BUILDING$ } } }
-   create_building = { building = $BUILDING$ level = 1 reserves = 1 }
-   scope:nesnd_a2_facility_country = { change_variable = { name = nesnd_a2_facility_total add = 1 } }
-  }
- }
- remove_variable = nesnd_a2_facility_total clear_saved_scope = nesnd_a2_facility_country
- }
+
+nesnd_khanate_snapshot_gold = {
+	set_local_variable = { name = nesnd_khanate_transferred_population value = 0 }
+	every_in_list = {
+		list = nesnd_khanate_defectors
+		limit = { owner ?= c:$COUNTRY$ }
+		change_local_variable = { name = nesnd_khanate_transferred_population add = state_population }
+	}
+	save_scope_value_as = {
+		name = nesnd_khanate_gold_$COUNTRY$
+		value = {
+			value = gold_reserves
+			multiply = local_var:nesnd_khanate_transferred_population
+			divide = total_population
+			min = 0
+		}
+	}
 }
+
+nesnd_khanate_materialize = {
+	c:HUS ?= {
+		if = { limit = { nesnd_hus_original_country = yes total_population > 0 } nesnd_khanate_snapshot_gold = { COUNTRY = HUS } }
+	}
+	c:USA ?= {
+		if = { limit = { is_country_alive = yes total_population > 0 } nesnd_khanate_snapshot_gold = { COUNTRY = USA } }
+	}
+	scope:nesnd_khanate_center.state_region = { save_temporary_scope_as = nesnd_khanate_center_region }
+	scope:nesnd_khanate_center = { random_province = { save_temporary_scope_as = nesnd_khanate_center_province } }
+	scope:nesnd_khanate_center.region = { save_temporary_scope_as = nesnd_khanate_headquarters }
+	create_country = {
+		tag = NKH
+		origin = this
+		state = scope:nesnd_khanate_center
+		on_created = {
+			set_variable = nesnd_native_khanate
+			set_variable = nesnd_a2_khanate_adopted
+			make_independent = yes
+		}
+	}
+	if = {
+		limit = { c:NKH ?= { is_country_alive = yes has_variable = nesnd_native_khanate } }
+		set_global_variable = nesnd_khanate_created
+		set_variable = nesnd_khanate_revolt_started
+		c:NKH = {
+			set_global_variable = { name = nesnd_khanate_current_country value = this }
+			set_global_variable = { name = nesnd_khanate_center_province value = scope:nesnd_khanate_center_province }
+			nesnd_khanate_prepare = yes
+			create_military_formation = {
+				type = army
+				hq_region = scope:nesnd_khanate_headquarters
+				combat_unit = {
+					type = unit_type:combat_unit_type_irregular_infantry
+					state_region = scope:nesnd_khanate_center_region
+					count = 5
+				}
+				combat_unit = {
+					type = unit_type:combat_unit_type_hussars
+					state_region = scope:nesnd_khanate_center_region
+					count = 5
+				}
+			}
+			random_military_formation = {
+				save_temporary_scope_as = nesnd_khanate_foundation_army
+			}
+			ruler ?= {
+				if = {
+					limit = {
+						has_template = nesnd_a2_tatanka
+						has_role_of_type = general
+						exists = scope:nesnd_khanate_foundation_army
+					}
+					transfer_to_formation = scope:nesnd_khanate_foundation_army
+				}
+			}
+		}
+		every_in_list = {
+			list = nesnd_khanate_defectors
+			limit = { NOT = { this = scope:nesnd_khanate_center } }
+			nesnd_khanate_transfer_defector = yes
+		}
+		every_in_list = {
+			list = nesnd_khanate_neighbours
+			limit = { NOT = { is_in_list = nesnd_khanate_defectors } }
+			state_region = { add_claim = c:NKH }
+		}
+		every_in_list = {
+			list = nesnd_khanate_rejected_rebels
+			save_temporary_scope_as = nesnd_khanate_radical_state
+			every_scope_culture = {
+				limit = { nesnd_native_khanate_target_culture = yes }
+				save_temporary_scope_as = nesnd_khanate_radical_culture
+				scope:nesnd_khanate_radical_state = {
+					add_radicals_in_state = { culture = scope:nesnd_khanate_radical_culture value = 0.10 }
+				}
+			}
+		}
+		c:HUS ?= {
+			if = { limit = { exists = scope:nesnd_khanate_gold_HUS } nesnd_khanate_transfer_gold = { COUNTRY = HUS } }
+		}
+		c:USA ?= {
+			if = { limit = { exists = scope:nesnd_khanate_gold_USA } nesnd_khanate_transfer_gold = { COUNTRY = USA } }
+		}
+		c:NKH = {
+			nesnd_native_primary_cultures_only = yes
+			every_scope_state = {
+				set_state_type = incorporated
+				state_region = {
+					c:HUS ?= { if = { limit = { nesnd_hus_original_country = yes } prev = { add_claim = c:HUS } } }
+					c:USA ?= { if = { limit = { is_country_alive = yes } prev = { add_claim = c:USA } } }
+					if = {
+						limit = { nesnd_native_khanate_homeland_region = yes }
+						prev = { add_modifier = { name = nesnd_native_khanate_homeland years = 20 } }
+					}
+				}
+			}
+			trigger_event = { id = nesnd_native_khanate.1 days = 1 }
+		}
+	}
+}
+
+nesnd_khanate_transfer_defector = {
+	state_region = { save_temporary_scope_as = nesnd_khanate_defector_region }
+	region = { save_temporary_scope_as = nesnd_khanate_defector_hq }
+	set_state_owner = c:NKH
+	c:NKH = {
+		create_military_formation = {
+			type = army
+			hq_region = scope:nesnd_khanate_defector_hq
+			combat_unit = {
+				type = unit_type:combat_unit_type_irregular_infantry
+				state_region = scope:nesnd_khanate_defector_region
+				count = 5
+			}
+		}
+	}
+}
+
+nesnd_khanate_transfer_gold = {
+	add_treasury = { value = scope:nesnd_khanate_gold_$COUNTRY$ multiply = -1 }
+	c:NKH = { add_treasury = scope:nesnd_khanate_gold_$COUNTRY$ }
+}
+
 nesnd_khanate_prepare = {
- if = { limit = { c:NKH ?= this is_country_alive = yes any_scope_state = { count = 4 state_population > 0 } NOT = { has_variable = nesnd_khanate_prepared } }
-  set_variable = nesnd_khanate_prepared
-  nesnd_hus_clear_hierarchy = yes
-  set_variable = nesnd_hus_native_legal_prepared
-  set_social_hierarchy = default_social_hierarchy
-  set_variable = nesnd_hus_hierarchy_mutating
-  nesnd_restoration_minimum_technology = yes
-  activate_law = law_type:law_monarchy activate_law = law_type:law_autocracy
-  activate_law = law_type:law_professional_army activate_law = law_type:law_slavery_banned
-  activate_law = law_type:law_racial_segregation activate_law = law_type:law_total_separation
-  activate_law = law_type:law_interventionism activate_law = law_type:law_mercantilism activate_law = law_type:law_private_schools
-  remove_variable = nesnd_hus_hierarchy_mutating
-  nesnd_khanate_facility = { BUILDING = building_arms_industry CAP = 2 }
-  nesnd_khanate_facility = { BUILDING = building_artillery_foundry CAP = 1 }
-  nesnd_khanate_facility = { BUILDING = building_tooling_workshop CAP = 2 }
-  nesnd_khanate_facility = { BUILDING = building_food_industry CAP = 2 }
-  nesnd_khanate_facility = { BUILDING = building_government_administration CAP = 4 }
-  nesnd_khanate_facility = { BUILDING = building_paper_mill CAP = 1 }
-  nesnd_khanate_facility = { BUILDING = building_construction_sector CAP = 4 }
-  every_character = { limit = { has_template = nesnd_a2_tatanka } set_global_variable = nesnd_a2_tatanka_seen }
-  every_character_in_exile_pool = { limit = { has_template = nesnd_a2_tatanka } set_global_variable = nesnd_a2_tatanka_seen }
-  every_character_in_void = { limit = { has_template = nesnd_a2_tatanka } set_global_variable = nesnd_a2_tatanka_seen }
-  if = { limit = { NOT = { has_global_variable = nesnd_a2_tatanka_seen } NOT = { has_global_variable = nesnd_a2_tatanka_dead } }
-   set_global_variable = nesnd_a2_tatanka_seen
-   create_character = { template = nesnd_a2_tatanka on_created = { set_variable = nesnd_a2_tatanka set_variable = nesnd_a2_case_character } }
-  }
-  nesnd_khanate_army = yes
-  save_scope_as = nesnd_khanate_country
-  every_state_region = { limit = { nesnd_khanate_north_america = yes } add_claim = scope:nesnd_khanate_country }
-  clear_saved_scope = nesnd_khanate_country
-  nesnd_native_primary_cultures_only = yes
- }
+	set_variable = nesnd_khanate_prepared
+	nesnd_hus_clear_hierarchy = yes
+	set_variable = nesnd_hus_native_legal_prepared
+	set_social_hierarchy = default_social_hierarchy
+	set_variable = nesnd_hus_hierarchy_mutating
+	activate_law = law_type:law_monarchy
+	activate_law = law_type:law_autocracy
+	activate_law = law_type:law_professional_army
+	activate_law = law_type:law_slavery_banned
+	activate_law = law_type:law_racial_segregation
+	activate_law = law_type:law_total_separation
+	activate_law = law_type:law_interventionism
+	activate_law = law_type:law_mercantilism
+	activate_law = law_type:law_private_schools
+	remove_variable = nesnd_hus_hierarchy_mutating
+	add_modifier = { name = nesnd_native_khanate_army days = normal_modifier_time is_decaying = yes }
+	every_character = { limit = { has_template = nesnd_a2_tatanka } set_global_variable = nesnd_a2_tatanka_seen }
+	every_character_in_exile_pool = { limit = { has_template = nesnd_a2_tatanka } set_global_variable = nesnd_a2_tatanka_seen }
+	every_character_in_void = { limit = { has_template = nesnd_a2_tatanka } set_global_variable = nesnd_a2_tatanka_seen }
+	if = {
+		limit = { NOR = { has_global_variable = nesnd_a2_tatanka_seen has_global_variable = nesnd_a2_tatanka_dead } }
+		set_global_variable = nesnd_a2_tatanka_seen
+		create_character = { template = nesnd_a2_tatanka on_created = { set_variable = nesnd_a2_tatanka } }
+	}
 }
-nesnd_khanate_army = {
- nesnd_a2_raise_army = { TARGET = nesnd_khanate_army_target PER_STATE = nesnd_khanate_state_capacity ARTILLERY = 0.20 STATES = 4 }
-}
+
 nesnd_native_primary_cultures_only = {
-    if = { limit = { OR = { c:NKH ?= this has_variable = nesnd_hus_native_successor } }
-        save_scope_as = nesnd_native_culture_country
-        # Add a fallback before removing anything: a country must retain a primary culture.
-        if = { limit = { NOT = { any_primary_culture = { nesnd_hus_native_culture = yes } } } add_primary_culture = cu:siouan }
-        every_scope_culture = {
-            limit = { nesnd_hus_native_culture = yes }
-            scope:nesnd_native_culture_country = { add_primary_culture = prev }
-        }
-        every_primary_culture = {
-            limit = { NOT = { nesnd_hus_native_culture = yes } }
-            scope:nesnd_native_culture_country = { remove_primary_culture = prev }
-        }
-        clear_saved_scope = nesnd_native_culture_country
-    }
+	if = {
+		limit = { OR = { c:NKH ?= this has_variable = nesnd_hus_native_successor } }
+		save_temporary_scope_as = nesnd_native_culture_country
+		add_primary_culture = cu:siouan
+		add_primary_culture = cu:mongol
+		every_scope_culture = {
+			limit = { nesnd_native_khanate_target_culture = yes }
+			scope:nesnd_native_culture_country = { add_primary_culture = prev }
+		}
+		every_primary_culture = {
+			limit = { nesnd_native_khanate_target_culture = no }
+			scope:nesnd_native_culture_country = { remove_primary_culture = prev }
+		}
+	}
 }
+
+nesnd_khanate_open_intervention = {
+	set_variable = nesnd_khanate_intervention_committed
+	set_variable = { name = nesnd_khanate_case value = c:NKH }
+	add_journal_entry = { type = nesnd_suppress_native_khanate }
+	nesnd_khanate_start_war = yes
+}
+
 nesnd_khanate_start_war = {
- if = { limit = { nesnd_khanate_exists = yes }
- if = { limit = {
-  nesnd_khanate_original_opponent = yes is_country_alive = yes nesnd_khanate_exists = yes c:NKH = { has_variable = nesnd_khanate_prepared has_variable = nesnd_khanate_usa_epoch has_variable = nesnd_khanate_hus_epoch NOT = { has_variable = nesnd_khanate_legacy_invalid } }
-  NOT = { has_variable = nesnd_khanate_war_outcome } NOT = { has_variable = nesnd_khanate_war_dispatched } NOT = { has_variable = nesnd_khanate_retry_wait }
- }
-  if = { limit = { NOT = { has_variable = nesnd_khanate_war_attempts } } set_variable = { name = nesnd_khanate_war_attempts value = 0 } }
-  change_variable = { name = nesnd_khanate_war_attempts add = 1 }
-  set_variable = { name = nesnd_khanate_retry_wait months = 1 }
-  save_scope_as = nesnd_khanate_opponent
-  if = { limit = { NOT = { has_war_with = c:NKH } NOT = { nesnd_khanate_has_play = yes } }
-   end_truce = c:NKH
-   every_scope_treaty = {
-    limit = { binds = scope:nesnd_khanate_opponent binds = c:NKH any_scope_article = { OR = { has_type = alliance has_type = defensive_pact } } }
-    withdraw = { country = scope:nesnd_khanate_opponent apply_break_penalties = yes }
-    scope:nesnd_khanate_opponent = { set_variable = nesnd_khanate_withdrew_treaty }
-   }
-   if = { limit = { has_variable = nesnd_khanate_withdrew_treaty }
-    remove_variable = nesnd_khanate_withdrew_treaty
-    trigger_event = { id = nesnd_native_khanate.4 popup = yes }
-    c:NKH = { trigger_event = { id = nesnd_native_khanate.4 popup = yes } }
-   }
-   set_variable = nesnd_khanate_dispatch_created
-   set_variable = nesnd_khanate_creation_open
-   set_variable = { name = nesnd_khanate_creation_case value = c:NKH }
-   if = { limit = { c:USA ?= this } set_variable = { name = nesnd_khanate_creation_epoch value = c:NKH.var:nesnd_khanate_usa_epoch } }
-   else = { set_variable = { name = nesnd_khanate_creation_epoch value = c:NKH.var:nesnd_khanate_hus_epoch } }
-   create_diplomatic_play = {
-    name = nesnd_khanate_war type = dp_nesnd_khanate_suppression target_country = c:NKH war = yes
-    add_war_goal = { holder = c:NKH type = wg_nesnd_khanate_humiliation target_country = scope:nesnd_khanate_opponent }
-   }
-   remove_variable = nesnd_khanate_creation_open remove_variable = nesnd_khanate_creation_case remove_variable = nesnd_khanate_creation_epoch
-  }
-  if = { limit = { has_variable = nesnd_khanate_dispatch_created }
-  if = { limit = { any_diplomatic_play = { count = 1 is_diplomatic_play_type = dp_nesnd_khanate_suppression initiator = scope:nesnd_khanate_opponent target = c:NKH } }
-  random_diplomatic_play = {
-   limit = { is_diplomatic_play_type = dp_nesnd_khanate_suppression initiator = scope:nesnd_khanate_opponent target = c:NKH
-    initiator = { play_participant_has_war_goal_of_type_against = { type = wg_nesnd_khanate_annex target = c:NKH } }
-    target = { play_participant_has_war_goal_of_type_against = { type = wg_nesnd_khanate_humiliation target = scope:nesnd_khanate_opponent } }
-   }
-   save_scope_as = nesnd_khanate_play
-   nesnd_khanate_bind_play = yes
-  }
-  }
-   remove_variable = nesnd_khanate_dispatch_created
-  }
-  if = { limit = { NOT = { has_variable = nesnd_khanate_war_dispatched } var:nesnd_khanate_war_attempts >= 12 }
-   set_variable = { name = nesnd_khanate_war_outcome value = 4 }
-  }
-  clear_saved_scope = nesnd_khanate_play clear_saved_scope = nesnd_khanate_opponent
- }
- }
+	save_temporary_scope_as = nesnd_khanate_dispatch_opponent
+	if = {
+		limit = {
+			NOT = { has_war_with = c:NKH }
+			NOT = { any_diplomatic_play = { is_diplomatic_play_type = dp_nesnd_khanate_suppression initiator ?= scope:nesnd_khanate_dispatch_opponent target ?= c:NKH } }
+		}
+		end_truce = c:NKH
+		every_scope_treaty = {
+			limit = {
+				binds = scope:nesnd_khanate_dispatch_opponent
+				binds = c:NKH
+				any_scope_article = { OR = { has_type = alliance has_type = defensive_pact } }
+			}
+			withdraw = { country = scope:nesnd_khanate_dispatch_opponent apply_break_penalties = yes }
+			scope:nesnd_khanate_dispatch_opponent = { set_variable = nesnd_khanate_withdrew_treaty }
+		}
+		if = {
+			limit = { has_variable = nesnd_khanate_withdrew_treaty }
+			remove_variable = nesnd_khanate_withdrew_treaty
+			save_scope_as = nesnd_khanate_opponent
+			trigger_event = { id = nesnd_native_khanate.4 popup = yes }
+			c:NKH = { trigger_event = { id = nesnd_native_khanate.4 popup = yes } }
+			clear_saved_scope = nesnd_khanate_opponent
+		}
+		create_diplomatic_play = {
+			name = nesnd_khanate_war
+			type = dp_nesnd_khanate_suppression
+			target_country = c:NKH
+			war = yes
+		}
+	}
+	random_diplomatic_play = {
+		limit = {
+			is_diplomatic_play_type = dp_nesnd_khanate_suppression
+			initiator ?= scope:nesnd_khanate_dispatch_opponent
+			target ?= c:NKH
+		}
+		add_diplomatic_play_war_support = { target = c:NKH value = 50 }
+		nesnd_khanate_record_play = yes
+	}
+	if = {
+		limit = { NOT = { has_variable = nesnd_khanate_war_dispatched } }
+		if = {
+			limit = { NOT = { has_variable = nesnd_khanate_war_attempts } }
+			set_variable = { name = nesnd_khanate_war_attempts value = 0 }
+		}
+		change_variable = { name = nesnd_khanate_war_attempts add = 1 }
+		if = {
+			limit = { var:nesnd_khanate_war_attempts >= 12 }
+			set_variable = { name = nesnd_khanate_war_outcome value = 4 }
+		}
+	}
 }
+
+nesnd_khanate_record_play = {
+	save_temporary_scope_as = nesnd_khanate_current_play
+	initiator ?= {
+		set_variable = nesnd_khanate_intervention_committed
+		set_variable = nesnd_khanate_war_dispatched
+		set_variable = { name = nesnd_khanate_play value = scope:nesnd_khanate_current_play }
+		set_variable = { name = nesnd_khanate_case value = c:NKH }
+		capital ?= {
+			random_province = {
+				save_temporary_scope_as = nesnd_khanate_opponent_seat
+				owner ?= {
+					set_variable = { name = nesnd_khanate_opponent_seat value = scope:nesnd_khanate_opponent_seat }
+				}
+			}
+		}
+	}
+}
+
 nesnd_khanate_war_watch = {
- if = { limit = { has_variable = nesnd_khanate_war_dispatched NOT = { has_variable = nesnd_khanate_war_outcome } NOT = { nesnd_khanate_has_play = yes } }
-  if = { limit = { nesnd_khanate_exists = yes } set_variable = { name = nesnd_khanate_war_outcome value = 3 } }
-  else = { set_variable = { name = nesnd_khanate_war_outcome value = 5 } }
- }
+	if = {
+		limit = {
+			NOT = { has_variable = nesnd_khanate_war_outcome }
+			has_variable = nesnd_khanate_war_dispatched
+			NOT = {
+				any_diplomatic_play = { this ?= prev.var:nesnd_khanate_play }
+			}
+		}
+		if = {
+			limit = { var:nesnd_khanate_case ?= { is_country_alive = yes } }
+			set_variable = { name = nesnd_khanate_war_outcome value = 3 }
+			if = {
+				limit = { NOT = { has_truce_with = c:NKH } }
+				create_bidirectional_truce = { country = c:NKH months = 60 }
+			}
+		}
+		else = { set_variable = { name = nesnd_khanate_war_outcome value = 5 } }
+	}
 }
+
+nesnd_khanate_suppression_won = {
+	set_global_variable = nesnd_khanate_failed
+	set_variable = nesnd_khanate_annex_executed
+	set_variable = { name = nesnd_khanate_war_outcome value = 1 }
+	every_scope_state = {
+		limit = { nesnd_native_khanate_plains_state = yes }
+		add_modifier = { name = nesnd_native_khanate_integration years = 20 }
+	}
+	nesnd_settlement_race_credit = { AMOUNT = 10 }
+}
+
 nesnd_khanate_check_survival = {
- if = { limit = { c:NKH ?= this has_variable = nesnd_native_khanate NOT = { has_variable = nesnd_khanate_survived_wars } }
-  if = { limit = { NOT = { var:nesnd_khanate_original_usa ?= { c:USA ?= this is_country_alive = yes } } } set_variable = { name = nesnd_khanate_usa_outcome value = 5 } }
-  else_if = { limit = { var:nesnd_khanate_original_usa = { has_variable = nesnd_khanate_war_outcome } } set_variable = { name = nesnd_khanate_usa_outcome value = var:nesnd_khanate_original_usa.var:nesnd_khanate_war_outcome } }
-  if = { limit = { NOT = { var:nesnd_khanate_original_hus ?= { nesnd_hus_original_country = yes } } } set_variable = { name = nesnd_khanate_hus_outcome value = 5 } }
-  else_if = { limit = { var:nesnd_khanate_original_hus = { has_variable = nesnd_khanate_war_outcome } } set_variable = { name = nesnd_khanate_hus_outcome value = var:nesnd_khanate_original_hus.var:nesnd_khanate_war_outcome } }
-  if = { limit = { hidden_trigger = { var:nesnd_khanate_usa_outcome > 0 } hidden_trigger = { var:nesnd_khanate_hus_outcome > 0 } }
-   set_variable = nesnd_khanate_survived_wars trigger_event = { id = nesnd_native_khanate.2 popup = yes }
-  }
- }
+	if = {
+		limit = {
+			has_variable = nesnd_khanate_interventions_opened
+			NOR = {
+				has_variable = nesnd_khanate_survived_wars
+				has_variable = nesnd_khanate_no_intervention
+				var:nesnd_khanate_original_hus ?= { is_country_alive = yes NOT = { has_variable = nesnd_khanate_war_outcome } }
+				var:nesnd_khanate_original_usa ?= { is_country_alive = yes NOT = { has_variable = nesnd_khanate_war_outcome } }
+			}
+		}
+		if = {
+			limit = {
+				OR = {
+					var:nesnd_khanate_original_hus ?= { has_variable = nesnd_khanate_war_outcome var:nesnd_khanate_war_outcome = 3 }
+					var:nesnd_khanate_original_usa ?= { has_variable = nesnd_khanate_war_outcome var:nesnd_khanate_war_outcome = 3 }
+					has_variable = nesnd_khanate_overcame_opponent
+				}
+			}
+			set_variable = nesnd_khanate_survived_wars
+			nesnd_native_khanate_accept_cultures = yes
+			every_state_region = {
+				limit = {
+					nesnd_settlement_race_region = yes
+					any_scope_state = { NOT = { owner ?= c:NKH } }
+				}
+				add_claim = c:NKH
+			}
+			trigger_event = { id = nesnd_native_khanate.2 popup = yes }
+		}
+		else = { set_variable = nesnd_khanate_no_intervention }
+	}
 }
-nesnd_khanate_maintenance = {
- if = { limit = { nesnd_hus_original_country = yes has_variable = nesnd_khanate_campaign_started NOT = { has_global_variable = nesnd_khanate_created } } nesnd_khanate_create = yes }
- if = { limit = { OR = { c:USA ?= this nesnd_hus_original_country = yes } has_global_variable = nesnd_khanate_created }
-  nesnd_khanate_start_war = yes nesnd_khanate_war_watch = yes
- }
- if = { limit = { c:NKH ?= this has_variable = nesnd_native_khanate } nesnd_a2_khanate_legacy = yes nesnd_khanate_check_survival = yes }
+
+nesnd_khanate_conclude_play = {
+	if = {
+		limit = {
+			target ?= { NOT = { is_country_alive = yes } }
+			global_var:nesnd_khanate_center_province.owner ?= scope:nesnd_khanate_ending_opponent
+			initiator ?= {
+				is_country_alive = yes
+				NOT = { has_variable = nesnd_khanate_war_outcome }
+				NOT = { has_global_variable = nesnd_khanate_failed }
+			}
+		}
+		initiator ?= { nesnd_khanate_suppression_won = yes }
+	}
+	else_if = {
+		limit = {
+			target ?= { c:NKH ?= this is_country_alive = yes }
+			initiator ?= {
+				NOT = { is_country_alive = yes }
+				var:nesnd_khanate_opponent_seat.owner ?= c:NKH
+			}
+		}
+		target ?= { set_variable = nesnd_khanate_overcame_opponent }
+	}
+	initiator ?= { trigger_event = { id = nesnd_native_khanate.90 days = 1 } }
 }
+
+nesnd_khanate_record_annexation = {
+	if = {
+		limit = {
+			scope:target ?= global_var:nesnd_khanate_current_country
+			scope:actor ?= {
+				is_country_alive = yes
+				OR = { c:USA ?= this nesnd_hus_original_country = yes }
+				NOT = { has_variable = nesnd_khanate_war_outcome }
+				NOT = { has_global_variable = nesnd_khanate_failed }
+			}
+		}
+		scope:actor = { nesnd_khanate_suppression_won = yes }
+	}
+	else_if = {
+		limit = { scope:actor ?= global_var:nesnd_khanate_current_country }
+		scope:actor = { set_variable = nesnd_khanate_overcame_opponent }
+		scope:target = { set_variable = { name = nesnd_khanate_war_outcome value = 2 } }
+	}
+}
+
+nesnd_khanate_adopt_existing_play = {
+	# Only bind existing saved wars. Never replace their terms or redispatch old cases.
+	every_diplomatic_play = {
+		limit = {
+			is_diplomatic_play_type = dp_nesnd_khanate_suppression
+			target ?= c:NKH
+			initiator ?= {
+				OR = { c:USA ?= this nesnd_hus_original_country = yes }
+				NOT = { has_variable = nesnd_khanate_war_dispatched }
+			}
+		}
+		nesnd_khanate_record_play = yes
+		initiator ?= {
+			if = {
+				limit = { NOT = { has_journal_entry = nesnd_suppress_native_khanate } }
+				add_journal_entry = { type = nesnd_suppress_native_khanate }
+			}
+		}
+	}
+}
+
 nesnd_khanate_form_native_hus = {
  if = { limit = { nesnd_khanate_can_form_hus = yes }
   set_variable = nesnd_khanate_forming_hus set_variable = nesnd_hus_native_successor set_variable = nesnd_hus_native_legal_prepared

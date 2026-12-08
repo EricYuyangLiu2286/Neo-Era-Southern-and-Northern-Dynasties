@@ -1,0 +1,145 @@
+﻿nesnd_settlement_race = {
+	icon = "gfx/interface/icons/event_icons/event_map.dds"
+	group = je_group_global_international_situations
+	weight = 100
+	activation_description = { always = yes }
+	should_be_involved = { nesnd_settlement_race_participant = yes }
+	should_show_when_not_involved = {
+		c:NKH ?= this
+		has_variable = nesnd_khanate_survived_wars
+	}
+	should_be_pinned_by_default_involved = yes
+	should_be_pinned_by_default_uninvolved_or_context = no
+
+	scripted_progress_bar = nesnd_settlement_race_bar
+	scripted_button = nesnd_settlement_race_promote
+	scripted_button = nesnd_settlement_race_boundary
+	status_desc = nesnd_settlement_race_status
+
+	immediate = {
+		set_global_variable = nesnd_settlement_race_started
+		every_state_region = {
+			limit = { nesnd_settlement_race_region = yes }
+			add_to_global_variable_list = { name = nesnd_settlement_race_regions target = this }
+		}
+		set_global_variable = {
+			name = nesnd_settlement_race_population_goal
+			value = { value = nesnd_settlement_race_population multiply = 1.30 min = 1 }
+		}
+		set_global_variable = {
+			name = nesnd_settlement_race_non_native_goal
+			value = { value = nesnd_settlement_race_non_native_population multiply = 1.10 min = 1 }
+		}
+		nesnd_settlement_race_update_bar = yes
+	}
+
+	on_monthly_pulse = {
+		effect = { nesnd_settlement_race_update_bar = yes }
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = { nesnd_settlement_race_participants_exist = no }
+		effect = { nesnd_settlement_race_close = yes }
+	}
+
+	outcome = {
+		header = nesnd_settlement_race_boundary_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_settlement_race_boundary_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_settlement_race_boundary_done_tt
+				has_global_variable = nesnd_settlement_race_boundary_agreed
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_settlement_race_boundary_reward_tt
+			hidden_effect = {
+				c:HUS = { nesnd_settlement_race_reward = { MODIFIER = nesnd_settlement_race_hus_reward SCALE = 1 } }
+				c:USA = { nesnd_settlement_race_reward = { MODIFIER = nesnd_settlement_race_usa_reward SCALE = 1 } }
+				nesnd_settlement_race_close = yes
+			}
+		}
+	}
+
+	outcome = {
+		header = nesnd_settlement_race_expansion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_settlement_race_expansion_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_settlement_race_expansion_condition_tt
+				OR = {
+					c:HUS ?= { nesnd_settlement_race_entire_arena = yes }
+					c:USA ?= { nesnd_settlement_race_entire_arena = yes }
+				}
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_settlement_race_expansion_reward_tt
+			hidden_effect = {
+				if = {
+					limit = { c:HUS ?= { nesnd_settlement_race_entire_arena = yes } }
+					c:HUS = {
+						nesnd_settlement_race_reward = { MODIFIER = nesnd_settlement_race_hus_reward SCALE = 2.25 }
+						nesnd_settlement_race_record_contest_result = { AMOUNT = 15 }
+					}
+					every_in_global_list = { variable = nesnd_settlement_race_regions add_claim = c:USA }
+				}
+				else = {
+					c:USA = {
+						nesnd_settlement_race_reward = { MODIFIER = nesnd_settlement_race_usa_reward SCALE = 2.25 }
+						nesnd_settlement_race_record_contest_result = { AMOUNT = 15 }
+					}
+					every_in_global_list = { variable = nesnd_settlement_race_regions add_claim = c:HUS }
+				}
+				nesnd_america_change_tension = { AMOUNT = 20 }
+				nesnd_settlement_race_close = yes
+			}
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_settlement_race_population_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_settlement_race_population_condition_tt
+				nesnd_settlement_race_population >= global_var:nesnd_settlement_race_population_goal
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_settlement_race_population_reward_tt
+			hidden_effect = {
+				save_temporary_scope_value_as = { name = nesnd_settlement_race_final_score value = nesnd_settlement_race_balance }
+				if = {
+					limit = { scope:nesnd_settlement_race_final_score > 10 }
+					c:HUS = {
+						nesnd_settlement_race_reward = { MODIFIER = nesnd_settlement_race_hus_reward SCALE = 1.5 }
+						nesnd_settlement_race_record_contest_result = { AMOUNT = 10 }
+					}
+					c:USA = { nesnd_settlement_race_reward = { MODIFIER = nesnd_settlement_race_usa_reward SCALE = 1 } }
+				}
+				else_if = {
+					limit = { scope:nesnd_settlement_race_final_score < -10 }
+					c:HUS = { nesnd_settlement_race_reward = { MODIFIER = nesnd_settlement_race_hus_reward SCALE = 1 } }
+					c:USA = {
+						nesnd_settlement_race_reward = { MODIFIER = nesnd_settlement_race_usa_reward SCALE = 1.5 }
+						nesnd_settlement_race_record_contest_result = { AMOUNT = 10 }
+					}
+				}
+				else = {
+					c:HUS = { nesnd_settlement_race_reward = { MODIFIER = nesnd_settlement_race_hus_reward SCALE = 1 } }
+					c:USA = { nesnd_settlement_race_reward = { MODIFIER = nesnd_settlement_race_usa_reward SCALE = 1 } }
+				}
+				nesnd_settlement_race_close = yes
+			}
+		}
+	}
+}

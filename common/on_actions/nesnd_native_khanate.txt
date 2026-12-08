@@ -1,7 +1,56 @@
-﻿# Was on_weekly_pulse_country, which the engine never fires (2026-11-17).
-on_monthly_pulse_country = { on_actions = { nesnd_khanate_weekly } }
-# Historical name: this hook runs MONTHLY, not weekly.
-nesnd_khanate_weekly = {
- trigger = { OR = { c:USA ?= this c:NKH ?= this nesnd_hus_original_country = yes } }
- effect = { nesnd_khanate_maintenance = yes }
+﻿on_monthly_pulse_country = { on_actions = { nesnd_khanate_monthly_opponent nesnd_khanate_monthly_country } }
+on_wargoal_enforced = { on_actions = { nesnd_khanate_goal_enforced } }
+
+nesnd_khanate_monthly_opponent = {
+	trigger = {
+		OR = { c:USA ?= this nesnd_hus_original_country = yes }
+		OR = { has_variable = nesnd_khanate_intervention_committed has_variable = nesnd_khanate_war_dispatched }
+		NOT = { has_variable = nesnd_khanate_war_outcome }
+	}
+	effect = {
+		if = {
+			limit = { has_variable = nesnd_khanate_war_dispatched }
+			nesnd_khanate_war_watch = yes
+		}
+		else_if = {
+			limit = { var:nesnd_khanate_case ?= { c:NKH ?= this is_country_alive = yes } }
+			nesnd_khanate_start_war = yes
+		}
+		else = { set_variable = { name = nesnd_khanate_war_outcome value = 5 } }
+	}
+}
+
+nesnd_khanate_monthly_country = {
+	trigger = {
+		c:NKH ?= this
+		is_country_alive = yes
+		has_variable = nesnd_native_khanate
+		NOR = { has_variable = nesnd_khanate_survived_wars has_variable = nesnd_khanate_no_intervention }
+	}
+	effect = {
+		if = {
+			limit = { NOT = { has_global_variable = nesnd_khanate_current_country } }
+			set_global_variable = { name = nesnd_khanate_current_country value = this }
+			nesnd_khanate_adopt_existing_play = yes
+			set_variable = nesnd_khanate_interventions_opened
+		}
+		nesnd_khanate_check_survival = yes
+	}
+}
+
+nesnd_khanate_goal_enforced = {
+	trigger = {
+		has_global_variable = nesnd_khanate_current_country
+		exists = scope:actor
+		scope:diplomatic_play ?= {
+			is_diplomatic_play_type = dp_nesnd_khanate_suppression
+			target ?= global_var:nesnd_khanate_current_country
+			OR = {
+				AND = { initiator ?= scope:actor target ?= scope:target }
+				AND = { target ?= scope:actor initiator ?= scope:target }
+			}
+		}
+		scope:target ?= { NOT = { is_country_alive = yes } }
+	}
+	effect = { nesnd_khanate_record_annexation = yes }
 }

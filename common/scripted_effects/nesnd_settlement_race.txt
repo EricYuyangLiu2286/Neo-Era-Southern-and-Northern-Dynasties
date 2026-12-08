@@ -1,0 +1,93 @@
+﻿# Country scope (HUS or USA). The score formula rereads these credits every month.
+nesnd_settlement_race_credit = {
+	if = {
+		limit = {
+			OR = {
+				NOT = { has_global_variable = nesnd_settlement_race_started }
+				nesnd_settlement_race_is_active = yes
+			}
+		}
+		if = {
+			limit = { NOT = { has_variable = nesnd_settlement_race_score_credit } }
+			set_variable = { name = nesnd_settlement_race_score_credit value = 0 }
+		}
+		change_variable = { name = nesnd_settlement_race_score_credit add = $AMOUNT$ }
+	}
+}
+
+nesnd_settlement_race_update_bar = {
+	set_global_variable = { name = nesnd_settlement_race_current_population value = nesnd_settlement_race_population }
+	scope:journal_entry ?= {
+		set_bar_progress = { name = nesnd_settlement_race_bar value = nesnd_settlement_race_balance }
+	}
+}
+
+nesnd_settlement_race_reward = {
+	add_modifier = {
+		name = $MODIFIER$
+		years = 15
+		multiplier = $SCALE$
+	}
+}
+
+nesnd_settlement_race_record_contest_result = {
+	if = {
+		limit = { NOT = { has_variable = nesnd_america_contest_start_bonus } }
+		set_variable = { name = nesnd_america_contest_start_bonus value = 0 }
+	}
+	change_variable = { name = nesnd_america_contest_start_bonus add = $AMOUNT$ }
+}
+
+nesnd_settlement_race_close = {
+	remove_global_variable = nesnd_settlement_race_population_goal
+	remove_global_variable = nesnd_settlement_race_non_native_goal
+	remove_global_variable = nesnd_settlement_race_current_population
+	remove_global_variable = nesnd_settlement_race_boundary_agreed
+	remove_global_variable = nesnd_settlement_race_boundary_sender
+	clear_global_variable_list = nesnd_settlement_race_regions
+	c:HUS ?= { remove_variable = nesnd_settlement_race_score_credit }
+	c:USA ?= { remove_variable = nesnd_settlement_race_score_credit }
+}
+
+nesnd_settlement_race_accept_boundary = {
+	set_global_variable = nesnd_settlement_race_boundary_agreed
+	every_in_global_list = {
+		variable = nesnd_settlement_race_regions
+		if = {
+			limit = { region_state:USA ?= { has_claim_by = c:HUS } }
+			remove_claim = c:HUS
+		}
+		if = {
+			limit = { region_state:HUS ?= { has_claim_by = c:USA } }
+			remove_claim = c:USA
+		}
+	}
+	c:HUS = {
+		create_bidirectional_truce = { country = c:USA months = 120 }
+	}
+	nesnd_america_change_tension = { AMOUNT = -15 }
+	# Batch 12 owns the active flag and applies this pending credit once.
+	if = {
+		limit = { has_global_variable = nesnd_america_good_neighbour_active }
+		if = {
+			limit = { NOT = { has_global_variable = nesnd_america_good_neighbour_pending } }
+			set_global_variable = { name = nesnd_america_good_neighbour_pending value = 0 }
+		}
+		change_global_variable = { name = nesnd_america_good_neighbour_pending add = 15 }
+	}
+}
+
+# The saved sender ties a reply to the same bilateral offer, even after the
+# contest ends while the reply is pending.
+nesnd_settlement_race_answer_boundary = {
+	if = {
+		limit = { global_var:nesnd_settlement_race_boundary_sender ?= scope:nesnd_settlement_race_sender }
+		remove_global_variable = nesnd_settlement_race_boundary_sender
+	}
+	scope:nesnd_settlement_race_sender ?= {
+		if = {
+			limit = { is_country_alive = yes }
+			trigger_event = { id = nesnd_settlement_race.$REPLY$ popup = yes }
+		}
+	}
+}
