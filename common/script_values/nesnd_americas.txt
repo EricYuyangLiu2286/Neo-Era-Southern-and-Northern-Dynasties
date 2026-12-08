@@ -1,0 +1,1063 @@
+﻿# 美洲项目（2026-12-07 起）的脚本值，照原版同一文件夹按内容包归一个文件；各段标原主题。
+
+# ==== 北美：nesnd_north_america ====
+# 北美往来与新大陆之争、加拿大的疆界（美洲第 12 批）。
+
+# 新大陆之争：某一方当前的条值。作用域：国家。
+nesnd_nwc_side_score = {
+	value = 0
+	if = {
+		limit = { OR = { c:HUS ?= this was_formed_from = HUS } has_global_variable = nesnd_nwc_hus_score }
+		value = global_var:nesnd_nwc_hus_score
+	}
+	else_if = {
+		limit = { OR = { c:USA ?= this was_formed_from = USA } has_global_variable = nesnd_nwc_usa_score }
+		value = global_var:nesnd_nwc_usa_score
+	}
+	else_if = {
+		limit = { OR = { c:MEX ?= this was_formed_from = MEX } has_global_variable = nesnd_nwc_mex_score }
+		value = global_var:nesnd_nwc_mex_score
+	}
+	else_if = {
+		limit = { nesnd_is_lakota = yes has_global_variable = nesnd_nwc_lkt_score }
+		value = global_var:nesnd_nwc_lkt_score
+	}
+	else_if = {
+		limit = { global_var:nesnd_nwc_brit_holder ?= this has_global_variable = nesnd_nwc_brit_score }
+		value = global_var:nesnd_nwc_brit_score
+	}
+}
+
+# 北美（加拿大、大西洋沿岸、太平洋沿岸、大平原、中美洲五个战略区）的州数。作用域任意。
+nesnd_nwc_na_states_total = {
+	value = 0
+	every_state_in_nesnd_north_america = { add = 1 }
+	min = 1
+}
+
+# scope:nesnd_nwc_side 及其附属国拥有的北美州数占全部北美州数的比例。
+nesnd_nwc_na_state_share = {
+	value = 0
+	every_state_in_nesnd_north_america = {
+		limit = {
+			owner ?= {
+				OR = {
+					this = scope:nesnd_nwc_side
+					is_subject_of = scope:nesnd_nwc_side
+				}
+			}
+		}
+		add = 1
+	}
+	divide = nesnd_nwc_na_states_total
+}
+
+# 与 scope:nesnd_nwc_side 结盟或是其附属的北美国家（不算新大陆之争的各方）。
+nesnd_nwc_na_partners = {
+	value = 0
+	every_country_in_nesnd_north_america = {
+		limit = {
+			NOT = { this = scope:nesnd_nwc_side }
+			NOT = { is_target_in_global_variable_list = { name = nesnd_nwc_sides target = this } }
+			OR = {
+				is_subject_of = scope:nesnd_nwc_side
+				has_treaty_alliance_with = { TARGET = scope:nesnd_nwc_side }
+			}
+		}
+		add = 1
+	}
+}
+
+# 本国在加拿大联邦地区拥有的州数。作用域：国家。
+nesnd_nwc_canada_state_count = {
+	value = 0
+	every_scope_state = {
+		limit = { is_in_geographic_region = geographic_region_canadian_confederation }
+		add = 1
+	}
+}
+
+# ==== 北美：nesnd_british_north_america ====
+# Keep the higher benchmark when both rivals exist. A missing rival contributes zero.
+nesnd_british_na_rival_gdp = {
+	value = 0
+	if = {
+		limit = { exists = c:USA }
+		min = c:USA.gdp
+	}
+	if = {
+		limit = { exists = c:HUS }
+		min = c:HUS.gdp
+	}
+}
+
+nesnd_british_na_rival_army = {
+	value = 0
+	if = {
+		limit = { exists = c:USA }
+		min = c:USA.army_power_projection
+	}
+	if = {
+		limit = { exists = c:HUS }
+		min = c:HUS.army_power_projection
+	}
+}
+
+# COUNTRY scope (GBR).
+nesnd_gbr_na_subject_gdp = {
+	value = 0
+	every_direct_subject = {
+		limit = { nesnd_gbr_na_subject = yes }
+		add = gdp
+	}
+}
+
+# STATE_REGION scope, including all British and British colonial portions.
+nesnd_gbr_na_railway_levels = {
+	value = 0
+	every_scope_state = {
+		limit = {
+			owner = {
+				OR = {
+					c:GBR ?= this was_formed_from = GBR
+					nesnd_gbr_na_subject = yes
+				}
+			}
+		}
+		every_scope_building = {
+			limit = { is_building_type = building_railway }
+			add = level
+		}
+	}
+}
+
+# ==== 北美：nesnd_settlement_race ====
+# Sum owner-state portions, including third parties, in the seven fixed state regions.
+nesnd_settlement_race_population = {
+	value = 0
+	every_in_global_list = {
+		variable = nesnd_settlement_race_regions
+		every_scope_state = { add = state_population }
+	}
+}
+
+nesnd_settlement_race_non_native_population = {
+	value = 0
+	every_in_global_list = {
+		variable = nesnd_settlement_race_regions
+		every_scope_state = {
+			add = state_population
+			every_scope_culture = {
+				limit = {
+					OR = {
+						has_discrimination_trait = heritage_mongolian
+						has_discrimination_trait_group = heritage_group_indigenous_american
+					}
+				}
+				prev = { subtract = "population_by_culture(prev)" }
+			}
+		}
+	}
+}
+
+# Han includes the regional cultures of continental China. Manchu and Mongolian
+# heritage are added explicitly. The Compact adds the relevant Indigenous pops
+# in a participating country's own holdings; Mongolian pops retain their existing side.
+nesnd_settlement_race_hus_population = {
+	value = 0
+	every_in_global_list = {
+		variable = nesnd_settlement_race_regions
+		every_scope_state = {
+			every_scope_culture = {
+				limit = {
+					OR = {
+						has_discrimination_trait = heritage_han
+						has_discrimination_trait = heritage_manchu
+						has_discrimination_trait = heritage_mongolian
+						AND = {
+							has_discrimination_trait_group = heritage_group_indigenous_american
+							nesnd_native_khanate_target_culture = yes
+							prev.owner ?= {
+								OR = { c:HUS ?= this was_formed_from = HUS }
+								has_variable = nesnd_khanate_compact_settled
+							}
+						}
+					}
+				}
+				prev = { add = "population_by_culture(prev)" }
+			}
+		}
+	}
+}
+
+nesnd_settlement_race_usa_population = {
+	value = 0
+	every_in_global_list = {
+		variable = nesnd_settlement_race_regions
+		every_scope_state = {
+			every_scope_culture = {
+				limit = {
+					OR = {
+						has_discrimination_trait_group = heritage_group_european
+						AND = {
+							has_discrimination_trait_group = heritage_group_indigenous_american
+							nesnd_native_khanate_target_culture = yes
+							prev.owner ?= {
+								OR = { c:USA ?= this was_formed_from = USA }
+								has_variable = nesnd_khanate_compact_settled
+							}
+						}
+					}
+				}
+				prev = { add = "population_by_culture(prev)" }
+			}
+		}
+	}
+}
+
+nesnd_settlement_race_balance = {
+	value = nesnd_settlement_race_hus_population
+	subtract = nesnd_settlement_race_usa_population
+	divide = {
+		value = nesnd_settlement_race_population
+		min = 1
+	}
+	multiply = 100
+	if = {
+		limit = { c:HUS ?= { has_variable = nesnd_settlement_race_score_credit } }
+		add = c:HUS.var:nesnd_settlement_race_score_credit
+	}
+	if = {
+		limit = { c:USA ?= { has_variable = nesnd_settlement_race_score_credit } }
+		subtract = c:USA.var:nesnd_settlement_race_score_credit
+	}
+	min = -100
+	max = 100
+}
+
+# ==== 北美：nesnd_hus_economy ====
+# COUNTRY scope. Count only states held by the country in scope.
+
+nesnd_hus_economy_port_levels = {
+	value = 0
+	every_scope_state = {
+		limit = { nesnd_hus_economy_pacific_state = yes is_incorporated = yes }
+		every_scope_building = {
+			limit = { is_building_type = building_port }
+			add = level
+		}
+	}
+}
+
+nesnd_hus_economy_logging_levels = {
+	value = 0
+	every_scope_state = {
+		limit = { nesnd_hus_economy_pacific_state = yes is_incorporated = yes }
+		every_scope_building = {
+			limit = { is_building_type = building_logging_camp }
+			add = level
+		}
+	}
+}
+
+nesnd_hus_economy_mining_levels = {
+	value = 0
+	every_scope_state = {
+		limit = { nesnd_hus_economy_pacific_state = yes is_incorporated = yes }
+		every_scope_building = {
+			limit = { is_building_group = bg_mining }
+			add = level
+		}
+	}
+}
+
+nesnd_hus_economy_consumer_levels = {
+	value = 0
+	every_scope_state = {
+		limit = { nesnd_hus_economy_pacific_state = yes }
+		every_scope_building = {
+			limit = {
+				OR = {
+					is_building_type = building_food_industry
+					is_building_type = building_furniture_manufactory
+					is_building_type = building_paper_mill
+					is_building_type = building_textile_mill
+				}
+			}
+			add = level
+		}
+	}
+}
+
+# ==== 北美：nesnd_mexican_republic ====
+# Country scope (Mexico).
+
+nesnd_mex_faction_clout_gap = {
+	value = 0
+	if = {
+		limit = { exists = ig:ig_landowners }
+		add = ig:ig_landowners.ig_clout
+	}
+	if = {
+		limit = { exists = ig:ig_industrialists }
+		add = ig:ig_industrialists.ig_clout
+	}
+	if = {
+		limit = { exists = ig:ig_devout }
+		subtract = ig:ig_devout.ig_clout
+	}
+	if = {
+		limit = { exists = ig:ig_rural_folk }
+		subtract = ig:ig_rural_folk.ig_clout
+	}
+}
+
+# Compare the two original regional centres only while both are still held.
+nesnd_mex_faction_gdp_gap = {
+	value = 0
+	if = {
+		limit = {
+			exists = var:nesnd_mex_north_centre.region_state:MEX
+			exists = var:nesnd_mex_south_centre.region_state:MEX
+		}
+		add = var:nesnd_mex_north_centre.region_state:MEX.gdp
+		subtract = var:nesnd_mex_south_centre.region_state:MEX.gdp
+	}
+}
+
+nesnd_mex_faction_north_pressure_factor = {
+	value = 0
+	if = {
+		limit = {
+			is_subject = yes
+			scope:journal_entry ?= { "scripted_bar_progress(nesnd_mex_faction_balance_bar)" >= 25 }
+		}
+		add = 1
+	}
+}
+
+nesnd_mex_faction_south_pressure_factor = {
+	value = 0
+	if = {
+		limit = {
+			is_subject = yes
+			scope:journal_entry ?= { "scripted_bar_progress(nesnd_mex_faction_balance_bar)" <= -25 }
+		}
+		add = 1
+	}
+}
+
+nesnd_mex_faction_southern_sentiment_factor = {
+	value = 0
+	if = {
+		limit = { scope:journal_entry ?= { "scripted_bar_progress(nesnd_mex_faction_balance_bar)" < 0 } }
+		add = 1
+	}
+}
+
+# ==== 北美：nesnd_native_khanate ====
+nesnd_a2_barrack_level = { value = 0 every_scope_building = { limit = { is_building_type = building_barrack } add = level } }
+nesnd_a2_barrack_next = { value = nesnd_a2_barrack_level add = 1 }
+nesnd_a2_barrack_build_priority = { value = 0 subtract = nesnd_a2_barrack_level }
+nesnd_a2_spare_value = { value = 0 if = { limit = { has_variable = nesnd_a2_spare } value = var:nesnd_a2_spare } min = 0 }
+nesnd_a2_added_levels_value = { value = 0 if = { limit = { has_variable = nesnd_a2_added_levels } value = var:nesnd_a2_added_levels } min = 0 }
+nesnd_a2_populated_states = { value = 0 every_scope_state = { limit = { state_population > 0 } add = 1 } min = 1 }
+nesnd_restoration_state_capacity = { value = nesnd_restoration_army_target divide = nesnd_a2_populated_states }
+
+# Total size counts dependents as well as workers, like the native population data.
+nesnd_native_khanate_population = {
+    value = 0
+    every_scope_pop = {
+        limit = { culture = { nesnd_native_khanate_target_culture = yes } }
+        add = total_size
+    }
+}
+
+nesnd_native_khanate_living_standard = {
+    value = 0
+    every_scope_pop = {
+        limit = { culture = { nesnd_native_khanate_target_culture = yes } }
+        add = { value = standard_of_living multiply = total_size }
+    }
+    divide = { value = nesnd_native_khanate_population min = 1 }
+}
+
+# Pops of a primary culture are no longer slighted (8.4: Mongols after the five peoples button).
+nesnd_native_khanate_acceptance_gap = {
+    value = 0
+    every_scope_pop = {
+        limit = {
+            culture = { nesnd_native_khanate_target_culture = yes }
+            pop_has_primary_culture = no
+        }
+        add = { value = pop_acceptance subtract = acceptance_status_3 multiply = total_size }
+    }
+}
+
+nesnd_native_khanate_radical_gap = {
+    value = 0
+    every_scope_pop = {
+        limit = { culture = { nesnd_native_khanate_target_culture = yes } }
+        add = { value = pop_radical_fraction subtract = 0.15 multiply = total_size }
+    }
+}
+
+# 8.2 拉科塔 -------------------------------------------------------------------
+
+# 蒙古人口（含家属）。作用域：国家或州。
+nesnd_lakota_mongol_population = {
+	value = 0
+	every_scope_pop = {
+		limit = { has_pop_culture = mongol }
+		add = total_size
+	}
+}
+
+# 蒙古人占全国人口的比例。作用域：国家。
+nesnd_lakota_mongol_share = {
+	value = nesnd_lakota_mongol_population
+	divide = { value = total_population min = 1 }
+}
+
+# 蒙古人平均生活水平减去达科他人（含苏）平均生活水平，按人口加权。作用域：国家。
+nesnd_lakota_sol_gap = {
+	value = 0
+	every_scope_pop = {
+		limit = { has_pop_culture = mongol }
+		add = { value = standard_of_living multiply = total_size }
+	}
+	divide = { value = nesnd_lakota_mongol_population min = 1 }
+	subtract = nesnd_lakota_dakota_sol
+}
+
+nesnd_lakota_dakota_population = {
+	value = 0
+	every_scope_pop = {
+		limit = { OR = { has_pop_culture = dakota has_pop_culture = siouan } }
+		add = total_size
+	}
+}
+
+nesnd_lakota_dakota_sol = {
+	value = 0
+	every_scope_pop = {
+		limit = { OR = { has_pop_culture = dakota has_pop_culture = siouan } }
+		add = { value = standard_of_living multiply = total_size }
+	}
+	divide = { value = nesnd_lakota_dakota_population min = 1 }
+}
+
+# 「草原的牧场」：矿与林场合计等级（原版 00_decree.txt:1993 的 is_building_group 写法）。作用域：国家。
+nesnd_lakota_extraction_levels = {
+	value = 0
+	every_scope_building = {
+		limit = {
+			OR = {
+				is_building_group = bg_mining
+				is_building_group = bg_logging
+			}
+		}
+		add = level
+	}
+}
+
+# 「新大陆的汗国」：本国在别国的建筑等级（下限估计）。每座本国持有至少 1 级的外国建筑记 1，
+# 至少 5 级再记 4，至少 10 级再记 5（levels_owned_by_country，docs/triggers.log:10402）。作用域：国家。
+nesnd_lakota_foreign_levels = {
+	value = 0
+	every_country = {
+		limit = { NOT = { this = root } }
+		every_scope_building = {
+			limit = { levels_owned_by_country = { target = root value >= 1 } }
+			add = 1
+			if = {
+				limit = { levels_owned_by_country = { target = root value >= 5 } }
+				add = 4
+			}
+			if = {
+				limit = { levels_owned_by_country = { target = root value >= 10 } }
+				add = 5
+			}
+		}
+	}
+}
+
+# ==== 南美：nesnd_colombia ====
+# 哥伦比亚（美洲第 9 批）。作用域：哥伦比亚。
+
+# 新军的目标：开启时的营数再加 10。
+nesnd_clm_army_goal = {
+	value = var:nesnd_clm_army_base
+	add = 10
+}
+
+# 原版大哥伦比亚八州里本国（含附属）全境占有的州数。
+nesnd_clm_gco_regions_held = {
+	value = 0
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_CUNDINAMARCA } } add = 1 }
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_ECUADOR } } add = 1 }
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_MIRANDA } } add = 1 }
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_ANTIOQUIA } } add = 1 }
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_GUAVIARE } } add = 1 }
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_BOLIVAR } } add = 1 }
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_ZULIA } } add = 1 }
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_CAUCA } } add = 1 }
+}
+
+# 故土五州里，本国持有宣称、仍有一部分在印加或三藩手里的州数（战后热情每州每年 +2）。
+nesnd_clm_claimed_inca_regions = {
+	value = 0
+	if = { limit = { s:STATE_ECUADOR = { nesnd_clm_region_claimed_inca_side = yes } } add = 1 }
+	if = { limit = { s:STATE_CAUCA = { nesnd_clm_region_claimed_inca_side = yes } } add = 1 }
+	if = { limit = { s:STATE_GUAVIARE = { nesnd_clm_region_claimed_inca_side = yes } } add = 1 }
+	if = { limit = { s:STATE_PASTAZA = { nesnd_clm_region_claimed_inca_side = yes } } add = 1 }
+	if = { limit = { s:STATE_PANAMA = { nesnd_clm_region_claimed_inca_side = yes } } add = 1 }
+}
+
+# 故土五州里还没收复的州数（战后热情每州每年 −2）。
+nesnd_clm_unrecovered_regions = {
+	value = 5
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_ECUADOR } } subtract = 1 }
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_CAUCA } } subtract = 1 }
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_GUAVIARE } } subtract = 1 }
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_PASTAZA } } subtract = 1 }
+	if = { limit = { nesnd_clm_holds_region = { REGION = STATE_PANAMA } } subtract = 1 }
+}
+
+# ==== 南美：nesnd_la_plata ====
+# 拉普拉塔（美洲第 9 批）。建筑级数逐座相加照原版 script_values/je_values.txt:77-81 与第 8 批 nesnd_andean_mine_levels。
+
+# 布宜诺斯艾利斯（本国所占部分）的港口级数。作用域：拉普拉塔。
+nesnd_la_plata_ba_port_levels = {
+	value = 0
+	every_scope_state = {
+		limit = { state_region = s:STATE_BUENOS_AIRES }
+		every_scope_building = {
+			limit = { is_building_type = building_port }
+			add = this.level
+		}
+	}
+}
+
+nesnd_la_plata_port_goal = {
+	value = var:nesnd_la_plata_port_base
+	add = 3
+}
+
+# 陆军营数目标：开启时的营数再加 10。
+nesnd_la_plata_army_goal = {
+	value = var:nesnd_la_plata_army_base
+	add = 10
+}
+
+# 内陆（不临海）各州的牧场级数。
+nesnd_la_plata_inland_ranch_levels = {
+	value = 0
+	every_scope_state = {
+		limit = { is_coastal = no }
+		every_scope_building = {
+			limit = { is_building_type = building_livestock_ranch }
+			add = this.level
+		}
+	}
+}
+
+nesnd_la_plata_inland_ranch_goal = {
+	value = var:nesnd_la_plata_inland_ranch_base
+	add = 10
+}
+
+# 潘帕的出口：本国各州牧场与种植园合计级数。
+nesnd_la_plata_farm_levels = {
+	value = 0
+	every_scope_state = {
+		every_scope_building = {
+			limit = {
+				OR = {
+					is_building_type = building_livestock_ranch
+					is_building_group = bg_plantations
+				}
+			}
+			add = this.level
+		}
+	}
+}
+
+nesnd_la_plata_farm_goal = {
+	value = var:nesnd_la_plata_farm_base
+	add = 20
+}
+
+# 潘帕的出口：本国各州食品厂合计级数。
+nesnd_la_plata_food_levels = {
+	value = 0
+	every_scope_state = {
+		every_scope_building = {
+			limit = { is_building_type = building_food_industry }
+			add = this.level
+		}
+	}
+}
+
+nesnd_la_plata_food_goal = {
+	value = var:nesnd_la_plata_food_base
+	add = 10
+}
+
+# ==== 南美：nesnd_inca_economy ====
+# 印加经济与资源（美洲第 8 批）。
+# 已发现储量用 num_potential_resources（docs/triggers.log:11039；原版取值写法 ai_strategies/00_default_strategy.txt:1870）。
+# 建筑级数逐座相加照原版 script_values/je_values.txt:77-81。
+
+# 一个州区的铜、硫已发现储量合计。作用域：state_region。
+nesnd_andean_region_ore_found = {
+	value = 0
+	every_scope_state = {
+		add = "num_potential_resources(bt:building_copper_mine)"
+		add = "num_potential_resources(bt:building_sulfur_mine)"
+	}
+}
+
+# 勘探子日志的目标：开启时记下的基数再加 20 级。作用域：state_region。
+nesnd_andean_region_ore_goal = {
+	value = var:nesnd_andean_veins_base
+	add = 20
+}
+
+# 阿雷基帕、塔拉帕卡、安托法加斯塔、卡哈马卡四州里已达到勘探目标的州数。作用域：印加。
+nesnd_andean_prospected_regions = {
+	value = 0
+	if = {
+		limit = {
+			s:STATE_AREQUIPA = {
+				has_variable = nesnd_andean_veins_base
+				nesnd_andean_region_ore_found >= nesnd_andean_region_ore_goal
+			}
+		}
+		add = 1
+	}
+	if = {
+		limit = {
+			s:STATE_TARAPACA = {
+				has_variable = nesnd_andean_veins_base
+				nesnd_andean_region_ore_found >= nesnd_andean_region_ore_goal
+			}
+		}
+		add = 1
+	}
+	if = {
+		limit = {
+			s:STATE_ANTOFAGASTA = {
+				has_variable = nesnd_andean_veins_base
+				nesnd_andean_region_ore_found >= nesnd_andean_region_ore_goal
+			}
+		}
+		add = 1
+	}
+	if = {
+		limit = {
+			s:STATE_CAJAMARCA = {
+				has_variable = nesnd_andean_veins_base
+				nesnd_andean_region_ore_found >= nesnd_andean_region_ore_goal
+			}
+		}
+		add = 1
+	}
+}
+
+# 本国在上述四州的采矿建筑合计级数，不问谁持有。作用域：印加。
+nesnd_andean_mine_levels = {
+	value = 0
+	every_scope_state = {
+		limit = { nesnd_andean_veins_region = yes }
+		every_scope_building = {
+			limit = { is_building_group = bg_mining }
+			add = this.level
+		}
+	}
+}
+
+# 开矿子日志的目标：开启时的基数再加 30 级。作用域：印加。
+nesnd_andean_mine_goal = {
+	value = var:nesnd_inca_veins_mine_base
+	add = 30
+}
+
+# 勘探安第斯：每次花费，GDP 的 2.5%，至少 3000（照源目录 nesnd_sha_medium_cost）。
+nesnd_andean_prospect_cost = {
+	value = gdp
+	multiply = 0.025
+	min = 3000
+}
+
+nesnd_andean_prospect_charge = {
+	value = nesnd_andean_prospect_cost
+	multiply = -1
+}
+
+# 一州尚未探明的铜：州区总储量（map_data/state_regions/07_south_america.txt 已发现加未发现）减去已发现。作用域：state。
+nesnd_andean_copper_left = {
+	value = 0
+	if = {
+		limit = { state_region = s:STATE_ANTOFAGASTA }
+		add = 555
+	}
+	else_if = {
+		limit = { state_region = s:STATE_TARAPACA }
+		add = 417
+	}
+	else_if = {
+		limit = { state_region = s:STATE_AREQUIPA }
+		add = 392
+	}
+	else_if = {
+		limit = { state_region = s:STATE_CAJAMARCA }
+		add = 388
+	}
+	subtract = "num_potential_resources(bt:building_copper_mine)"
+	min = 0
+}
+
+# 一州尚未探明的硫，算法同上。作用域：state。
+nesnd_andean_sulfur_left = {
+	value = 0
+	if = {
+		limit = { state_region = s:STATE_ANTOFAGASTA }
+		add = 442
+	}
+	else_if = {
+		limit = { state_region = s:STATE_TARAPACA }
+		add = 92
+	}
+	else_if = {
+		limit = { state_region = s:STATE_AREQUIPA }
+		add = 440
+	}
+	subtract = "num_potential_resources(bt:building_sulfur_mine)"
+	min = 0
+}
+
+nesnd_andean_ore_left = {
+	value = nesnd_andean_copper_left
+	add = nesnd_andean_sulfur_left
+}
+
+# 安托法加斯塔、塔拉帕卡两州的铜、硫已发现储量合计。作用域任意。
+nesnd_atacama_ore_found = {
+	value = 0
+	s:STATE_ANTOFAGASTA = {
+		every_scope_state = {
+			add = "num_potential_resources(bt:building_copper_mine)"
+			add = "num_potential_resources(bt:building_sulfur_mine)"
+		}
+	}
+	s:STATE_TARAPACA = {
+		every_scope_state = {
+			add = "num_potential_resources(bt:building_copper_mine)"
+			add = "num_potential_resources(bt:building_sulfur_mine)"
+		}
+	}
+}
+
+# 阿塔卡马的矿权：第一次有国家开「印加的邻邦」时记下的基数再加 10 级。
+nesnd_atacama_ore_goal = {
+	value = global_var:nesnd_atacama_ore_base
+	add = 10
+}
+
+# ==== 南美：nesnd_inca_unification ====
+# 印加统一线（美洲第 11 批）。建筑级数逐座相加照第 8 批 nesnd_andean_mine_levels 与原版 script_values/je_values.txt:77-81。
+
+# 南方的门户：本国在阿雷基帕、塔拉帕卡、安托法加斯塔三州的兵营合计。作用域：印加。
+nesnd_inca_gate_barracks_levels = {
+	value = 0
+	every_scope_state = {
+		limit = { nesnd_southern_gate_state = yes }
+		every_scope_building = {
+			limit = { is_building_type = building_barracks }
+			add = this.level
+		}
+	}
+}
+
+# 兵营目标：开启时的基数再加 5 级；统帅得立（继承危机结局 2）时降一档，只加 3 级。
+nesnd_inca_gate_barracks_goal = {
+	value = var:nesnd_inca_gate_barracks_base
+	if = {
+		limit = {
+			has_global_variable = nesnd_inca_succession_winner
+			global_var:nesnd_inca_succession_winner = 2
+		}
+		add = 3
+	}
+	else = {
+		add = 5
+	}
+}
+
+# 安第斯的军团：营数目标，开启时的营数再加 10。
+nesnd_inca_legion_army_goal = {
+	value = var:nesnd_inca_legion_army_base
+	add = 10
+}
+
+# 拉普拉塔加上它的附属国的营数。
+nesnd_la_plata_bloc_army = {
+	value = 0
+	c:ARG ?= {
+		add = army_size
+		every_subject_or_below = {
+			add = army_size
+		}
+	}
+}
+
+# 林地的橡胶：林地藩的橡胶园级数。
+nesnd_fq_amz_rubber_levels = {
+	value = 0
+	c:AMZ ?= {
+		every_scope_state = {
+			every_scope_building = {
+				limit = { is_building_type = building_rubber_plantation }
+				add = this.level
+			}
+		}
+	}
+}
+
+nesnd_fq_amz_rubber_goal = {
+	value = var:nesnd_fq_amz_rubber_base
+	add = 5
+}
+
+# 册封与互市：还在的三藩每周收入合计。
+nesnd_fq_tributary_income = {
+	value = 0
+	c:ECU ?= { add = income }
+	c:CQ1 ?= { add = income }
+	c:AMZ ?= { add = income }
+}
+
+# 收入目标：开启时的基数多四分之一。
+nesnd_fq_tributary_income_goal = {
+	value = var:nesnd_fq_tributary_income_base
+	multiply = 1.25
+}
+
+# 四方之地：选了「攻打」的第三国，每个每月 −0.5。
+nesnd_fq_containment_pressure = {
+	value = 0
+	every_country = {
+		limit = { has_variable = nesnd_contain_inca_attack }
+		add = -0.5
+	}
+}
+
+# 四方之地：独立倾向不低于 50 的藩，每个每月 −0.5。作用域：印加。
+nesnd_fq_restless_pressure = {
+	value = 0
+	every_subject_or_below = {
+		limit = {
+			OR = {
+				c:ECU ?= this was_formed_from = ECU
+				c:CQ1 ?= this was_formed_from = CQ1
+				c:AMZ ?= this was_formed_from = AMZ
+			}
+			liberty_desire >= 50
+		}
+		add = -0.5
+	}
+}
+
+# 四方之地：有革命的藩，每个每月 −1。作用域：印加。
+nesnd_fq_revolution_pressure = {
+	value = 0
+	every_subject_or_below = {
+		limit = {
+			OR = {
+				c:ECU ?= this was_formed_from = ECU
+				c:CQ1 ?= this was_formed_from = CQ1
+				c:AMZ ?= this was_formed_from = AMZ
+			}
+			has_revolution = yes
+		}
+		add = -1
+	}
+}
+
+# ==== 南美：nesnd_three_years_war ====
+# 三年战争一套（美洲第 7 批）。
+
+# 战局：全局变量是唯一的值（别国要读、战后要读），战局条每月照它同步。
+nesnd_three_years_war_score = {
+	value = 0
+	if = {
+		limit = { has_global_variable = nesnd_three_years_war_score }
+		value = global_var:nesnd_three_years_war_score
+	}
+}
+
+# 战局每满 10 点的档数：印加一侧、共和国一侧。
+nesnd_three_years_war_inca_tens = {
+	value = nesnd_three_years_war_score
+	divide = 10
+	floor = yes
+	min = 0
+}
+nesnd_three_years_war_republic_tens = {
+	value = nesnd_three_years_war_score
+	multiply = -1
+	divide = 10
+	floor = yes
+	min = 0
+}
+
+# 伤亡档数（每满 1 万人一档）。调用前在国家作用域存 scope:nesnd_tyw_war。印加一档在印加作用域调用。
+nesnd_tyw_inca_casualty_tiers = {
+	value = "scope:nesnd_tyw_war.num_country_casualties(root)"
+	divide = 10000
+	floor = yes
+}
+nesnd_tyw_republic_casualty_tiers = {
+	value = "scope:nesnd_tyw_war.num_country_casualties(c:ARG)"
+	if = {
+		limit = { exists = c:CHL }
+		add = "scope:nesnd_tyw_war.num_country_casualties(c:CHL)"
+	}
+	if = {
+		limit = { exists = c:URU }
+		add = "scope:nesnd_tyw_war.num_country_casualties(c:URU)"
+	}
+	divide = 10000
+	floor = yes
+}
+
+# 尤潘基的安危：国内各项每项每月的扣分，警察 4 级以上减半。
+nesnd_yupanqui_domestic_step = {
+	value = -0.2
+	if = {
+		limit = { nesnd_yupanqui_police_halves = yes }
+		multiply = 0.5
+	}
+}
+
+# 拉普拉塔一方（本国及附属国）被印加占着的州数。
+nesnd_resist_inca_occupied_states = {
+	value = 0
+	every_scope_state = {
+		limit = { controller ?= { nesnd_is_inca = yes } }
+		add = 1
+	}
+	every_subject_or_below = {
+		every_scope_state = {
+			limit = { controller ?= { nesnd_is_inca = yes } }
+			add = 1
+		}
+	}
+}
+
+# 继承危机三位候选人的支持（国家作用域读本国日志的条）。
+nesnd_inca_support_heir = {
+	value = 0
+	if = {
+		limit = { has_journal_entry = nesnd_inca_succession }
+		value = "je:nesnd_inca_succession.scripted_bar_progress(nesnd_inca_succession_heir_bar)"
+	}
+}
+nesnd_inca_support_general = {
+	value = 0
+	if = {
+		limit = { has_journal_entry = nesnd_inca_succession }
+		value = "je:nesnd_inca_succession.scripted_bar_progress(nesnd_inca_succession_general_bar)"
+	}
+}
+nesnd_inca_support_noble = {
+	value = 0
+	if = {
+		limit = { has_journal_entry = nesnd_inca_succession }
+		value = "je:nesnd_inca_succession.scripted_bar_progress(nesnd_inca_succession_noble_bar)"
+	}
+}
+
+# 某人领先另两人中较高者的差值。
+nesnd_inca_heir_margin = {
+	value = nesnd_inca_support_heir
+	if = {
+		limit = { nesnd_inca_support_general >= nesnd_inca_support_noble }
+		subtract = nesnd_inca_support_general
+	}
+	else = { subtract = nesnd_inca_support_noble }
+}
+nesnd_inca_general_margin = {
+	value = nesnd_inca_support_general
+	if = {
+		limit = { nesnd_inca_support_heir >= nesnd_inca_support_noble }
+		subtract = nesnd_inca_support_heir
+	}
+	else = { subtract = nesnd_inca_support_noble }
+}
+nesnd_inca_noble_margin = {
+	value = nesnd_inca_support_noble
+	if = {
+		limit = { nesnd_inca_support_heir >= nesnd_inca_support_general }
+		subtract = nesnd_inca_support_heir
+	}
+	else = { subtract = nesnd_inca_support_general }
+}
+
+# ==== 南美：nesnd_far_east_bank ====
+# 极东银行（美洲第 10 批）。数值默认见设计稿第五节，试玩后调。
+
+# 开设时的银行本金与印加持股。
+nesnd_feb_opening_capital = 500000
+nesnd_feb_inca_opening_stake = 300000
+
+# 本国这一年的 GDP 增长率（国家作用域，调用处已判去年记下的 GDP 大于 0）。
+nesnd_feb_country_growth = {
+	value = gdp
+	subtract = var:nesnd_feb_gdp_last
+	divide = var:nesnd_feb_gdp_last
+}
+
+# 每年核算时总金额、本金、各国持股共同乘的系数。
+nesnd_feb_growth_factor = {
+	value = 1
+	add = global_var:nesnd_feb_growth
+}
+
+# 分红：本国持股的 0.5%。
+nesnd_feb_dividend_value = {
+	value = var:nesnd_feb_stake
+	multiply = 0.005
+}
+
+# 卖出本国持股的一部分。
+nesnd_feb_sell_5 = {
+	value = var:nesnd_feb_stake
+	multiply = 0.05
+}
+nesnd_feb_sell_15 = {
+	value = var:nesnd_feb_stake
+	multiply = 0.15
+}
+nesnd_feb_sell_30 = {
+	value = var:nesnd_feb_stake
+	multiply = 0.3
+}
+nesnd_feb_sell_75 = {
+	value = var:nesnd_feb_stake
+	multiply = 0.75
+}
+nesnd_feb_sell_100 = {
+	value = var:nesnd_feb_stake
+}
+
+# 救市成功拿回的钱：持股国拿回本国持股的 50%，银行主人拿回垮台前总金额的 50%。
+nesnd_feb_bailout_refund = {
+	value = var:nesnd_feb_lost_stake
+	multiply = 0.5
+}
+nesnd_feb_owner_bailout_refund = {
+	value = var:nesnd_feb_lost_total
+	multiply = 0.5
+}

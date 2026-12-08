@@ -1,0 +1,2887 @@
+﻿# 美洲项目（2026-12-07 起）的脚本效果，照原版同一文件夹按内容包归一个文件；各段标原主题。
+
+# ==== 北美：nesnd_north_america ====
+# 北美往来与新大陆之争、加拿大的疆界（美洲第 12 批，设计稿四.5、四.10.6–10.7）。
+# 紧张度一律经第 1 批 nesnd_america_change_tension（东洲对美国一个方向）读写。
+
+# ---------- 北美睦邻 ----------
+
+# 睦邻条的唯一写入者：全局 nesnd_america_good_neighbour_score，夹在 0 到 100。日志每月照它同步条。
+nesnd_america_good_neighbour_shift = {
+	if = {
+		limit = { has_global_variable = nesnd_america_good_neighbour_score }
+		change_global_variable = { name = nesnd_america_good_neighbour_score add = $AMOUNT$ }
+		clamp_global_variable = { name = nesnd_america_good_neighbour_score min = 0 max = 100 }
+	}
+}
+
+nesnd_america_good_neighbour_open = {
+	set_global_variable = nesnd_america_good_neighbour_active
+	set_global_variable = { name = nesnd_america_good_neighbour_score value = 30 }
+}
+
+# 每月：紧张度的推动（设计稿四.5「紧张度」），睦邻条，读入别处记下的 pending，再给两国各掷一次事件。
+nesnd_america_good_neighbour_monthly = {
+	if = {
+		limit = { nesnd_america_pair_exists = yes }
+		if = {
+			limit = { c:HUS = { "relations(c:USA)" <= relations_threshold:poor } }
+			nesnd_america_change_tension = { AMOUNT = 0.5 }
+		}
+		else_if = {
+			limit = { nesnd_america_relations_at_least = { VALUE = relations_threshold:cordial } }
+			nesnd_america_change_tension = { AMOUNT = -0.3 }
+		}
+		if = {
+			limit = { c:USA = { any_scope_state = { has_claim_by = c:HUS } } }
+			nesnd_america_change_tension = { AMOUNT = 0.3 }
+		}
+		if = {
+			limit = { c:HUS = { any_scope_state = { has_claim_by = c:USA } } }
+			nesnd_america_change_tension = { AMOUNT = 0.3 }
+		}
+		if = {
+			limit = { nesnd_america_pair_at_war = yes }
+			nesnd_america_change_tension = { AMOUNT = 2 }
+		}
+
+		if = {
+			limit = {
+				nesnd_america_tension < 25
+				nesnd_america_relations_at_least = { VALUE = relations_threshold:cordial }
+			}
+			nesnd_america_good_neighbour_shift = { AMOUNT = 1 }
+		}
+		else_if = {
+			limit = { nesnd_america_tension >= 50 }
+			nesnd_america_good_neighbour_shift = { AMOUNT = -1 }
+		}
+	}
+	# 第 6 批划界协定在睦邻进行时记下的 +15：读入一次就清掉。
+	if = {
+		limit = { has_global_variable = nesnd_america_good_neighbour_pending }
+		nesnd_america_good_neighbour_shift = { AMOUNT = global_var:nesnd_america_good_neighbour_pending }
+		remove_global_variable = nesnd_america_good_neighbour_pending
+	}
+	scope:journal_entry ?= {
+		set_bar_progress = { name = nesnd_america_good_neighbour_bar value = global_var:nesnd_america_good_neighbour_score }
+	}
+	if = {
+		limit = { nesnd_america_pair_exists = yes }
+		c:HUS = { nesnd_america_good_neighbour_roll = yes }
+		c:USA = { nesnd_america_good_neighbour_roll = yes }
+	}
+}
+
+# 每国每月 1/12（设计稿第五节）。紧张度低于 25 发修好事件，50 以上发争执事件，其间不发。作用域：东洲或美国。
+nesnd_america_good_neighbour_roll = {
+	random_list = {
+		1 = {
+			if = {
+				limit = { nesnd_america_tension < 25 }
+				random_list = {
+					1 = { trigger_event = { id = nesnd_north_america.1 popup = yes } }
+					1 = { trigger_event = { id = nesnd_north_america.2 popup = yes } }
+					1 = { trigger_event = { id = nesnd_north_america.3 popup = yes } }
+				}
+			}
+			else_if = {
+				limit = { nesnd_america_tension >= 50 }
+				random_list = {
+					1 = { trigger_event = { id = nesnd_north_america.4 popup = yes } }
+					1 = { trigger_event = { id = nesnd_north_america.5 popup = yes } }
+					1 = { trigger_event = { id = nesnd_north_america.6 popup = yes } }
+				}
+			}
+		}
+		11 = {}
+	}
+}
+
+nesnd_america_good_neighbour_close = {
+	remove_global_variable = nesnd_america_good_neighbour_active
+	remove_global_variable = nesnd_america_good_neighbour_pending
+	remove_global_variable = nesnd_america_good_neighbour_score
+}
+
+nesnd_america_good_neighbour_complete = {
+	create_treaty = {
+		first_country = c:HUS
+		second_country = c:USA
+		is_draft = no
+		binding_period = { years = 10 }
+		articles_to_create = {
+			{
+				article = foreign_investment_rights
+				source_country = c:HUS
+				target_country = c:USA
+			}
+			{
+				article = foreign_investment_rights
+				source_country = c:USA
+				target_country = c:HUS
+			}
+		}
+	}
+	c:HUS = {
+		create_bidirectional_truce = { country = c:USA months = 120 }
+		add_modifier = { name = nesnd_america_good_neighbour years = 20 }
+	}
+	c:USA = {
+		add_modifier = { name = nesnd_america_good_neighbour years = 20 }
+	}
+	set_global_variable = nesnd_america_good_neighbour_done
+	nesnd_america_good_neighbour_close = yes
+}
+
+nesnd_america_good_neighbour_fail = {
+	c:USA = {
+		ordered_scope_state = {
+			limit = {
+				any_neighbouring_state = { OR = { owner ?= c:HUS owner ?= { was_formed_from = HUS } } }
+				NOT = { has_claim_by = c:HUS }
+			}
+			order_by = state_population
+			max = 3
+			check_range_bounds = no
+			state_region = { add_claim = c:HUS }
+		}
+	}
+	c:HUS = {
+		ordered_scope_state = {
+			limit = {
+				any_neighbouring_state = { OR = { owner ?= c:USA owner ?= { was_formed_from = USA } } }
+				NOT = { has_claim_by = c:USA }
+			}
+			order_by = state_population
+			max = 3
+			check_range_bounds = no
+			state_region = { add_claim = c:USA }
+		}
+	}
+	nesnd_america_change_tension = { AMOUNT = 20 }
+	c:HUS = { nesnd_settlement_race_record_contest_result = { AMOUNT = 5 } }
+	c:USA = { nesnd_settlement_race_record_contest_result = { AMOUNT = 5 } }
+	set_global_variable = nesnd_america_good_neighbour_failed
+	nesnd_america_good_neighbour_close = yes
+}
+
+# 按钮：撤回宣称、边境会商。作用域：按的那一国；PARTNER 是另一国。
+nesnd_america_withdraw_claims = {
+	$PARTNER$ = {
+		every_scope_state = {
+			limit = { has_claim_by = root }
+			state_region = { remove_claim = root }
+		}
+	}
+	change_relations = { country = $PARTNER$ value = 15 }
+	nesnd_america_change_tension = { AMOUNT = -10 }
+	nesnd_america_good_neighbour_shift = { AMOUNT = 10 }
+	set_variable = { name = nesnd_america_withdraw_cooldown months = 24 }
+}
+
+nesnd_america_border_talks = {
+	change_relations = { country = $PARTNER$ value = 10 }
+	nesnd_america_change_tension = { AMOUNT = -5 }
+	set_variable = { name = nesnd_america_talks_cooldown months = 12 }
+}
+
+# 争执事件「据理力争」：对另一国一个与本国接壤、本国尚无宣称的州加宣称。作用域：本国。
+nesnd_america_press_claim = {
+	$PARTNER$ = {
+		random_scope_state = {
+			limit = {
+				any_neighbouring_state = { owner = root }
+				NOT = { has_claim_by = root }
+			}
+			state_region = { add_claim = root }
+		}
+	}
+	nesnd_america_change_tension = { AMOUNT = 5 }
+}
+
+# ---------- 北美石油战争 ----------
+
+# 战局的唯一写入者：全局 nesnd_oil_war_score，−100 到 +100，正数向东洲。
+nesnd_oil_war_shift = {
+	if = {
+		limit = { has_global_variable = nesnd_oil_war_score }
+		change_global_variable = { name = nesnd_oil_war_score add = $AMOUNT$ }
+		clamp_global_variable = { name = nesnd_oil_war_score min = -100 max = 100 }
+	}
+}
+
+# 东洲以分离一方加入美国内战（设计稿四.5「开局一组四」，写法照第 9 批巴西「出兵相助」）。作用域：东洲。
+nesnd_oil_war_intervene = {
+	random_country = {
+		limit = {
+			is_secessionist = yes
+			civil_war_origin_country ?= c:USA
+			has_war_with = c:USA
+		}
+		save_scope_as = nesnd_oil_war_rebels
+	}
+	if = {
+		limit = { exists = scope:nesnd_oil_war_rebels }
+		c:USA = {
+			random_scope_war = {
+				limit = { is_war_participant = scope:nesnd_oil_war_rebels }
+				save_scope_as = nesnd_oil_war_war
+			}
+		}
+		scope:nesnd_oil_war_war ?= {
+			join_war = { target = root side = scope:nesnd_oil_war_rebels }
+		}
+	}
+	# 引擎可能拒绝参战：只有确已与美国交战才开日志、加目标。
+	if = {
+		limit = { has_war_with = c:USA }
+		c:USA = {
+			every_scope_state = {
+				limit = { has_claim_by = root }
+				save_scope_as = nesnd_oil_war_goal_state
+				scope:nesnd_oil_war_war ?= {
+					diplomatic_play ?= {
+						add_war_goal = {
+							holder = root
+							type = return_state
+							target_state = scope:nesnd_oil_war_goal_state
+						}
+					}
+				}
+				clear_saved_scope = nesnd_oil_war_goal_state
+			}
+		}
+		set_global_variable = nesnd_america_oil_war_started
+		set_global_variable = nesnd_oil_war_running
+		set_global_variable = { name = nesnd_oil_war_score value = 0 }
+		nesnd_oil_war_record_regions = yes
+		nesnd_america_change_tension = { AMOUNT = 25 }
+		add_contextless_journal_entry = nesnd_america_oil_war
+	}
+}
+
+# 参战时两国各在哪些州区有州，战后据此判「失地」。
+nesnd_oil_war_record_regions = {
+	clear_global_variable_list = nesnd_oil_war_hus_regions
+	clear_global_variable_list = nesnd_oil_war_usa_regions
+	c:HUS = {
+		every_scope_state = {
+			state_region = {
+				if = {
+					limit = { NOT = { is_target_in_global_variable_list = { name = nesnd_oil_war_hus_regions target = this } } }
+					add_to_global_variable_list = { name = nesnd_oil_war_hus_regions target = this }
+				}
+			}
+		}
+	}
+	c:USA = {
+		every_scope_state = {
+			state_region = {
+				if = {
+					limit = { NOT = { is_target_in_global_variable_list = { name = nesnd_oil_war_usa_regions target = this } } }
+					add_to_global_variable_list = { name = nesnd_oil_war_usa_regions target = this }
+				}
+			}
+		}
+	}
+}
+
+# 战局：东洲对美国每月看占领（同第 7 批三年战争）。
+nesnd_oil_war_monthly = {
+	if = {
+		limit = { nesnd_america_pair_at_war = yes }
+		if = {
+			limit = { c:USA = { enemy_occupation > 0.2 } }
+			nesnd_oil_war_shift = { AMOUNT = 2 }
+		}
+		if = {
+			limit = { c:HUS = { enemy_occupation > 0.2 } }
+			nesnd_oil_war_shift = { AMOUNT = -2 }
+		}
+	}
+	scope:journal_entry ?= {
+		set_bar_progress = { name = nesnd_oil_war_bar value = global_var:nesnd_oil_war_score }
+	}
+}
+
+nesnd_oil_war_close = {
+	set_global_variable = { name = nesnd_oil_war_result value = $RESULT$ }
+	remove_global_variable = nesnd_oil_war_running
+}
+
+# 誓复失地：参战时本国有州、对方原本没有州，如今对方有州的州区，给本国宣称。
+nesnd_oil_war_claim_lost_land = {
+	every_in_global_list = {
+		variable = $LOSER_LIST$
+		limit = {
+			any_scope_state = { owner = $WINNER$ }
+			NOT = { is_target_in_global_variable_list = { name = $WINNER_LIST$ target = this } }
+		}
+		add_claim = $LOSER$
+	}
+}
+
+# 奥马哈条约：两国各答一次，都答「划界休兵」才划界，否则按来日再战。
+nesnd_oil_war_omaha_try_resolve = {
+	if = {
+		limit = {
+			has_global_variable = nesnd_oil_war_omaha_pending
+			OR = {
+				has_global_variable = nesnd_oil_war_omaha_hus_answered
+				NOT = { c:HUS ?= { is_country_alive = yes } }
+			}
+			OR = {
+				has_global_variable = nesnd_oil_war_omaha_usa_answered
+				NOT = { c:USA ?= { is_country_alive = yes } }
+			}
+		}
+		remove_global_variable = nesnd_oil_war_omaha_pending
+		if = {
+			limit = {
+				has_global_variable = nesnd_oil_war_omaha_hus_peace
+				has_global_variable = nesnd_oil_war_omaha_usa_peace
+				nesnd_america_pair_exists = yes
+			}
+			nesnd_oil_war_omaha_peace = yes
+			c:HUS = { trigger_event = { id = nesnd_north_america.12 popup = yes } }
+			c:USA = { trigger_event = { id = nesnd_north_america.12 popup = yes } }
+		}
+		else = {
+			nesnd_america_change_tension = { AMOUNT = 10 }
+			c:HUS ?= { trigger_event = { id = nesnd_north_america.13 popup = yes } }
+			c:USA ?= { trigger_event = { id = nesnd_north_america.13 popup = yes } }
+		}
+		remove_global_variable = nesnd_oil_war_omaha_hus_answered
+		remove_global_variable = nesnd_oil_war_omaha_usa_answered
+		remove_global_variable = nesnd_oil_war_omaha_hus_peace
+		remove_global_variable = nesnd_oil_war_omaha_usa_peace
+	}
+}
+
+nesnd_oil_war_omaha_peace = {
+	c:USA = {
+		every_scope_state = {
+			limit = { has_claim_by = c:HUS }
+			state_region = { remove_claim = c:HUS }
+		}
+	}
+	c:HUS = {
+		every_scope_state = {
+			limit = { has_claim_by = c:USA }
+			state_region = { remove_claim = c:USA }
+		}
+		create_bidirectional_truce = { country = c:USA months = 240 }
+	}
+	nesnd_america_change_tension = { AMOUNT = -20 }
+	if = {
+		limit = { nesnd_america_good_neighbour_running = yes }
+		nesnd_america_good_neighbour_shift = { AMOUNT = 20 }
+	}
+}
+
+# ---------- 新大陆之争 ----------
+
+nesnd_nwc_open_contest = {
+	set_global_variable = nesnd_nwc_started
+	set_global_variable = nesnd_nwc_open
+	set_global_variable = { name = nesnd_nwc_hus_score value = 0 }
+	set_global_variable = { name = nesnd_nwc_usa_score value = 0 }
+	set_global_variable = { name = nesnd_nwc_brit_score value = 0 }
+	set_global_variable = { name = nesnd_nwc_mex_score value = 0 }
+	set_global_variable = { name = nesnd_nwc_lkt_score value = 0 }
+	set_global_variable = { name = nesnd_nwc_months value = 0 }
+	nesnd_nwc_update_sides = yes
+	nesnd_nwc_collect_credits = yes
+	nesnd_nwc_sync_bars = yes
+}
+
+# 英国一方的持条者：英国在加拿大联邦地区有附属国时是英国，否则是本地区拥有州最多的独立国。
+nesnd_nwc_update_brit_holder = {
+	remove_global_variable = nesnd_nwc_brit_holder
+	if = {
+		limit = { c:GBR ?= { nesnd_gbr_na_identity = yes } }
+		set_global_variable = { name = nesnd_nwc_brit_holder value = c:GBR }
+	}
+	else = {
+		ordered_country = {
+			limit = { nesnd_nwc_canada_independent = yes }
+			order_by = nesnd_nwc_canada_state_count
+			max = 1
+			check_range_bounds = no
+			set_global_variable = { name = nesnd_nwc_brit_holder value = this }
+		}
+	}
+}
+
+# 当前合格的各方，放进全局列表 nesnd_nwc_sides。
+nesnd_nwc_update_sides = {
+	nesnd_nwc_update_brit_holder = yes
+	clear_global_variable_list = nesnd_nwc_sides
+	c:HUS ?= {
+		if = {
+			limit = { nesnd_nwc_side_eligible = yes }
+			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
+		}
+	}
+	c:USA ?= {
+		if = {
+			limit = { nesnd_nwc_side_eligible = yes }
+			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
+		}
+	}
+	c:MEX ?= {
+		if = {
+			limit = { nesnd_nwc_side_eligible = yes }
+			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
+		}
+	}
+	# 第 13 批：拉科塔完成「诸部共主」且是列强时加入（设计稿四.8.2 目标五）。
+	c:LKT ?= {
+		if = {
+			limit = { nesnd_nwc_side_eligible = yes }
+			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
+		}
+	}
+	global_var:nesnd_nwc_brit_holder ?= {
+		if = {
+			limit = { nesnd_nwc_side_eligible = yes }
+			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
+		}
+	}
+}
+
+# 前批与英国各本留下的起点：读入一次就清掉或记下已读，不重复兑现。
+nesnd_nwc_collect_credits = {
+	c:HUS ?= {
+		if = {
+			limit = { has_variable = nesnd_america_contest_start_bonus }
+			change_global_variable = { name = nesnd_nwc_hus_score add = var:nesnd_america_contest_start_bonus }
+			remove_variable = nesnd_america_contest_start_bonus
+		}
+		if = {
+			limit = { has_variable = nesnd_hus_west_victory NOT = { has_global_variable = nesnd_nwc_credit_west } }
+			change_global_variable = { name = nesnd_nwc_hus_score add = 10 }
+			set_global_variable = nesnd_nwc_credit_west
+		}
+		if = {
+			limit = { has_variable = nesnd_hus_economic_miracle_done NOT = { has_global_variable = nesnd_nwc_credit_miracle } }
+			change_global_variable = { name = nesnd_nwc_hus_score add = 10 }
+			set_global_variable = nesnd_nwc_credit_miracle
+		}
+		if = {
+			limit = { has_variable = nesnd_hus_manufacturing_done NOT = { has_global_variable = nesnd_nwc_credit_manufacturing } }
+			change_global_variable = { name = nesnd_nwc_hus_score add = 10 }
+			set_global_variable = nesnd_nwc_credit_manufacturing
+		}
+	}
+	c:USA ?= {
+		if = {
+			limit = { has_variable = nesnd_america_contest_start_bonus }
+			change_global_variable = { name = nesnd_nwc_usa_score add = var:nesnd_america_contest_start_bonus }
+			remove_variable = nesnd_america_contest_start_bonus
+		}
+		if = {
+			limit = { has_variable = nesnd_usa_continental_completed NOT = { has_global_variable = nesnd_nwc_credit_continental } }
+			change_global_variable = { name = nesnd_nwc_usa_score add = 10 }
+			set_global_variable = nesnd_nwc_credit_continental
+		}
+	}
+	c:GBR ?= {
+		if = {
+			limit = { has_variable = nesnd_british_na_progress_credit }
+			change_global_variable = { name = nesnd_nwc_brit_score add = var:nesnd_british_na_progress_credit }
+			remove_variable = nesnd_british_na_progress_credit
+		}
+	}
+	c:CAN ?= {
+		if = {
+			limit = { has_variable = nesnd_british_na_progress_credit }
+			change_global_variable = { name = nesnd_nwc_brit_score add = var:nesnd_british_na_progress_credit }
+			remove_variable = nesnd_british_na_progress_credit
+		}
+	}
+	clamp_global_variable = { name = nesnd_nwc_hus_score min = 0 max = 100 }
+	clamp_global_variable = { name = nesnd_nwc_usa_score min = 0 max = 100 }
+	clamp_global_variable = { name = nesnd_nwc_brit_score min = 0 max = 100 }
+}
+
+# 一方的每月来源（设计稿四.5「每根条只算本方」）。作用域：该方国家；SCORE 是它的全局条值。
+nesnd_nwc_score_side = {
+	if = {
+		limit = { is_target_in_global_variable_list = { name = nesnd_nwc_sides target = this } }
+		save_scope_as = nesnd_nwc_side
+		if = {
+			limit = { nesnd_nwc_na_state_share >= 0.333 }
+			change_global_variable = { name = $SCORE$ add = 0.3 }
+		}
+		else_if = {
+			limit = { nesnd_nwc_na_state_share >= 0.2 }
+			change_global_variable = { name = $SCORE$ add = 0.15 }
+		}
+		if = {
+			limit = {
+				NOT = {
+					any_in_global_list = {
+						variable = nesnd_nwc_sides
+						NOT = { this = scope:nesnd_nwc_side }
+						gdp > scope:nesnd_nwc_side.gdp
+					}
+				}
+			}
+			change_global_variable = { name = $SCORE$ add = 0.2 }
+		}
+		if = {
+			limit = {
+				NOT = {
+					any_in_global_list = {
+						variable = nesnd_nwc_sides
+						NOT = { this = scope:nesnd_nwc_side }
+						army_power_projection > scope:nesnd_nwc_side.army_power_projection
+					}
+				}
+			}
+			change_global_variable = { name = $SCORE$ add = 0.2 }
+		}
+		if = {
+			limit = { leading_producer_of = g:oil }
+			change_global_variable = { name = $SCORE$ add = 0.2 }
+		}
+		if = {
+			limit = { nesnd_nwc_na_partners > 0 }
+			change_global_variable = {
+				name = $SCORE$
+				add = {
+					value = nesnd_nwc_na_partners
+					multiply = 0.05
+				}
+			}
+		}
+		clamp_global_variable = { name = $SCORE$ min = 0 max = 100 }
+		clear_saved_scope = nesnd_nwc_side
+	}
+}
+
+nesnd_nwc_sync_bars = {
+	scope:journal_entry ?= {
+		set_bar_progress = { name = nesnd_nwc_hus_bar value = global_var:nesnd_nwc_hus_score }
+		set_bar_progress = { name = nesnd_nwc_usa_bar value = global_var:nesnd_nwc_usa_score }
+		set_bar_progress = { name = nesnd_nwc_brit_bar value = global_var:nesnd_nwc_brit_score }
+		set_bar_progress = { name = nesnd_nwc_mex_bar value = global_var:nesnd_nwc_mex_score }
+		set_bar_progress = { name = nesnd_nwc_lkt_bar value = global_var:nesnd_nwc_lkt_score }
+	}
+}
+
+nesnd_nwc_monthly = {
+	# 第 13 批加的拉科塔条：本批之前已开争的存档没有这个变量，先补上。
+	if = {
+		limit = { NOT = { has_global_variable = nesnd_nwc_lkt_score } }
+		set_global_variable = { name = nesnd_nwc_lkt_score value = 0 }
+	}
+	nesnd_nwc_update_sides = yes
+	nesnd_nwc_collect_credits = yes
+	c:HUS ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_hus_score } }
+	c:USA ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_usa_score } }
+	c:MEX ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_mex_score } }
+	c:LKT ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_lkt_score } }
+	global_var:nesnd_nwc_brit_holder ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_brit_score } }
+	nesnd_nwc_sync_bars = yes
+
+	# 先满 100 的一方胜；满 30 年（360 个月）时条最高的一方胜。
+	change_global_variable = { name = nesnd_nwc_months add = 1 }
+	if = {
+		limit = {
+			NOT = { has_global_variable = nesnd_nwc_winner }
+			has_global_variable_list = nesnd_nwc_sides
+		}
+		ordered_in_global_list = {
+			variable = nesnd_nwc_sides
+			order_by = nesnd_nwc_side_score
+			max = 1
+			check_range_bounds = no
+			save_scope_as = nesnd_nwc_leader
+		}
+		if = {
+			limit = {
+				exists = scope:nesnd_nwc_leader
+				OR = {
+					scope:nesnd_nwc_leader = { nesnd_nwc_side_score >= 100 }
+					global_var:nesnd_nwc_months >= 360
+				}
+			}
+			set_global_variable = { name = nesnd_nwc_winner value = scope:nesnd_nwc_leader }
+		}
+		clear_saved_scope = nesnd_nwc_leader
+	}
+}
+
+# 英国一方的一次性加分（加拿大成立）：新大陆之争进行中直接加条，否则记成英国一方的信用，开争时读入。
+nesnd_nwc_brit_progress = {
+	if = {
+		limit = { nesnd_nwc_open = yes }
+		change_global_variable = { name = nesnd_nwc_brit_score add = $AMOUNT$ }
+		clamp_global_variable = { name = nesnd_nwc_brit_score min = 0 max = 100 }
+	}
+	else_if = {
+		limit = { exists = c:GBR }
+		c:GBR = { nesnd_british_na_add_credit = { AMOUNT = $AMOUNT$ } }
+	}
+	else = {
+		c:CAN ?= { nesnd_british_na_add_credit = { AMOUNT = $AMOUNT$ } }
+	}
+}
+
+# 胜者开「北美的统一」。英国胜时交给英国在加拿大联邦地区拥有州最多的附属国（设计稿四.5「北美的统一」）。
+# 用 scope:nesnd_nwc_victor。
+nesnd_nwc_open_unification = {
+	if = {
+		limit = { scope:nesnd_nwc_victor = { OR = { c:GBR ?= this was_formed_from = GBR } } }
+		scope:nesnd_nwc_victor = {
+			ordered_direct_subject = {
+				limit = { nesnd_gbr_na_subject = yes }
+				order_by = nesnd_nwc_canada_state_count
+				max = 1
+				check_range_bounds = no
+				save_scope_as = nesnd_nwc_unifier
+			}
+		}
+	}
+	else = {
+		scope:nesnd_nwc_victor = { save_scope_as = nesnd_nwc_unifier }
+	}
+	scope:nesnd_nwc_unifier ?= {
+		if = {
+			limit = { NOT = { has_journal_entry = nesnd_na_unification } }
+			add_journal_entry = { type = nesnd_na_unification }
+		}
+	}
+}
+
+nesnd_nwc_conclude_winner = {
+	global_var:nesnd_nwc_winner ?= {
+		save_scope_as = nesnd_nwc_victor
+		add_modifier = { name = nesnd_nwc_hegemon years = 20 }
+	}
+	if = {
+		limit = { exists = scope:nesnd_nwc_victor }
+		every_in_global_list = {
+			variable = nesnd_nwc_sides
+			limit = { NOT = { this = scope:nesnd_nwc_victor } }
+			add_modifier = { name = nesnd_nwc_defensive years = 20 }
+		}
+		nesnd_nwc_open_unification = yes
+	}
+	nesnd_nwc_close = yes
+}
+
+nesnd_nwc_conclude_merger = {
+	global_var:nesnd_nwc_winner ?= { save_scope_as = nesnd_nwc_victor }
+	if = {
+		limit = { exists = scope:nesnd_nwc_victor }
+		nesnd_nwc_open_unification = yes
+	}
+	nesnd_nwc_close = yes
+}
+
+nesnd_nwc_close = {
+	remove_global_variable = nesnd_nwc_open
+	remove_global_variable = nesnd_nwc_months
+	remove_global_variable = nesnd_nwc_merger_pending
+	clear_global_variable_list = nesnd_nwc_sides
+}
+
+# 和解合并：条高的一方吞并另一方，并把对方的主体文化加为本国主体文化（同分时东洲为主）。
+nesnd_nwc_merge = {
+	if = {
+		limit = { nesnd_nwc_merger_conditions = yes }
+		if = {
+			limit = { global_var:nesnd_nwc_hus_score >= global_var:nesnd_nwc_usa_score }
+			c:HUS = { save_scope_as = nesnd_nwc_victor }
+			c:USA = { save_scope_as = nesnd_nwc_absorbed }
+		}
+		else = {
+			c:USA = { save_scope_as = nesnd_nwc_victor }
+			c:HUS = { save_scope_as = nesnd_nwc_absorbed }
+		}
+		scope:nesnd_nwc_absorbed = {
+			every_primary_culture = {
+				scope:nesnd_nwc_victor = { add_primary_culture = prev }
+			}
+		}
+		scope:nesnd_nwc_victor = { annex = scope:nesnd_nwc_absorbed }
+		set_global_variable = { name = nesnd_nwc_winner value = scope:nesnd_nwc_victor }
+		set_global_variable = nesnd_nwc_merged
+	}
+}
+
+# ---------- 加拿大的疆界 ----------
+
+# 开启时给宣称（设计稿四.10.6）：英国给它在加拿大联邦地区拥有州最多的附属国，独立的给自己。作用域：日志所属国。
+nesnd_canada_borders_open = {
+	if = {
+		limit = { OR = { c:GBR ?= this was_formed_from = GBR } }
+		ordered_direct_subject = {
+			limit = { nesnd_gbr_na_subject = yes }
+			order_by = nesnd_nwc_canada_state_count
+			max = 1
+			check_range_bounds = no
+			save_scope_as = nesnd_canada_borders_holder
+		}
+	}
+	if = {
+		limit = { NOT = { exists = scope:nesnd_canada_borders_holder } }
+		save_scope_as = nesnd_canada_borders_holder
+	}
+	every_state_region_in_canadian_confederation = {
+		limit = {
+			any_scope_state = {
+				owner = { NOT = { nesnd_canada_borders_side = yes } }
+			}
+		}
+		add_claim = scope:nesnd_canada_borders_holder
+	}
+}
+
+# ==== 北美：nesnd_settlement_race ====
+# Country scope (HUS or USA). The score formula rereads these credits every month.
+nesnd_settlement_race_credit = {
+	if = {
+		limit = {
+			OR = {
+				NOT = { has_global_variable = nesnd_settlement_race_started }
+				nesnd_settlement_race_is_active = yes
+			}
+		}
+		if = {
+			limit = { NOT = { has_variable = nesnd_settlement_race_score_credit } }
+			set_variable = { name = nesnd_settlement_race_score_credit value = 0 }
+		}
+		change_variable = { name = nesnd_settlement_race_score_credit add = $AMOUNT$ }
+	}
+}
+
+nesnd_settlement_race_update_bar = {
+	set_global_variable = { name = nesnd_settlement_race_current_population value = nesnd_settlement_race_population }
+	scope:journal_entry ?= {
+		set_bar_progress = { name = nesnd_settlement_race_bar value = nesnd_settlement_race_balance }
+	}
+}
+
+nesnd_settlement_race_reward = {
+	add_modifier = {
+		name = $MODIFIER$
+		years = 15
+		multiplier = $SCALE$
+	}
+}
+
+nesnd_settlement_race_record_contest_result = {
+	if = {
+		limit = { NOT = { has_variable = nesnd_america_contest_start_bonus } }
+		set_variable = { name = nesnd_america_contest_start_bonus value = 0 }
+	}
+	change_variable = { name = nesnd_america_contest_start_bonus add = $AMOUNT$ }
+}
+
+nesnd_settlement_race_close = {
+	remove_global_variable = nesnd_settlement_race_population_goal
+	remove_global_variable = nesnd_settlement_race_non_native_goal
+	remove_global_variable = nesnd_settlement_race_current_population
+	remove_global_variable = nesnd_settlement_race_boundary_agreed
+	remove_global_variable = nesnd_settlement_race_boundary_sender
+	clear_global_variable_list = nesnd_settlement_race_regions
+	c:HUS ?= { remove_variable = nesnd_settlement_race_score_credit }
+	c:USA ?= { remove_variable = nesnd_settlement_race_score_credit }
+}
+
+nesnd_settlement_race_accept_boundary = {
+	set_global_variable = nesnd_settlement_race_boundary_agreed
+	every_in_global_list = {
+		variable = nesnd_settlement_race_regions
+		if = {
+			limit = { region_state:USA ?= { has_claim_by = c:HUS } }
+			remove_claim = c:HUS
+		}
+		if = {
+			limit = { region_state:HUS ?= { has_claim_by = c:USA } }
+			remove_claim = c:USA
+		}
+	}
+	c:HUS = {
+		create_bidirectional_truce = { country = c:USA months = 120 }
+	}
+	nesnd_america_change_tension = { AMOUNT = -15 }
+	# Batch 12 owns the active flag and applies this pending credit once.
+	if = {
+		limit = { has_global_variable = nesnd_america_good_neighbour_active }
+		if = {
+			limit = { NOT = { has_global_variable = nesnd_america_good_neighbour_pending } }
+			set_global_variable = { name = nesnd_america_good_neighbour_pending value = 0 }
+		}
+		change_global_variable = { name = nesnd_america_good_neighbour_pending add = 15 }
+	}
+}
+
+# The saved sender ties a reply to the same bilateral offer, even after the
+# contest ends while the reply is pending.
+nesnd_settlement_race_answer_boundary = {
+	if = {
+		limit = { global_var:nesnd_settlement_race_boundary_sender ?= scope:nesnd_settlement_race_sender }
+		remove_global_variable = nesnd_settlement_race_boundary_sender
+	}
+	scope:nesnd_settlement_race_sender ?= {
+		if = {
+			limit = { is_country_alive = yes }
+			trigger_event = { id = nesnd_settlement_race.$REPLY$ popup = yes }
+		}
+	}
+}
+
+# ==== 北美：nesnd_hus_economy ====
+# Both the completion and anniversary callbacks use this remaining term.
+nesnd_hus_miracle_refresh_movements = {
+	if = {
+		limit = { has_variable = nesnd_hus_miracle_political_path has_variable = nesnd_hus_miracle_days_left }
+		if = {
+			limit = { var:nesnd_hus_miracle_political_path = 2 }
+			nesnd_hus_miracle_apply_movement_modifier = { MODIFIER = nesnd_hus_miracle_datong_restraint }
+		}
+		else = {
+			nesnd_hus_miracle_apply_movement_modifier = { MODIFIER = nesnd_hus_miracle_movement_restraint }
+		}
+	}
+}
+
+nesnd_hus_miracle_apply_movement_modifier = {
+	every_political_movement = {
+		limit = {
+			nesnd_hus_miracle_affected_movement = yes
+			NOT = { has_modifier = $MODIFIER$ }
+		}
+		add_modifier = { name = $MODIFIER$ days = root.var:nesnd_hus_miracle_days_left }
+	}
+}
+
+nesnd_hus_manufacturing_involvement = {
+	every_strategic_region = {
+		limit = {
+			OR = {
+				this = sr:region_canada
+				this = sr:region_pacific_coast
+				this = sr:region_great_plains
+				this = sr:region_atlantic_coast
+				this = sr:region_central_america
+				this = sr:region_brazil
+				this = sr:region_andes
+				this = sr:region_la_plata
+				this = sr:region_gran_colombia
+				this = sr:region_indonesia
+				this = sr:region_indochina
+				this = sr:region_oceania
+				this = sr:region_nile_basin
+				this = sr:region_north_africa
+				this = sr:region_west_africa
+				this = sr:region_east_africa
+				this = sr:region_equatorial_africa
+				this = sr:region_southern_africa
+				this = sr:region_north_china
+				this = sr:region_northeast_asia
+				this = sr:region_siberia
+			}
+			root = {
+				NOT = {
+					has_strategic_region_interest_tier = { strategic_region = prev value >= 5 }
+				}
+			}
+		}
+		root = { add_involvement = { strategic_region = prev value = 1000 } }
+	}
+}
+
+# ==== 北美：nesnd_mexican_republic ====
+# Country scope (Mexico). This is shared with the Goldlands and royalist war.
+nesnd_mex_shift_faction_balance = {
+	if = {
+		limit = { has_journal_entry = nesnd_mex_faction_balance }
+		je:nesnd_mex_faction_balance = {
+			add_progress = { name = nesnd_mex_faction_balance_bar value = $AMOUNT$ }
+		}
+	}
+}
+
+# Country scope (Dongzhou). Check the membership after acting before sending the receipt.
+nesnd_mex_answer_bloc_request = {
+	c:MEX ?= {
+		if = {
+			limit = { is_in_same_power_bloc = c:HUS }
+			trigger_event = { id = nesnd_mexican_republic.3 popup = yes }
+		}
+		else = { trigger_event = { id = nesnd_mexican_republic.4 popup = yes } }
+	}
+}
+
+nesnd_mex_open_equality = {
+	if = {
+		limit = { NOT = { has_modifier = nesnd_mex_equality_promises } }
+		add_modifier = { name = nesnd_mex_equality_promises }
+	}
+	if = {
+		limit = {
+			NOT = { country_has_primary_culture = cu:$CULTURE$ }
+			NOT = {
+				any_political_movement = {
+					is_political_movement_type = movement_cultural_minority
+					culture ?= cu:$CULTURE$
+				}
+			}
+		}
+		create_political_movement = { type = movement_cultural_minority culture = cu:$CULTURE$ }
+	}
+	every_scope_state = {
+		limit = { $STATES$ = yes }
+		add_modifier = { name = $EXPECTATIONS$ }
+		add_radicals_in_state = { value = 0.10 culture = cu:$CULTURE$ }
+	}
+}
+
+# After the outcome flag is set, leave the common modifier only if another project is active.
+nesnd_mex_finish_equality = {
+	if = {
+		limit = {
+			NOR = {
+				AND = {
+					has_journal_entry = nesnd_mex_yucatan_question
+					NOT = { has_variable = nesnd_mex_yucatan_resolved }
+				}
+				AND = {
+					has_journal_entry = nesnd_mex_descendant_equality
+					NOT = { has_variable = nesnd_mex_descendants_resolved }
+				}
+			}
+		}
+		remove_modifier = nesnd_mex_equality_promises
+	}
+}
+
+nesnd_mex_clear_yucatan_expectations = {
+	s:STATE_YUCATAN = {
+		every_scope_state = {
+			limit = { has_modifier = nesnd_mex_yucatan_expectations }
+			remove_modifier = nesnd_mex_yucatan_expectations
+		}
+	}
+	s:STATE_CHIAPAS = {
+		every_scope_state = {
+			limit = { has_modifier = nesnd_mex_yucatan_expectations }
+			remove_modifier = nesnd_mex_yucatan_expectations
+		}
+	}
+}
+
+nesnd_mex_clear_descendant_expectations = {
+	s:STATE_RIO_GRANDE = {
+		every_scope_state = {
+			limit = { has_modifier = nesnd_mex_descendants_expectations }
+			remove_modifier = nesnd_mex_descendants_expectations
+		}
+	}
+}
+
+# Country scope (Mexico). The corresponding button supplies an eligible state portion.
+nesnd_mex_release_country = {
+	ordered_scope_state = {
+		limit = {
+			$STATES$ = yes
+			is_capital = no
+		}
+		order_by = gdp
+		max = 1
+		save_temporary_scope_as = nesnd_mex_first_release_state
+	}
+	random_scope_state = {
+		limit = {
+			$STATES$ = yes
+			is_capital = no
+			NOT = { this = scope:nesnd_mex_first_release_state }
+		}
+		save_temporary_scope_as = nesnd_mex_second_release_state
+	}
+	if = {
+		limit = { exists = scope:nesnd_mex_second_release_state }
+		create_country = {
+			tag = $TAG$
+			origin = this
+			state = scope:nesnd_mex_first_release_state
+			state = scope:nesnd_mex_second_release_state
+		}
+	}
+	else = {
+		create_country = {
+			tag = $TAG$
+			origin = this
+			state = scope:nesnd_mex_first_release_state
+		}
+	}
+	if = {
+		limit = { c:$TAG$ ?= { is_country_alive = yes } }
+		set_variable = $RELEASED$
+		create_bidirectional_truce = { country = c:$TAG$ months = 60 }
+		if = {
+			limit = { OR = { overlord ?= c:HUS overlord ?= { was_formed_from = HUS } } }
+			c:HUS = { create_diplomatic_pact = { country = c:$TAG$ type = protectorate } }
+		}
+	}
+}
+
+# ==== 北美：nesnd_mexican_crossborder ====
+nesnd_mex_golden_forest_send_diaspora = {
+	random_scope_state = {
+		limit = { nesnd_gold_forest_nahua_state = yes }
+		save_scope_as = nesnd_gold_forest_source
+	}
+	c:HUS ?= {
+		random_scope_state = {
+			limit = { nesnd_gold_forest_border_state = yes }
+			save_scope_as = nesnd_gold_forest_destination
+		}
+	}
+	scope:nesnd_gold_forest_source = {
+		every_scope_pop = {
+			limit = { culture = cu:nahua }
+			move_partial_pop = { state = scope:nesnd_gold_forest_destination population_ratio = 0.05 }
+		}
+	}
+	clear_saved_scope = nesnd_gold_forest_source
+	clear_saved_scope = nesnd_gold_forest_destination
+
+	set_variable = { name = nesnd_mex_golden_forest_diaspora_cooldown months = 12 }
+	remove_modifier = nesnd_mex_golden_forest_attraction
+	add_modifier = { name = nesnd_mex_golden_forest_attraction days = 1095 }
+	trigger_event = { on_action = nesnd_mex_gold_forest_end_activism days = 1096 }
+	every_political_movement = {
+		limit = { nesnd_mex_royalist_movement = yes }
+		remove_modifier = nesnd_mex_golden_forest_activism
+		add_modifier = { name = nesnd_mex_golden_forest_activism days = 1095 }
+	}
+}
+
+nesnd_hus_golden_forest_return_diaspora = {
+	# Prefer a Mexican-owned portion of the historical capital region.
+	if = {
+		limit = { c:MEX ?= { is_country_alive = yes } }
+		s:STATE_MEXICO = {
+			random_scope_state = {
+				limit = { OR = { owner ?= c:MEX owner ?= { was_formed_from = MEX } } }
+				save_scope_as = nesnd_gold_forest_destination
+			}
+		}
+		if = {
+			limit = { NOT = { exists = scope:nesnd_gold_forest_destination } }
+			c:MEX.capital ?= { save_scope_as = nesnd_gold_forest_destination }
+		}
+	}
+	else = {
+		# If Mexico was annexed, return to Mexican territory under its current owner.
+		s:STATE_MEXICO = {
+			random_scope_state = {
+				limit = { is_largest_state_in_region = yes }
+				save_scope_as = nesnd_gold_forest_destination
+			}
+		}
+	}
+	if = {
+		limit = { exists = scope:nesnd_gold_forest_destination }
+		c:HUS ?= {
+			every_scope_state = {
+				limit = {
+					nesnd_gold_forest_border_state = yes
+					NOT = { this = scope:nesnd_gold_forest_destination }
+				}
+				every_scope_pop = {
+					limit = { culture = { nesnd_hus_native_culture = yes } }
+					move_partial_pop = { state = scope:nesnd_gold_forest_destination population_ratio = 0.20 }
+				}
+			}
+		}
+		clear_saved_scope = nesnd_gold_forest_destination
+	}
+}
+
+nesnd_hus_golden_forest_peace_reward = {
+	c:HUS ?= {
+		activate_law = law_type:law_nesnd_hus_hierarchy_abolished
+		add_primary_culture = cu:nahua
+	}
+	c:MEX ?= {
+		if = {
+			limit = { is_country_alive = yes }
+			add_modifier = { name = nesnd_mex_golden_forest_stability years = 10 }
+			nesnd_mex_shift_faction_balance = { AMOUNT = 20 }
+		}
+	}
+}
+
+nesnd_hus_golden_forest_claim_destiny = {
+	activate_law = law_type:law_nesnd_hus_hierarchy_abolished
+	add_modifier = { name = nesnd_hus_golden_forest_destiny years = 30 }
+
+	# The current region includes Caribbean islands. The old island group isolates them.
+	every_state_region_in_central_america = {
+		limit = { NOT = { is_in_geographic_region = geographic_region_caribbean_old } }
+		nesnd_hus_golden_forest_claim_foreign_state = yes
+	}
+	s:STATE_TEXAS = { nesnd_hus_golden_forest_claim_foreign_state = yes }
+}
+
+nesnd_hus_golden_forest_claim_foreign_state = {
+	if = {
+		limit = {
+			any_scope_state = {
+				owner = { NOT = { OR = { c:HUS ?= this was_formed_from = HUS } } }
+				NOT = { has_claim_by = c:HUS }
+			}
+		}
+		add_claim = c:HUS
+	}
+}
+
+nesnd_mex_royalist_register_case = {
+	# Track the two country objects, including the rebel country's change of tag.
+	remove_global_variable = nesnd_mex_royalist_result
+	remove_global_variable = nesnd_mex_royalist_aided
+	remove_global_variable = nesnd_mex_royalist_arms_sent
+	set_global_variable = nesnd_mex_royalist_case_active
+	set_global_variable = { name = nesnd_mex_royalist_government value = root }
+	set_global_variable = { name = nesnd_mex_royalist_rebels value = scope:target }
+	add_journal_entry = { type = nesnd_mex_royalist_revolt }
+	c:HUS ?= {
+		if = {
+			limit = { is_country_alive = yes }
+			add_journal_entry = { type = nesnd_hus_mex_royalist_revolt }
+		}
+	}
+}
+
+nesnd_hus_royalist_join_war = {
+	global_var:nesnd_mex_royalist_government = {
+		random_scope_war = {
+			limit = { nesnd_mex_royalist_tracked_war = yes }
+			join_war = { target = c:HUS side = global_var:nesnd_mex_royalist_government }
+			if = {
+				limit = { is_war_participant = c:HUS }
+				set_global_variable = nesnd_mex_royalist_aided
+				nesnd_mex_royalist_notify_parties = { EVENT = nesnd_mexican_crossborder.2 }
+			}
+		}
+	}
+}
+
+nesnd_hus_royalist_send_arms = {
+	set_global_variable = nesnd_mex_royalist_arms_sent
+	set_global_variable = nesnd_mex_royalist_aided
+	global_var:nesnd_mex_royalist_government = {
+		add_modifier = { name = nesnd_mex_east_ocean_arms years = 3 }
+	}
+	nesnd_mex_royalist_notify_parties = { EVENT = nesnd_mexican_crossborder.3 }
+}
+
+nesnd_mex_royalist_notify_parties = {
+	c:HUS = { trigger_event = { id = $EVENT$ } }
+	global_var:nesnd_mex_royalist_government = { trigger_event = { id = $EVENT$ } }
+}
+
+nesnd_mex_royalist_resolve = {
+	if = {
+		limit = {
+			global_var:nesnd_mex_royalist_government ?= {
+				is_country_alive = yes
+				OR = { c:MEX ?= this was_formed_from = MEX }
+				nesnd_mex_crossborder_republic = yes
+			}
+			NOT = { global_var:nesnd_mex_royalist_rebels ?= { is_country_alive = yes } }
+		}
+		set_global_variable = { name = nesnd_mex_royalist_result value = 1 }
+		global_var:nesnd_mex_royalist_government = { nesnd_mex_royalist_government_reward = yes }
+	}
+	else_if = {
+		limit = {
+			global_var:nesnd_mex_royalist_rebels ?= { is_country_alive = yes OR = { c:MEX ?= this was_formed_from = MEX } }
+			NOT = { global_var:nesnd_mex_royalist_government ?= { is_country_alive = yes } }
+		}
+		set_global_variable = { name = nesnd_mex_royalist_result value = 2 }
+		global_var:nesnd_mex_royalist_rebels = { nesnd_mex_royalist_restore_monarchy = yes }
+	}
+	else = {
+		set_global_variable = { name = nesnd_mex_royalist_result value = 3 }
+	}
+	remove_global_variable = nesnd_mex_royalist_case_active
+	remove_global_variable = nesnd_mex_royalist_government
+	remove_global_variable = nesnd_mex_royalist_rebels
+	remove_global_variable = nesnd_mex_royalist_arms_sent
+}
+
+nesnd_mex_royalist_government_reward = {
+	remove_modifier = nesnd_mex_republican_recovery
+	add_modifier = { name = nesnd_mex_republican_recovery days = 7300 }
+	trigger_event = { on_action = nesnd_mex_royalist_end_restraint days = 7301 }
+	every_political_movement = {
+		limit = { nesnd_mex_royalist_movement = no }
+		remove_modifier = nesnd_mex_republican_movement_restraint
+		add_modifier = { name = nesnd_mex_republican_movement_restraint days = 7300 }
+	}
+	if = {
+		limit = { c:HUS ?= { is_country_alive = yes } }
+		change_relations = { country = c:HUS value = 20 }
+		if = {
+			limit = { nesnd_mex_golden_forest_subject = yes }
+			add_liberty_desire = -10
+		}
+		if = {
+			limit = { has_global_variable = nesnd_mex_royalist_aided }
+			c:HUS = { add_modifier = { name = nesnd_hus_mex_republic_support years = 20 } }
+			nesnd_mex_shift_faction_balance = { AMOUNT = 20 }
+		}
+	}
+}
+
+nesnd_mex_royalist_restore_monarchy = {
+	activate_law = law_type:law_monarchy
+	if = {
+		limit = {
+			any_scope_character = { has_template = nesnd_a2_itzcoatl is_character_alive = yes }
+		}
+		random_scope_character = {
+			limit = { has_template = nesnd_a2_itzcoatl is_character_alive = yes }
+			set_character_as_ruler = yes
+		}
+	}
+	else = { create_character = { template = nesnd_a2_itzcoatl } }
+	if = {
+		limit = { NOT = { has_journal_entry = nesnd_mex_royalist_revolt } }
+		add_journal_entry = { type = nesnd_mex_royalist_revolt }
+	}
+	trigger_event = { id = nesnd_mexican_crossborder.4 }
+}
+
+# ==== 北美：nesnd_native_khanate ====
+nesnd_native_khanate_refresh_compact = {
+	if = {
+		limit = {
+			nesnd_hus_original_country = yes
+			NOT = { has_variable = nesnd_native_khanate_pressure_initialized }
+			exists = scope:journal_entry
+		}
+		set_variable = nesnd_native_khanate_pressure_initialized
+		scope:journal_entry = { add_progress = { name = nesnd_khanate_pressure_bar value = 20 } }
+	}
+	if = {
+		limit = {
+			nesnd_hus_original_country = yes
+			has_variable = nesnd_hus_registration_done
+			nesnd_hus_native_route = yes
+			NOT = { has_variable = nesnd_native_khanate_registration_bonus }
+			exists = scope:journal_entry
+		}
+		set_variable = nesnd_native_khanate_registration_bonus
+		scope:journal_entry ?= {
+			add_progress = { name = nesnd_khanate_stability_bar value = 20 }
+		}
+	}
+}
+
+nesnd_native_khanate_add_pressure = {
+	if = {
+		limit = { nesnd_native_khanate_pressure_active = yes }
+		je:nesnd_khanate_emergence ?= {
+			add_progress = { name = nesnd_khanate_pressure_bar value = $AMOUNT$ }
+		}
+	}
+}
+
+nesnd_native_khanate_renew_pact = {
+	nesnd_native_khanate_add_pressure = { AMOUNT = -20 }
+	save_temporary_scope_as = nesnd_khanate_compact_country
+	every_scope_culture = {
+		limit = { nesnd_native_khanate_target_culture = yes }
+		save_temporary_scope_as = nesnd_khanate_compact_culture
+		scope:nesnd_khanate_compact_country = {
+			add_culture_acceptance_modifier = {
+				culture = scope:nesnd_khanate_compact_culture days = 1095 multiplier = 10
+			}
+			every_scope_state = {
+				limit = { nesnd_native_khanate_plains_state = yes }
+				add_culture_standard_of_living_modifier = {
+					culture = scope:nesnd_khanate_compact_culture days = 1095 multiplier = 1
+				}
+			}
+		}
+	}
+}
+
+nesnd_native_khanate_stabilize = {
+	set_variable = nesnd_khanate_compact_settled
+	nesnd_native_khanate_accept_cultures = yes
+}
+
+nesnd_native_khanate_accept_cultures = {
+	save_temporary_scope_as = nesnd_khanate_accepting_country
+	every_scope_culture = {
+		limit = { nesnd_native_khanate_target_culture = yes }
+		save_temporary_scope_as = nesnd_khanate_accepted_culture
+		scope:nesnd_khanate_accepting_country = {
+			add_culture_acceptance_modifier = {
+				culture = scope:nesnd_khanate_accepted_culture days = 7300 multiplier = 10
+			}
+		}
+	}
+}
+
+nesnd_khanate_create = {
+	save_temporary_scope_as = nesnd_khanate_origin
+	ordered_scope_state = {
+		limit = {
+			nesnd_native_khanate_plains_state = yes
+			nesnd_native_khanate_pop_share = yes
+			nesnd_native_khanate_radical_share = yes
+			state_population > 0
+		}
+		order_by = state_population
+		max = 1
+		check_range_bounds = no
+		save_temporary_scope_as = nesnd_khanate_center
+	}
+	set_local_variable = { name = nesnd_khanate_plains_count value = 0 }
+	c:HUS ?= { nesnd_khanate_count_plains = yes }
+	c:USA ?= { nesnd_khanate_count_plains = yes }
+	if = {
+		limit = {
+			exists = scope:nesnd_khanate_center
+			local_var:nesnd_khanate_plains_count >= 3
+			NOT = { has_global_variable = nesnd_khanate_created }
+		}
+		scope:nesnd_khanate_center = {
+			add_to_temporary_list = nesnd_khanate_defectors
+			every_neighbouring_state = {
+				limit = {
+					nesnd_native_khanate_plains_state = yes
+					state_population > 0
+					is_capital = no
+					owner ?= { OR = { nesnd_hus_original_country = yes c:USA ?= this was_formed_from = USA } }
+					# 万户已靖的一国，州不再倒戈（作者 2026-12-08：三条件满足则起义不会发生）。
+					owner ?= { NOT = { has_variable = nesnd_khanate_compact_secured } }
+				}
+				add_to_temporary_list = nesnd_khanate_neighbours
+				if = {
+					limit = { turmoil >= 0.10 }
+					if = {
+						limit = { state_region = { nesnd_native_khanate_homeland_region = yes } }
+						add_to_temporary_list = nesnd_khanate_defection_candidates
+					}
+					else = {
+						random_list = {
+							50 = { add_to_temporary_list = nesnd_khanate_defection_candidates }
+							50 = { add_to_temporary_list = nesnd_khanate_rejected_rebels }
+						}
+					}
+				}
+			}
+		}
+		ordered_in_list = {
+			list = nesnd_khanate_defection_candidates
+			order_by = state_population
+			max = { value = local_var:nesnd_khanate_plains_count multiply = 0.75 floor = yes subtract = 1 }
+			check_range_bounds = no
+			add_to_temporary_list = nesnd_khanate_defectors
+		}
+	}
+	if = {
+		limit = { any_in_list = { list = nesnd_khanate_defectors count >= 2 } }
+		nesnd_khanate_materialize = yes
+	}
+	if = {
+		limit = { NOT = { has_variable = nesnd_khanate_revolt_started } }
+		je:nesnd_khanate_emergence ?= {
+			set_bar_progress = { name = nesnd_khanate_pressure_bar value = 50 }
+		}
+	}
+}
+
+nesnd_khanate_count_plains = {
+	every_scope_state = {
+		limit = { nesnd_native_khanate_plains_state = yes state_population > 0 }
+		change_local_variable = { name = nesnd_khanate_plains_count add = 1 }
+	}
+}
+
+nesnd_khanate_snapshot_gold = {
+	set_local_variable = { name = nesnd_khanate_transferred_population value = 0 }
+	every_in_list = {
+		list = nesnd_khanate_defectors
+		limit = { owner ?= c:$COUNTRY$ }
+		change_local_variable = { name = nesnd_khanate_transferred_population add = state_population }
+	}
+	save_scope_value_as = {
+		name = nesnd_khanate_gold_$COUNTRY$
+		value = {
+			value = gold_reserves
+			multiply = local_var:nesnd_khanate_transferred_population
+			divide = total_population
+			min = 0
+		}
+	}
+}
+
+nesnd_khanate_materialize = {
+	c:HUS ?= {
+		if = { limit = { nesnd_hus_original_country = yes total_population > 0 } nesnd_khanate_snapshot_gold = { COUNTRY = HUS } }
+	}
+	c:USA ?= {
+		if = { limit = { is_country_alive = yes total_population > 0 } nesnd_khanate_snapshot_gold = { COUNTRY = USA } }
+	}
+	scope:nesnd_khanate_center.state_region = { save_temporary_scope_as = nesnd_khanate_center_region }
+	scope:nesnd_khanate_center = { random_province = { save_temporary_scope_as = nesnd_khanate_center_province } }
+	scope:nesnd_khanate_center.region = { save_temporary_scope_as = nesnd_khanate_headquarters }
+	# 8.1: Lakota takes the uprising while it is still alive; only otherwise is NKH created.
+	if = {
+		limit = { nesnd_khanate_lakota_available = yes }
+		c:LKT = {
+			save_temporary_scope_as = nesnd_khanate_country
+			set_variable = nesnd_native_khanate
+		}
+		scope:nesnd_khanate_center = { set_state_owner = scope:nesnd_khanate_country }
+	}
+	else = {
+		create_country = {
+			tag = NKH
+			origin = this
+			state = scope:nesnd_khanate_center
+			on_created = {
+				set_variable = nesnd_native_khanate
+				set_variable = nesnd_a2_khanate_adopted
+				make_independent = yes
+			}
+		}
+		c:NKH ?= {
+			if = {
+				limit = { is_country_alive = yes has_variable = nesnd_native_khanate }
+				save_temporary_scope_as = nesnd_khanate_country
+			}
+		}
+	}
+	if = {
+		limit = { exists = scope:nesnd_khanate_country }
+		set_global_variable = nesnd_khanate_created
+		set_variable = nesnd_khanate_revolt_started
+		set_global_variable = { name = nesnd_khanate_current_country value = scope:nesnd_khanate_country }
+		set_global_variable = { name = nesnd_khanate_origin_country value = this }
+		set_global_variable = { name = nesnd_khanate_center_province value = scope:nesnd_khanate_center_province }
+		scope:nesnd_khanate_country = {
+			# Laws and characters only for a newly created NKH. Lakota keeps its own laws.
+			if = {
+				limit = { nesnd_is_lakota = no }
+				nesnd_khanate_prepare = yes
+			}
+			nesnd_khanate_raise_tatanka = yes
+			add_modifier = { name = nesnd_native_khanate_army months = 60 is_decaying = yes }
+		}
+		# Military tech and the two main armies are tiered against the country whose pressure filled.
+		if = {
+			limit = { nesnd_hus_original_country = yes }
+			scope:nesnd_khanate_country = { nesnd_khanate_raise_main_armies = { RIVAL = HUS } }
+		}
+		else = {
+			scope:nesnd_khanate_country = { nesnd_khanate_raise_main_armies = { RIVAL = USA } }
+		}
+		every_in_list = {
+			list = nesnd_khanate_defectors
+			limit = { NOT = { this = scope:nesnd_khanate_center } }
+			nesnd_khanate_transfer_defector = yes
+		}
+		every_in_list = {
+			list = nesnd_khanate_neighbours
+			limit = { NOT = { is_in_list = nesnd_khanate_defectors } }
+			state_region = { add_claim = scope:nesnd_khanate_country }
+		}
+		every_in_list = {
+			list = nesnd_khanate_rejected_rebels
+			save_temporary_scope_as = nesnd_khanate_radical_state
+			every_scope_culture = {
+				limit = { nesnd_native_khanate_target_culture = yes }
+				save_temporary_scope_as = nesnd_khanate_radical_culture
+				scope:nesnd_khanate_radical_state = {
+					add_radicals_in_state = { culture = scope:nesnd_khanate_radical_culture value = 0.10 }
+				}
+			}
+		}
+		c:HUS ?= {
+			if = { limit = { exists = scope:nesnd_khanate_gold_HUS } nesnd_khanate_transfer_gold = { COUNTRY = HUS } }
+		}
+		c:USA ?= {
+			if = { limit = { exists = scope:nesnd_khanate_gold_USA } nesnd_khanate_transfer_gold = { COUNTRY = USA } }
+		}
+		scope:nesnd_khanate_country = { nesnd_native_primary_cultures_only = yes }
+		# Only the states that rose with the khanate; Lakota's own lands keep their status.
+		every_in_list = {
+			list = nesnd_khanate_defectors
+			limit = { owner ?= scope:nesnd_khanate_country }
+			set_state_type = incorporated
+			state_region = {
+				c:HUS ?= { if = { limit = { nesnd_hus_original_country = yes } prev = { add_claim = c:HUS } } }
+				c:USA ?= { if = { limit = { is_country_alive = yes } prev = { add_claim = c:USA } } }
+			}
+			if = {
+				limit = { state_region = { nesnd_native_khanate_homeland_region = yes } }
+				add_modifier = { name = nesnd_native_khanate_homeland years = 20 }
+			}
+		}
+		scope:nesnd_khanate_country = { trigger_event = { id = nesnd_native_khanate.1 days = 1 } }
+	}
+}
+
+# Khanate country scope. The general Tatanka is created once per game; the first main army takes him.
+nesnd_khanate_raise_tatanka = {
+	every_character = { limit = { has_template = nesnd_a2_tatanka } set_global_variable = nesnd_a2_tatanka_seen }
+	every_character_in_exile_pool = { limit = { has_template = nesnd_a2_tatanka } set_global_variable = nesnd_a2_tatanka_seen }
+	every_character_in_void = { limit = { has_template = nesnd_a2_tatanka } set_global_variable = nesnd_a2_tatanka_seen }
+	if = {
+		limit = { NOR = { has_global_variable = nesnd_a2_tatanka_seen has_global_variable = nesnd_a2_tatanka_dead } }
+		set_global_variable = nesnd_a2_tatanka_seen
+		# The template is ruler = yes: Tatanka becomes khan of Lakota or NKH and leads the first army.
+		create_character = { template = nesnd_a2_tatanka on_created = { set_variable = nesnd_a2_tatanka } }
+	}
+	random_scope_character = {
+		limit = { has_template = nesnd_a2_tatanka has_role_of_type = general }
+		save_scope_as = nesnd_rising_general
+	}
+}
+
+# Khanate country scope, called from the uprising country with RIVAL = HUS or USA.
+# Scheme B of the rebel-army report: tiered by the rival's barracks, two formations in the centre state.
+nesnd_khanate_raise_main_armies = {
+	nesnd_rising_military_tech = { RIVAL = $RIVAL$ }
+	if = {
+		limit = { c:$RIVAL$ ?= { country_has_building_type_levels = { target = bt:building_barrack value >= 250 } } }
+		nesnd_rising_raise_army = { NAME = nesnd_khanate_army HQ = scope:nesnd_khanate_headquarters STATE = scope:nesnd_khanate_center_region INF = 30 CAV = 10 ART = 10 }
+		nesnd_rising_raise_army = { NAME = nesnd_khanate_second_army HQ = scope:nesnd_khanate_headquarters STATE = scope:nesnd_khanate_center_region INF = 30 CAV = 10 ART = 10 }
+	}
+	else_if = {
+		limit = { c:$RIVAL$ ?= { country_has_building_type_levels = { target = bt:building_barrack value >= 180 } } }
+		nesnd_rising_raise_army = { NAME = nesnd_khanate_army HQ = scope:nesnd_khanate_headquarters STATE = scope:nesnd_khanate_center_region INF = 24 CAV = 8 ART = 8 }
+		nesnd_rising_raise_army = { NAME = nesnd_khanate_second_army HQ = scope:nesnd_khanate_headquarters STATE = scope:nesnd_khanate_center_region INF = 24 CAV = 8 ART = 8 }
+	}
+	else_if = {
+		limit = { c:$RIVAL$ ?= { country_has_building_type_levels = { target = bt:building_barrack value >= 110 } } }
+		nesnd_rising_raise_army = { NAME = nesnd_khanate_army HQ = scope:nesnd_khanate_headquarters STATE = scope:nesnd_khanate_center_region INF = 15 CAV = 5 ART = 5 }
+		nesnd_rising_raise_army = { NAME = nesnd_khanate_second_army HQ = scope:nesnd_khanate_headquarters STATE = scope:nesnd_khanate_center_region INF = 15 CAV = 5 ART = 5 }
+	}
+	else = {
+		nesnd_rising_raise_army = { NAME = nesnd_khanate_army HQ = scope:nesnd_khanate_headquarters STATE = scope:nesnd_khanate_center_region INF = 10 CAV = 3 ART = 3 }
+		nesnd_rising_raise_army = { NAME = nesnd_khanate_second_army HQ = scope:nesnd_khanate_headquarters STATE = scope:nesnd_khanate_center_region INF = 10 CAV = 3 ART = 3 }
+	}
+}
+
+nesnd_khanate_transfer_defector = {
+	state_region = { save_temporary_scope_as = nesnd_khanate_defector_region }
+	region = { save_temporary_scope_as = nesnd_khanate_defector_hq }
+	set_state_owner = scope:nesnd_khanate_country
+	scope:nesnd_khanate_country = {
+		nesnd_rising_raise_levies = { HQ = scope:nesnd_khanate_defector_hq STATE = scope:nesnd_khanate_defector_region COUNT = 5 }
+	}
+}
+
+nesnd_khanate_transfer_gold = {
+	add_treasury = { value = scope:nesnd_khanate_gold_$COUNTRY$ multiply = -1 }
+	scope:nesnd_khanate_country = { add_treasury = scope:nesnd_khanate_gold_$COUNTRY$ }
+}
+
+# Newly created NKH only.
+nesnd_khanate_prepare = {
+	set_variable = nesnd_khanate_prepared
+	nesnd_hus_clear_hierarchy = yes
+	set_variable = nesnd_hus_native_legal_prepared
+	set_social_hierarchy = default_social_hierarchy
+	set_variable = nesnd_hus_hierarchy_mutating
+	activate_law = law_type:law_monarchy
+	activate_law = law_type:law_autocracy
+	activate_law = law_type:law_professional_army
+	activate_law = law_type:law_slavery_banned
+	activate_law = law_type:law_racial_segregation
+	activate_law = law_type:law_total_separation
+	activate_law = law_type:law_interventionism
+	activate_law = law_type:law_mercantilism
+	activate_law = law_type:law_private_schools
+	remove_variable = nesnd_hus_hierarchy_mutating
+}
+
+nesnd_native_primary_cultures_only = {
+	if = {
+		limit = { OR = { has_variable = nesnd_native_khanate has_variable = nesnd_hus_native_successor } }
+		save_temporary_scope_as = nesnd_native_culture_country
+		add_primary_culture = cu:siouan
+		add_primary_culture = cu:mongol
+		every_scope_culture = {
+			limit = { nesnd_native_khanate_target_culture = yes }
+			scope:nesnd_native_culture_country = { add_primary_culture = prev }
+		}
+		every_primary_culture = {
+			limit = { nesnd_native_khanate_target_culture = no }
+			scope:nesnd_native_culture_country = { remove_primary_culture = prev }
+		}
+	}
+}
+
+nesnd_khanate_open_intervention = {
+	set_variable = nesnd_khanate_intervention_committed
+	set_variable = { name = nesnd_khanate_case value = global_var:nesnd_khanate_current_country }
+	add_journal_entry = { type = nesnd_suppress_native_khanate }
+	nesnd_khanate_start_war = yes
+}
+
+# Opponent scope (East Continent or the United States).
+# 8.1 table: against an independent khanate, or Lakota under another overlord, the opponent
+# opens the mutual-annexation play; when Lakota is this opponent's own subject, the opponent
+# opens the play the way vanilla Austria answers Hungary (hungary_events.6 option a),
+# Lakota holding the independence goal.
+nesnd_khanate_start_war = {
+	save_temporary_scope_as = nesnd_khanate_dispatch_opponent
+	var:nesnd_khanate_case ?= { save_temporary_scope_as = nesnd_khanate_target }
+	if = {
+		limit = {
+			exists = scope:nesnd_khanate_target
+			NOT = { has_war_with = scope:nesnd_khanate_target }
+			NOT = { any_diplomatic_play = { nesnd_khanate_play_type = yes initiator ?= scope:nesnd_khanate_dispatch_opponent target ?= scope:nesnd_khanate_target } }
+		}
+		end_truce = scope:nesnd_khanate_target
+		every_scope_treaty = {
+			limit = {
+				binds = scope:nesnd_khanate_dispatch_opponent
+				binds = scope:nesnd_khanate_target
+				any_scope_article = { OR = { has_type = alliance has_type = defensive_pact } }
+			}
+			withdraw = { country = scope:nesnd_khanate_dispatch_opponent apply_break_penalties = yes }
+			scope:nesnd_khanate_dispatch_opponent = { set_variable = nesnd_khanate_withdrew_treaty }
+		}
+		if = {
+			limit = { has_variable = nesnd_khanate_withdrew_treaty }
+			remove_variable = nesnd_khanate_withdrew_treaty
+			save_scope_as = nesnd_khanate_opponent
+			trigger_event = { id = nesnd_native_khanate.4 popup = yes }
+			scope:nesnd_khanate_target = { trigger_event = { id = nesnd_native_khanate.4 popup = yes } }
+			clear_saved_scope = nesnd_khanate_opponent
+		}
+		if = {
+			limit = { scope:nesnd_khanate_target = { is_direct_subject_of = scope:nesnd_khanate_dispatch_opponent } }
+			create_diplomatic_play = {
+				name = nesnd_khanate_war
+				type = dp_nesnd_khanate_secession
+				target_state = scope:nesnd_khanate_target.capital
+				war = yes
+				add_war_goal = {
+					holder = scope:nesnd_khanate_target
+					type = independence
+					target_country = scope:nesnd_khanate_dispatch_opponent
+					primary_demand = yes
+				}
+			}
+		}
+		else = {
+			create_diplomatic_play = {
+				name = nesnd_khanate_war
+				type = dp_nesnd_khanate_suppression
+				target_country = scope:nesnd_khanate_target
+				war = yes
+			}
+		}
+	}
+	random_diplomatic_play = {
+		limit = {
+			nesnd_khanate_play_type = yes
+			initiator ?= scope:nesnd_khanate_dispatch_opponent
+			target ?= scope:nesnd_khanate_target
+		}
+		add_diplomatic_play_war_support = { target = scope:nesnd_khanate_target value = 50 }
+		nesnd_khanate_record_play = yes
+	}
+	if = {
+		limit = { NOT = { has_variable = nesnd_khanate_war_dispatched } }
+		if = {
+			limit = { NOT = { has_variable = nesnd_khanate_war_attempts } }
+			set_variable = { name = nesnd_khanate_war_attempts value = 0 }
+		}
+		change_variable = { name = nesnd_khanate_war_attempts add = 1 }
+		if = {
+			limit = { var:nesnd_khanate_war_attempts >= 12 }
+			set_variable = { name = nesnd_khanate_war_outcome value = 4 }
+		}
+	}
+}
+
+nesnd_khanate_record_play = {
+	save_temporary_scope_as = nesnd_khanate_current_play
+	target ?= { save_temporary_scope_as = nesnd_khanate_recorded_case }
+	initiator ?= {
+		set_variable = nesnd_khanate_intervention_committed
+		set_variable = nesnd_khanate_war_dispatched
+		set_variable = { name = nesnd_khanate_play value = scope:nesnd_khanate_current_play }
+		set_variable = { name = nesnd_khanate_case value = scope:nesnd_khanate_recorded_case }
+		capital ?= {
+			random_province = {
+				save_temporary_scope_as = nesnd_khanate_opponent_seat
+				owner ?= {
+					set_variable = { name = nesnd_khanate_opponent_seat value = scope:nesnd_khanate_opponent_seat }
+				}
+			}
+		}
+	}
+}
+
+nesnd_khanate_war_watch = {
+	if = {
+		limit = {
+			NOT = { has_variable = nesnd_khanate_war_outcome }
+			has_variable = nesnd_khanate_war_dispatched
+			NOT = {
+				any_diplomatic_play = { this ?= prev.var:nesnd_khanate_play }
+			}
+		}
+		if = {
+			limit = { var:nesnd_khanate_case ?= { is_country_alive = yes } }
+			set_variable = { name = nesnd_khanate_war_outcome value = 3 }
+			if = {
+				limit = { NOT = { has_truce_with = var:nesnd_khanate_case } }
+				create_bidirectional_truce = { country = var:nesnd_khanate_case months = 60 }
+			}
+		}
+		else = { set_variable = { name = nesnd_khanate_war_outcome value = 5 } }
+	}
+}
+
+nesnd_khanate_suppression_won = {
+	set_global_variable = nesnd_khanate_failed
+	set_variable = nesnd_khanate_annex_executed
+	set_variable = { name = nesnd_khanate_war_outcome value = 1 }
+	every_scope_state = {
+		limit = { nesnd_native_khanate_plains_state = yes }
+		add_modifier = { name = nesnd_native_khanate_integration years = 20 }
+	}
+	nesnd_settlement_race_credit = { AMOUNT = 10 }
+}
+
+nesnd_khanate_check_survival = {
+	if = {
+		limit = {
+			has_variable = nesnd_khanate_interventions_opened
+			NOR = {
+				has_variable = nesnd_khanate_survived_wars
+				has_variable = nesnd_khanate_no_intervention
+				var:nesnd_khanate_original_hus ?= { is_country_alive = yes NOT = { has_variable = nesnd_khanate_war_outcome } }
+				var:nesnd_khanate_original_usa ?= { is_country_alive = yes NOT = { has_variable = nesnd_khanate_war_outcome } }
+			}
+		}
+		if = {
+			limit = {
+				OR = {
+					var:nesnd_khanate_original_hus ?= { has_variable = nesnd_khanate_war_outcome var:nesnd_khanate_war_outcome = 3 }
+					var:nesnd_khanate_original_usa ?= { has_variable = nesnd_khanate_war_outcome var:nesnd_khanate_war_outcome = 3 }
+					has_variable = nesnd_khanate_overcame_opponent
+				}
+			}
+			set_variable = nesnd_khanate_survived_wars
+			nesnd_native_khanate_accept_cultures = yes
+			save_temporary_scope_as = nesnd_khanate_survivor
+			every_state_region = {
+				limit = {
+					nesnd_settlement_race_region = yes
+					any_scope_state = { NOT = { owner ?= scope:nesnd_khanate_survivor } }
+				}
+				add_claim = scope:nesnd_khanate_survivor
+			}
+			trigger_event = { id = nesnd_native_khanate.2 popup = yes }
+		}
+		else = { set_variable = nesnd_khanate_no_intervention }
+	}
+}
+
+nesnd_khanate_conclude_play = {
+	if = {
+		limit = {
+			target ?= { NOT = { is_country_alive = yes } }
+			has_global_variable = nesnd_khanate_center_province
+			global_var:nesnd_khanate_center_province.owner ?= scope:nesnd_khanate_ending_opponent
+			initiator ?= {
+				is_country_alive = yes
+				NOT = { has_variable = nesnd_khanate_war_outcome }
+				NOT = { has_global_variable = nesnd_khanate_failed }
+			}
+		}
+		initiator ?= { nesnd_khanate_suppression_won = yes }
+	}
+	else_if = {
+		limit = {
+			target ?= { nesnd_is_current_khanate = yes is_country_alive = yes }
+			initiator ?= {
+				NOT = { is_country_alive = yes }
+				has_variable = nesnd_khanate_opponent_seat
+				var:nesnd_khanate_opponent_seat.owner ?= { nesnd_is_current_khanate = yes }
+			}
+		}
+		target ?= { set_variable = nesnd_khanate_overcame_opponent }
+	}
+	initiator ?= { trigger_event = { id = nesnd_native_khanate.90 days = 1 } }
+}
+
+nesnd_khanate_record_annexation = {
+	if = {
+		limit = {
+			scope:target ?= global_var:nesnd_khanate_current_country
+			scope:actor ?= {
+				is_country_alive = yes
+				OR = { c:USA ?= this was_formed_from = USA nesnd_hus_original_country = yes }
+				NOT = { has_variable = nesnd_khanate_war_outcome }
+				NOT = { has_global_variable = nesnd_khanate_failed }
+			}
+		}
+		scope:actor = { nesnd_khanate_suppression_won = yes }
+	}
+	else_if = {
+		limit = { scope:actor ?= global_var:nesnd_khanate_current_country }
+		scope:actor = { set_variable = nesnd_khanate_overcame_opponent }
+		scope:target = { set_variable = { name = nesnd_khanate_war_outcome value = 2 } }
+	}
+}
+
+nesnd_khanate_adopt_existing_play = {
+	# Only bind existing saved wars. Never replace their terms or redispatch old cases.
+	every_diplomatic_play = {
+		limit = {
+			nesnd_khanate_play_type = yes
+			target ?= global_var:nesnd_khanate_current_country
+			initiator ?= {
+				OR = { c:USA ?= this was_formed_from = USA nesnd_hus_original_country = yes }
+				NOT = { has_variable = nesnd_khanate_war_dispatched }
+			}
+		}
+		nesnd_khanate_record_play = yes
+		initiator ?= {
+			if = {
+				limit = { NOT = { has_journal_entry = nesnd_suppress_native_khanate } }
+				add_journal_entry = { type = nesnd_suppress_native_khanate }
+			}
+		}
+	}
+}
+
+# 8.3 原住民迁徙 ---------------------------------------------------------------
+# One batch, written like the Yin diaspora (nesnd_diaspora.txt:47-130), country scope (East Continent or USA).
+nesnd_native_migration_batch = {
+	save_temporary_scope_as = nesnd_migration_country
+	random_scope_state = {
+		limit = { nesnd_native_migration_source_state = yes }
+		random_scope_pop = {
+			limit = { nesnd_native_migration_pop = yes }
+			save_temporary_scope_as = nesnd_migration_pop
+		}
+	}
+	# Destination: any plains state not held by a country at war with us. East Continent's
+	# "settle locally" toggle keeps them on its own plains.
+	if = {
+		limit = { has_variable = nesnd_native_migration_local }
+		random_scope_state = {
+			limit = { nesnd_native_khanate_plains_state = yes }
+			save_temporary_scope_as = nesnd_migration_destination
+		}
+	}
+	else = {
+		random_state = {
+			limit = {
+				nesnd_native_khanate_plains_state = yes
+				owner ?= { NOT = { has_war_with = scope:nesnd_migration_country } }
+			}
+			save_temporary_scope_as = nesnd_migration_destination
+		}
+	}
+	if = {
+		limit = {
+			exists = scope:nesnd_migration_pop
+			exists = scope:nesnd_migration_destination
+		}
+		scope:nesnd_migration_pop = {
+			set_local_variable = {
+				name = nesnd_migration_amount
+				value = { value = total_size multiply = 0.1 floor = yes max = 20000 }
+			}
+			if = {
+				limit = { local_var:nesnd_migration_amount < 1 }
+				move_pop = scope:nesnd_migration_destination
+			}
+			else = {
+				move_partial_pop = { state = scope:nesnd_migration_destination population = local_var:nesnd_migration_amount }
+			}
+		}
+		scope:nesnd_migration_destination = { add_radicals_in_state = { value = 0.01 } }
+		nesnd_native_migration_claims = yes
+	}
+}
+
+# While Lakota or the khanate stands, it claims plains state regions where the target
+# cultures make up at least a fifth and that it does not own.
+nesnd_native_migration_claims = {
+	if = {
+		limit = { has_global_variable = nesnd_khanate_current_country }
+		global_var:nesnd_khanate_current_country ?= {
+			if = {
+				limit = { is_country_alive = yes }
+				save_temporary_scope_as = nesnd_migration_claimant
+			}
+		}
+	}
+	else_if = {
+		limit = { nesnd_khanate_lakota_available = yes }
+		c:LKT = { save_temporary_scope_as = nesnd_migration_claimant }
+	}
+	if = {
+		limit = { exists = scope:nesnd_migration_claimant }
+		every_state = {
+			limit = {
+				nesnd_native_khanate_plains_state = yes
+				nesnd_native_khanate_pop_share = yes
+				NOT = { owner ?= scope:nesnd_migration_claimant }
+			}
+			state_region = { add_claim = scope:nesnd_migration_claimant }
+		}
+	}
+}
+
+nesnd_native_migration_close = {
+	set_variable = nesnd_native_migration_closed
+	remove_variable = nesnd_native_migration_funded
+	remove_variable = nesnd_native_migration_local
+	if = {
+		limit = { has_modifier = nesnd_native_migration_funding }
+		remove_modifier = nesnd_native_migration_funding
+	}
+}
+
+# 8.2 拉科塔 -------------------------------------------------------------------
+
+# 乘起义而起：把东洲、美国「草原上的万户」的压力读数同步到本日志的两根条。
+# 读法照原版 "scope:journal_entry.scripted_bar_progress(...)"（00_communism.txt:466）。作用域：拉科塔；scope:journal_entry 是本日志。
+nesnd_lakota_rising_sync = {
+	c:HUS ?= {
+		je:nesnd_khanate_emergence ?= { save_temporary_scope_as = nesnd_lakota_hus_je }
+	}
+	c:USA ?= {
+		je:nesnd_khanate_emergence ?= { save_temporary_scope_as = nesnd_lakota_usa_je }
+	}
+	scope:journal_entry ?= {
+		if = {
+			limit = { exists = scope:nesnd_lakota_hus_je }
+			set_bar_progress = { name = nesnd_lakota_rising_hus_bar value = "scope:nesnd_lakota_hus_je.scripted_bar_progress(nesnd_khanate_pressure_bar)" }
+		}
+		else = { set_bar_progress = { name = nesnd_lakota_rising_hus_bar value = 0 } }
+		if = {
+			limit = { exists = scope:nesnd_lakota_usa_je }
+			set_bar_progress = { name = nesnd_lakota_rising_usa_bar value = "scope:nesnd_lakota_usa_je.scripted_bar_progress(nesnd_khanate_pressure_bar)" }
+		}
+		else = { set_bar_progress = { name = nesnd_lakota_rising_usa_bar value = 0 } }
+	}
+}
+
+# 遣使求庇：拉科塔向对方发事件 nesnd_native_khanate.20。TARGET 是 HUS、USA 或 GBR。作用域：拉科塔。
+nesnd_lakota_seek_protection = {
+	set_variable = { name = nesnd_lakota_protection_cooldown months = 24 }
+	set_variable = { name = nesnd_lakota_protection_pending days = 30 }
+	save_scope_as = nesnd_lakota_applicant
+	c:$TARGET$ ?= { trigger_event = { id = nesnd_native_khanate.20 popup = yes } }
+}
+
+# 号召万户：对方压力 +10（第一段入口 nesnd_native_khanate_add_pressure），两国关系 −20，花 50000 金。作用域：拉科塔。
+nesnd_lakota_rally = {
+	add_treasury = -50000
+	set_variable = { name = nesnd_lakota_rally_cooldown months = 12 }
+	save_scope_as = nesnd_lakota_rallier
+	c:$TARGET$ ?= {
+		change_relations = { country = root value = -20 }
+		nesnd_native_khanate_add_pressure = { AMOUNT = 10 }
+		trigger_event = { id = nesnd_native_khanate.23 popup = yes }
+	}
+}
+
+# 五年计划完成计数（目标五的社会主义一支）。原版 je_five_year_plan（00_communism.txt:1018）没有完成计数，
+# 这里每月看一次：一份计划结束时（日志消失，或换成没有记号的新一份），本国有成功修正
+# five_year_plan_welfare_mod 且没有失败修正 five_year_plan_failure_mod，就记一次。作用域：拉科塔。
+nesnd_lakota_track_five_year_plans = {
+	if = {
+		limit = { je:je_five_year_plan ?= { NOT = { has_variable = nesnd_lakota_fyp_tracked } } }
+		if = {
+			limit = { has_variable = nesnd_lakota_fyp_running }
+			nesnd_lakota_count_five_year_plan = yes
+		}
+		je:je_five_year_plan = { set_variable = nesnd_lakota_fyp_tracked }
+		set_variable = nesnd_lakota_fyp_running
+	}
+	else_if = {
+		limit = {
+			has_variable = nesnd_lakota_fyp_running
+			NOT = { has_journal_entry = je_five_year_plan }
+		}
+		nesnd_lakota_count_five_year_plan = yes
+		remove_variable = nesnd_lakota_fyp_running
+	}
+}
+
+nesnd_lakota_count_five_year_plan = {
+	if = {
+		limit = {
+			has_modifier = five_year_plan_welfare_mod
+			NOT = { has_modifier = five_year_plan_failure_mod }
+		}
+		if = {
+			limit = { NOT = { has_variable = nesnd_lakota_five_year_plans } }
+			set_variable = { name = nesnd_lakota_five_year_plans value = 0 }
+		}
+		change_variable = { name = nesnd_lakota_five_year_plans add = 1 }
+	}
+}
+
+# ==== 南美：nesnd_brazil ====
+# 巴西（美洲第 9 批）。
+
+# 印加称霸：巴西得到该州区里印加一方（印加或其附属）部分的宣称。作用域：state_region；root 是巴西。
+# 印加含由印加成立的任何国家（nesnd_is_inca，第 11 批）。
+nesnd_brz_claim_inca_part = {
+	if = {
+		limit = {
+			any_scope_state = {
+				owner = {
+					OR = {
+						nesnd_is_inca = yes
+						overlord ?= { nesnd_is_inca = yes }
+					}
+				}
+			}
+		}
+		add_claim = root
+	}
+}
+
+# ==== 南美：nesnd_colombia ====
+# 哥伦比亚（美洲第 9 批）。
+
+# 收复故土逐州计分：州区全境归本国或本国附属时，完成条一次性加分，本国在该州的部分得整合修正。只计一次。作用域：哥伦比亚。
+nesnd_clm_score_region = {
+	if = {
+		limit = {
+			NOT = { has_variable = nesnd_clm_scored_$KEY$ }
+			nesnd_clm_holds_region = { REGION = $REGION$ }
+		}
+		set_variable = nesnd_clm_scored_$KEY$
+		je:nesnd_clm_reclaim_homeland ?= {
+			add_progress = { name = nesnd_clm_reclaim_homeland_bar value = $POINTS$ }
+		}
+		every_scope_state = {
+			limit = { state_region = s:$REGION$ }
+			add_modifier = { name = nesnd_clm_homeland_integration years = 20 }
+		}
+	}
+}
+
+# 收复故土结束时清掉运行量。
+nesnd_clm_reclaim_homeland_clear = {
+	remove_variable = nesnd_clm_army_base
+	remove_variable = nesnd_clm_scored_ecuador
+	remove_variable = nesnd_clm_scored_cauca
+	remove_variable = nesnd_clm_scored_guaviare
+	remove_variable = nesnd_clm_scored_pastaza
+	remove_variable = nesnd_clm_scored_panama
+}
+
+# 请某藩归附：对方收到事件选同意与否（设计稿一.5 双方事件）。作用域：哥伦比亚。
+nesnd_clm_request_annex = {
+	set_variable = { name = nesnd_clm_annex_pending days = 30 }
+	save_scope_as = nesnd_annex_requester
+	c:$TAG$ = { trigger_event = { id = nesnd_colombia.1 popup = yes } }
+}
+
+# ==== 南美：nesnd_la_plata ====
+# 拉普拉塔（美洲第 9 批）。
+
+# 夺回智利海岸结束时清掉州区上的失地标记。
+nesnd_la_plata_retake_chile_clear = {
+	s:STATE_SANTIAGO = { remove_variable = nesnd_retake_chile_lost }
+	s:STATE_LOS_RIOS = { remove_variable = nesnd_retake_chile_lost }
+}
+
+# 集权宪法：向附属国发出并入请求，对方收到事件选同意与否（设计稿一.5 双方事件）。作用域：拉普拉塔。
+nesnd_la_plata_request_annex = {
+	set_variable = { name = nesnd_la_plata_annex_pending days = 30 }
+	save_scope_as = nesnd_annex_requester
+	c:$TAG$ = { trigger_event = { id = nesnd_la_plata.1 popup = yes } }
+}
+
+# 对方拒绝后的回执：先把它降为藩属，再开原版吞并附属国的博弈 dp_annex_subject（只认殖民地、傀儡、藩属、王领）。
+# 作用域：发起国；scope:nesnd_annex_target 是拒绝的一方。哥伦比亚对已成本国附属的旧藩同样用这一步。
+nesnd_annex_refused_subject_play = {
+	scope:nesnd_annex_target = {
+		if = {
+			limit = {
+				NOR = {
+					is_subject_type = subject_type_vassal
+					is_subject_type = subject_type_puppet
+					is_subject_type = subject_type_colony
+					is_subject_type = subject_type_crown_land
+				}
+			}
+			change_subject_type = subject_type_vassal
+		}
+	}
+	create_diplomatic_play = {
+		target_country = scope:nesnd_annex_target
+		type = dp_annex_subject
+	}
+}
+
+# ==== 南美：nesnd_inca_economy ====
+# 印加经济与资源（美洲第 8 批）。
+
+# 共和国的银行失败：外资之国 30 年，吴收到是否插手的事件。作用域：印加。
+nesnd_inca_republic_bank_fail = {
+	add_modifier = {
+		name = nesnd_inca_foreign_capital
+		years = 30
+	}
+	c:USM ?= {
+		custom_tooltip = nesnd_inca_republic_bank_wu_event_tt
+		trigger_event = { id = nesnd_inca_economy.2 popup = yes }
+	}
+	hidden_effect = {
+		set_variable = nesnd_inca_republic_bank_done
+		set_variable = { name = nesnd_inca_republic_bank_result value = 2 }
+	}
+}
+
+# 硝石之争收口：清掉入口变量与对手。作用域：按下「阿塔卡马的矿权」的国家。
+nesnd_saltpetre_dispute_clear = {
+	remove_variable = nesnd_saltpetre_dispute_pending
+	remove_variable = nesnd_saltpetre_rival
+}
+
+# 硝石之争失败：硝石之辱 20 年；对手是印加时推安第斯的矿脉条；结局事件二选一。作用域同上。
+nesnd_saltpetre_dispute_lost = {
+	add_modifier = {
+		name = nesnd_saltpetre_humiliation
+		years = 20
+	}
+	if = {
+		limit = {
+			exists = var:nesnd_saltpetre_rival
+			var:nesnd_saltpetre_rival = { nesnd_is_inca = yes }
+		}
+		custom_tooltip = nesnd_saltpetre_inca_veins_tt
+		hidden_effect = {
+			var:nesnd_saltpetre_rival = {
+				je:nesnd_inca_andean_veins ?= {
+					add_progress = { name = nesnd_inca_andean_veins_bar value = 15 }
+				}
+			}
+		}
+	}
+	else = {
+		custom_tooltip = nesnd_journal_effect_revealed_tt
+	}
+	var:nesnd_saltpetre_rival ?= { save_scope_as = nesnd_saltpetre_rival }
+	trigger_event = { id = nesnd_inca_economy.1 popup = yes }
+	hidden_effect = { nesnd_saltpetre_dispute_clear = yes }
+}
+
+# ==== 南美：nesnd_inca_unification ====
+# 印加统一线（美洲第 11 批）。
+
+# 四方之地：开启时记下哪些藩是本国的附属。作用域：印加。
+nesnd_fq_record_tributary = {
+	if = {
+		limit = { c:$TAG$ ?= { is_subject_of = root } }
+		set_variable = nesnd_fq_held_$TAG$
+	}
+}
+
+# 四方之地：某藩脱离（不再是本国附属，仍然存在）。照原版 peru_bolivia_events.8（events/brazil/peru_bolivia.txt:693-830）给该藩各州宣称，
+# AI 由此知道要打回来；条 −20。只算一次。作用域：印加，scope:journal_entry 是四方之地。
+nesnd_fq_check_departure = {
+	if = {
+		limit = {
+			has_variable = nesnd_fq_held_$TAG$
+			c:$TAG$ ?= { NOT = { is_subject_of = root } }
+		}
+		remove_variable = nesnd_fq_held_$TAG$
+		c:$TAG$ = {
+			every_scope_state = {
+				state_region = { add_claim = root }
+			}
+		}
+		scope:journal_entry ?= {
+			add_progress = { name = nesnd_inca_four_quarters_bar value = -20 }
+		}
+	}
+	else_if = {
+		limit = {
+			has_variable = nesnd_fq_held_$TAG$
+			NOT = { exists = c:$TAG$ }
+		}
+		remove_variable = nesnd_fq_held_$TAG$
+	}
+}
+
+# 请某藩入朝：对方收到事件选同意与否，本国收到回执（设计稿一.5 双方事件）。作用域：印加。
+nesnd_inca_court_request = {
+	set_variable = { name = nesnd_inca_court_pending days = 30 }
+	save_scope_as = nesnd_annex_requester
+	c:$TAG$ = { trigger_event = { id = nesnd_inca_unification.10 popup = yes } }
+}
+
+# 四方之地「南望」：太阳之子的天下开着就直接推条，没开就记下，开启后的第一个月读入。作用域：印加。
+nesnd_inca_sun_push = {
+	if = {
+		limit = { has_journal_entry = nesnd_inca_sun_child }
+		je:nesnd_inca_sun_child = {
+			add_progress = { name = nesnd_inca_sun_bar value = $AMOUNT$ }
+		}
+	}
+	else = {
+		if = {
+			limit = { NOT = { has_variable = nesnd_inca_sun_pending } }
+			set_variable = { name = nesnd_inca_sun_pending value = 0 }
+		}
+		change_variable = { name = nesnd_inca_sun_pending add = $AMOUNT$ }
+	}
+}
+
+# 统一线以失败或失效了结：巴西「安第斯的均势」读它（设计稿三.8、第九节巴西一行）。
+nesnd_inca_unification_fail = {
+	set_global_variable = nesnd_inca_unification_failed
+}
+
+# 建立玻利维亚：在本国人口最多的一块「印加旧地」建国（原版哈萨克起义 events/soi_events/00_ep1_kazakh_events.txt:61-68），
+# 其余各块划过去（set_state_owner，docs/effects.log:33752）。作用域：建立者。
+nesnd_create_bolivia = {
+	ordered_scope_state = {
+		limit = { nesnd_bolivia_land = yes }
+		order_by = total_population
+		position = 0
+		check_range_bounds = no
+		save_scope_as = nesnd_bolivia_seat
+	}
+	if = {
+		limit = { exists = scope:nesnd_bolivia_seat }
+		create_country = {
+			tag = BOL
+			origin = root
+			state = scope:nesnd_bolivia_seat
+		}
+		c:BOL ?= { save_scope_as = nesnd_bolivia }
+		if = {
+			limit = { exists = scope:nesnd_bolivia }
+			every_scope_state = {
+				limit = { nesnd_bolivia_land = yes }
+				set_state_owner = scope:nesnd_bolivia
+			}
+			scope:nesnd_bolivia = {
+				trigger_event = { id = nesnd_inca_unification.20 popup = yes }
+			}
+			trigger_event = { id = nesnd_inca_unification.21 popup = yes }
+		}
+	}
+}
+
+# 太阳之子的天下的分项加分。作用域：印加。
+nesnd_inca_sun_add = {
+	je:nesnd_inca_sun_child ?= {
+		add_progress = { name = nesnd_inca_sun_bar value = $AMOUNT$ }
+	}
+}
+
+# 四方之地的分项加分。作用域：印加。
+nesnd_fq_add = {
+	je:nesnd_inca_four_quarters ?= {
+		add_progress = { name = nesnd_inca_four_quarters_bar value = $AMOUNT$ }
+	}
+}
+
+# ==== 南美：nesnd_three_years_war ====
+# 三年战争一套（美洲第 7 批）。
+
+# 存下三年战争这场战争（博弈已成战争时）。
+nesnd_tyw_save_war = {
+	if = {
+		limit = { has_global_variable = nesnd_three_years_war_play }
+		random_diplomatic_play = {
+			limit = {
+				this ?= global_var:nesnd_three_years_war_play
+				is_war = yes
+			}
+			war = { save_scope_as = nesnd_tyw_war }
+		}
+	}
+}
+
+# 战局的唯一写入者：改全局值，夹在 −100 到 +100。战局条在三年战争日志每月同步。
+nesnd_three_years_war_shift = {
+	if = {
+		limit = { NOT = { has_global_variable = nesnd_three_years_war_score } }
+		set_global_variable = { name = nesnd_three_years_war_score value = 0 }
+	}
+	change_global_variable = { name = nesnd_three_years_war_score add = $AMOUNT$ }
+	if = {
+		limit = { global_var:nesnd_three_years_war_score > 100 }
+		set_global_variable = { name = nesnd_three_years_war_score value = 100 }
+	}
+	else_if = {
+		limit = { global_var:nesnd_three_years_war_score < -100 }
+		set_global_variable = { name = nesnd_three_years_war_score value = -100 }
+	}
+}
+
+# 印加一方每月：战争计月、占领推战局、继承危机入口、随机战事。作用域：印加。
+nesnd_three_years_war_monthly = {
+	if = {
+		limit = { nesnd_three_years_war_in_war = yes }
+		set_global_variable = nesnd_three_years_war_fought
+		if = {
+			limit = { NOT = { has_global_variable = nesnd_three_years_war_months } }
+			set_global_variable = { name = nesnd_three_years_war_months value = 0 }
+		}
+		change_global_variable = { name = nesnd_three_years_war_months add = 1 }
+		if = {
+			limit = { enemy_occupation > 0.2 }
+			nesnd_three_years_war_shift = { AMOUNT = -2 }
+		}
+		if = {
+			limit = {
+				OR = {
+					c:ARG ?= { enemy_occupation > 0.2 }
+					c:CHL ?= { enemy_occupation > 0.2 }
+				}
+			}
+			nesnd_three_years_war_shift = { AMOUNT = 2 }
+		}
+		if = {
+			limit = {
+				NOT = { has_global_variable = nesnd_inca_succession_opened }
+				has_law_or_variant = law_type:law_monarchy
+				ruler ?= { has_template = nesnd_a2_amaru }
+				OR = {
+					global_var:nesnd_three_years_war_months >= 12
+					je:nesnd_yupanqui_safety ?= {
+						scripted_bar_progress = { name = nesnd_yupanqui_safety_bar value < 40 }
+					}
+				}
+			}
+			set_global_variable = nesnd_inca_succession_opened
+			trigger_event = { id = nesnd_three_years_war.30 popup = yes }
+		}
+		random_list = {
+			10 = {}
+			1 = { trigger_event = { id = nesnd_three_years_war.1 popup = yes } }
+			1 = { c:ARG ?= { trigger_event = { id = nesnd_three_years_war.2 popup = yes } } }
+			1 = { trigger_event = { id = nesnd_three_years_war.3 popup = yes } }
+		}
+	}
+}
+
+# 三年战争了结。RESULT：0 隐藏失效，1 印加之胜，2 共和国之胜，3 僵持，4 未战而罢。
+nesnd_three_years_war_close = {
+	set_global_variable = nesnd_three_years_war_over
+	set_global_variable = { name = nesnd_three_years_war_result value = $RESULT$ }
+	if = {
+		limit = { NOT = { has_global_variable = nesnd_inca_succession_opened } }
+		set_global_variable = nesnd_inca_succession_settled
+	}
+	remove_global_variable = nesnd_three_years_war_months
+	remove_global_variable = nesnd_three_years_war_fought
+}
+
+# 推统一党与联省党的平衡：正数往统一党，负数往联省党。作用域：拉普拉塔。
+# 平衡日志（第 9 批）开着就直接推条；还没开就先记账，开日志时读入并清掉；日志结束后不再记。
+nesnd_la_plata_parties_push = {
+	if = {
+		limit = { has_journal_entry = nesnd_la_plata_parties }
+		je:nesnd_la_plata_parties = {
+			add_progress = { name = nesnd_la_plata_parties_bar value = $AMOUNT$ }
+		}
+	}
+	else_if = {
+		limit = { NOT = { has_variable = nesnd_la_plata_parties_done } }
+		if = {
+			limit = { NOT = { has_variable = nesnd_la_plata_parties_pending } }
+			set_variable = { name = nesnd_la_plata_parties_pending value = 0 }
+		}
+		change_variable = { name = nesnd_la_plata_parties_pending add = $AMOUNT$ }
+	}
+}
+
+# 尤潘基的安危：三年战争伤亡每满 1 万人扣 8。作用域：印加。
+nesnd_yupanqui_casualty_check = {
+	nesnd_tyw_save_war = yes
+	if = {
+		limit = {
+			exists = scope:nesnd_tyw_war
+			has_variable = nesnd_yupanqui_casualty_tiers
+			nesnd_tyw_inca_casualty_tiers > var:nesnd_yupanqui_casualty_tiers
+		}
+		save_temporary_scope_value_as = {
+			name = nesnd_yupanqui_casualty_loss
+			value = {
+				value = nesnd_tyw_inca_casualty_tiers
+				subtract = var:nesnd_yupanqui_casualty_tiers
+				multiply = -8
+			}
+		}
+		je:nesnd_yupanqui_safety ?= {
+			add_progress = { name = nesnd_yupanqui_safety_bar value = scope:nesnd_yupanqui_casualty_loss }
+		}
+		set_variable = { name = nesnd_yupanqui_casualty_tiers value = nesnd_tyw_inca_casualty_tiers }
+	}
+}
+
+# 抵御印加：伤亡每满 1 万人扣 5，热情高低每月推战争支持。作用域：拉普拉塔。
+nesnd_resist_inca_monthly = {
+	nesnd_tyw_save_war = yes
+	if = {
+		limit = { exists = scope:nesnd_tyw_war }
+		if = {
+			limit = {
+				has_variable = nesnd_resist_inca_casualty_tiers
+				nesnd_tyw_republic_casualty_tiers > var:nesnd_resist_inca_casualty_tiers
+			}
+			save_temporary_scope_value_as = {
+				name = nesnd_resist_inca_casualty_loss
+				value = {
+					value = nesnd_tyw_republic_casualty_tiers
+					subtract = var:nesnd_resist_inca_casualty_tiers
+					multiply = -5
+				}
+			}
+			je:nesnd_resist_inca ?= {
+				add_progress = { name = nesnd_resist_inca_bar value = scope:nesnd_resist_inca_casualty_loss }
+			}
+			set_variable = { name = nesnd_resist_inca_casualty_tiers value = nesnd_tyw_republic_casualty_tiers }
+		}
+		if = {
+			limit = {
+				je:nesnd_resist_inca ?= { scripted_bar_progress = { name = nesnd_resist_inca_bar value >= 60 } }
+			}
+			scope:nesnd_tyw_war = { add_war_war_support = { target = root value = 2 } }
+		}
+		else_if = {
+			limit = {
+				je:nesnd_resist_inca ?= { scripted_bar_progress = { name = nesnd_resist_inca_bar value <= 20 } }
+			}
+			scope:nesnd_tyw_war = { add_war_war_support = { target = root value = -2 } }
+		}
+	}
+}
+
+# 继承危机开局：定下三位候选人。作用域：印加。
+nesnd_inca_succession_setup = {
+	set_global_variable = nesnd_inca_succession_opened
+	if = {
+		limit = { exists = heir }
+		heir = { save_scope_as = nesnd_inca_heir_candidate }
+	}
+	else = {
+		create_character = {
+			template = nesnd_inca_heir_candidate
+			save_scope_as = nesnd_inca_heir_candidate
+		}
+	}
+	set_variable = { name = nesnd_inca_candidate_heir value = scope:nesnd_inca_heir_candidate }
+	if = {
+		limit = { any_scope_character = { has_template = nesnd_a2_rumi } }
+		random_scope_character = {
+			limit = { has_template = nesnd_a2_rumi }
+			save_scope_as = nesnd_inca_general_candidate
+		}
+	}
+	else = {
+		create_character = {
+			template = nesnd_a2_rumi
+			save_scope_as = nesnd_inca_general_candidate
+		}
+	}
+	set_variable = { name = nesnd_inca_candidate_general value = scope:nesnd_inca_general_candidate }
+	create_character = {
+		template = nesnd_inca_cusco_noble
+		save_scope_as = nesnd_inca_noble_candidate
+	}
+	set_variable = { name = nesnd_inca_candidate_noble value = scope:nesnd_inca_noble_candidate }
+}
+
+# 继承危机定局：在位的尤潘基立此人为储君，否则此人即位。CANDIDATE：heir、general、noble。
+nesnd_inca_succession_crown = {
+	if = {
+		limit = { ruler ?= { has_template = nesnd_a2_amaru } }
+		var:nesnd_inca_candidate_$CANDIDATE$ ?= { save_scope_as = nesnd_inca_winner }
+		if = {
+			limit = { exists = scope:nesnd_inca_winner }
+			set_heir = scope:nesnd_inca_winner
+		}
+	}
+	else = {
+		var:nesnd_inca_candidate_$CANDIDATE$ ?= {
+			if = {
+				limit = { is_ruler_of_own_country = no }
+				set_character_as_ruler = yes
+			}
+		}
+	}
+	set_variable = { name = nesnd_inca_final_heir value = nesnd_inca_support_heir }
+	set_variable = { name = nesnd_inca_final_general value = nesnd_inca_support_general }
+	set_variable = { name = nesnd_inca_final_noble value = nesnd_inca_support_noble }
+	set_global_variable = { name = nesnd_inca_succession_winner value = $WINNER$ }
+	set_global_variable = nesnd_inca_succession_settled
+	remove_variable = nesnd_inca_succession_decreed
+	trigger_event = { id = nesnd_three_years_war.50 popup = yes }
+}
+
+# 败方集团的不满与所倚运动的激进。作用域：印加。
+nesnd_inca_succession_loser = {
+	add_modifier = { name = nesnd_inca_succession_slighted_$IG$ years = 20 }
+	if = {
+		limit = { var:nesnd_inca_final_$CANDIDATE$ >= 50 }
+		every_political_movement = {
+			limit = {
+				any_influenced_interest_group = { is_interest_group_type = ig_$IG$ }
+			}
+			add_modifier = { name = nesnd_inca_succession_loser_movement years = 10 }
+		}
+	}
+}
+
+# ==== 南美：nesnd_far_east_bank ====
+# 极东银行（美洲第 10 批，设计稿三.2「皇室的证券」）。
+# 全局变量：nesnd_feb_total 总金额，nesnd_feb_capital 银行本金，nesnd_feb_growth 去年增长率，nesnd_feb_owner 银行主人，
+# nesnd_feb_in_guangdong 已迁广东，nesnd_feb_first_year 开设当年，nesnd_feb_fallen 已垮。
+# 国家变量：nesnd_feb_stake 持股，nesnd_feb_gdp_last 去年 GDP（银行主人与南洋宣慰司 DEI），nesnd_feb_contacted 已接触。
+
+# 银行主人：银行所在州区（浙海，迁址后广东）人口最多一块的拥有国（设计稿第五节）。
+nesnd_feb_update_owner = {
+	if = {
+		limit = { has_global_variable = nesnd_feb_in_guangdong }
+		s:STATE_GUANGDONG = {
+			ordered_scope_state = {
+				order_by = state_population
+				position = 0
+				check_range_bounds = no
+				owner = { set_global_variable = { name = nesnd_feb_owner value = this } }
+			}
+		}
+	}
+	else = {
+		s:STATE_ZHEJIANG = {
+			ordered_scope_state = {
+				order_by = state_population
+				position = 0
+				check_range_bounds = no
+				owner = { set_global_variable = { name = nesnd_feb_owner value = this } }
+			}
+		}
+	}
+}
+
+# 记下银行主人与南洋宣慰司今年的 GDP（写法照原版 05_austria_journal_entries.txt:214-219）。
+nesnd_feb_record_gdp = {
+	global_var:nesnd_feb_owner ?= {
+		set_variable = { name = nesnd_feb_gdp_last value = gdp }
+	}
+	c:DEI ?= {
+		set_variable = { name = nesnd_feb_gdp_last value = gdp }
+	}
+}
+
+# 开设：本金 50 万，印加持股 30 万，总金额 80 万。只在第一次开设时执行。
+nesnd_feb_open = {
+	if = {
+		limit = { NOT = { has_global_variable = nesnd_feb_total } }
+		nesnd_feb_update_owner = yes
+		set_global_variable = { name = nesnd_feb_capital value = nesnd_feb_opening_capital }
+		set_global_variable = { name = nesnd_feb_total value = nesnd_feb_opening_capital }
+		set_global_variable = { name = nesnd_feb_growth value = 0 }
+		set_global_variable = nesnd_feb_first_year
+		every_country = { limit = { nesnd_is_inca = yes }
+			if = {
+				limit = {
+					is_country_alive = yes
+					NOT = { this = global_var:nesnd_feb_owner }
+				}
+				set_variable = { name = nesnd_feb_stake value = nesnd_feb_inca_opening_stake }
+				change_global_variable = { name = nesnd_feb_total add = nesnd_feb_inca_opening_stake }
+			}
+		}
+		nesnd_feb_record_gdp = yes
+	}
+}
+
+# 每月：更新银行主人，查改制、被占与迁址。各本银行日志都调用，第一次调用后条件已变，同月再调不会重复执行。
+nesnd_feb_monthly = {
+	if = {
+		limit = { nesnd_feb_bank_open = yes }
+		nesnd_feb_update_owner = yes
+		if = {
+			limit = {
+				global_var:nesnd_feb_owner ?= {
+					OR = {
+						has_law_or_variant = law_type:law_cooperative_ownership
+						has_law_or_variant = law_type:law_command_economy
+					}
+				}
+			}
+			nesnd_feb_collapse = { BAILOUT = no }
+		}
+		else_if = {
+			limit = {
+				has_global_variable = nesnd_feb_in_guangdong
+				nesnd_feb_seat_occupied = yes
+			}
+			nesnd_feb_collapse = { BAILOUT = no }
+		}
+		else_if = {
+			limit = {
+				NOT = { has_global_variable = nesnd_feb_in_guangdong }
+				nesnd_feb_seat_occupied = yes
+			}
+			set_global_variable = nesnd_feb_in_guangdong
+			nesnd_feb_update_owner = yes
+			every_country = {
+				limit = {
+					OR = {
+						has_variable = nesnd_feb_stake
+						nesnd_feb_is_owner = yes
+					}
+				}
+				trigger_event = { id = nesnd_far_east_bank.3 popup = yes }
+			}
+		}
+	}
+}
+
+# 每年核算（设计稿三.2「每年核算」1–5）。开设当年只记 GDP。
+nesnd_feb_yearly = {
+	if = {
+		limit = { has_global_variable = nesnd_feb_first_year }
+		remove_global_variable = nesnd_feb_first_year
+		nesnd_feb_record_gdp = yes
+	}
+	else = {
+		# 1. 增长率：银行主人与南洋宣慰司的 GDP 增长率取平均，除以 10，再加 −0.15、0、+0.15 之一。
+		set_global_variable = { name = nesnd_feb_growth value = 0 }
+		global_var:nesnd_feb_owner ?= {
+			if = {
+				limit = {
+					has_variable = nesnd_feb_gdp_last
+					var:nesnd_feb_gdp_last > 0
+				}
+				set_global_variable = { name = nesnd_feb_growth value = nesnd_feb_country_growth }
+			}
+		}
+		c:DEI ?= {
+			if = {
+				limit = {
+					is_country_alive = yes
+					NOT = { nesnd_feb_is_owner = yes }
+					has_variable = nesnd_feb_gdp_last
+					var:nesnd_feb_gdp_last > 0
+				}
+				change_global_variable = { name = nesnd_feb_growth add = nesnd_feb_country_growth }
+				change_global_variable = { name = nesnd_feb_growth divide = 2 }
+			}
+		}
+		change_global_variable = { name = nesnd_feb_growth divide = 10 }
+		random_list = {
+			1 = { change_global_variable = { name = nesnd_feb_growth add = -0.15 } }
+			1 = { change_global_variable = { name = nesnd_feb_growth add = 0 } }
+			1 = { change_global_variable = { name = nesnd_feb_growth add = 0.15 } }
+		}
+		# 2. 总金额、本金与各国持股同乘 (1 + r)。
+		change_global_variable = { name = nesnd_feb_total multiply = nesnd_feb_growth_factor }
+		change_global_variable = { name = nesnd_feb_capital multiply = nesnd_feb_growth_factor }
+		every_country = {
+			limit = { has_variable = nesnd_feb_stake }
+			change_variable = { name = nesnd_feb_stake multiply = nesnd_feb_growth_factor }
+		}
+		# 3. 重新记下今年的 GDP。
+		nesnd_feb_record_gdp = yes
+		# 4. 分红：持股的 0.5%；与银行主人交战或互为宿敌的这年不分红。
+		every_country = {
+			limit = {
+				has_variable = nesnd_feb_stake
+				var:nesnd_feb_stake > 0
+				nesnd_feb_not_hostile_to_owner = yes
+			}
+			add_treasury = nesnd_feb_dividend_value
+		}
+		# 5. 总金额不高于 0：资金归零。
+		if = {
+			limit = { global_var:nesnd_feb_total <= 0 }
+			nesnd_feb_collapse = { BAILOUT = yes }
+		}
+	}
+}
+
+# 买入：花 AMOUNT 进银行主人的私人投资池，本国持股、总金额各加 AMOUNT；每买一次吴与本国关系 +30。
+nesnd_feb_buy = {
+	if = {
+		limit = { nesnd_feb_bank_open = yes }
+		add_treasury = -$AMOUNT$
+		global_var:nesnd_feb_owner ?= {
+			add_investment_pool = $AMOUNT$
+		}
+		if = {
+			limit = {
+				exists = c:USM
+				NOT = { OR = { c:USM ?= this was_formed_from = USM } }
+			}
+			change_relations = {
+				country = c:USM
+				value = 30
+			}
+		}
+		custom_tooltip = {
+			text = nesnd_feb_buy_stake_$AMOUNT$_tt
+			if = {
+				limit = { NOT = { has_variable = nesnd_feb_stake } }
+				set_variable = { name = nesnd_feb_stake value = 0 }
+			}
+			change_variable = { name = nesnd_feb_stake add = $AMOUNT$ }
+			change_global_variable = { name = nesnd_feb_total add = $AMOUNT$ }
+		}
+	}
+	else = {
+		custom_tooltip = nesnd_feb_bank_gone_tt
+	}
+}
+
+# 卖出：卖出 VALUE（nesnd_feb_sell_5 一类脚本值）进国库，本国持股、总金额各减同样的数。不从银行主人那里扣。
+nesnd_feb_sell = {
+	if = {
+		limit = {
+			nesnd_feb_bank_open = yes
+			has_variable = nesnd_feb_stake
+		}
+		add_treasury = $VALUE$
+		custom_tooltip = {
+			text = nesnd_feb_sell_stake_tt
+			change_global_variable = { name = nesnd_feb_total subtract = $VALUE$ }
+			change_variable = { name = nesnd_feb_stake subtract = $VALUE$ }
+		}
+	}
+	else = {
+		custom_tooltip = nesnd_feb_bank_gone_tt
+	}
+}
+
+# 银行垮台。BAILOUT = yes 为资金归零（每年核算归零或被做空成功），持股国与银行主人可以救市；
+# BAILOUT = no 为广东又被占或银行主人改制，没有救市。做空成功时调用前已存 scope:nesnd_feb_shorter，它不收救市事件。
+nesnd_feb_collapse = {
+	global_var:nesnd_feb_owner ?= { save_scope_as = nesnd_feb_fallen_owner }
+	# 印加仍持股：皇室动荡 15 年，拉普拉塔的战争热情上升。
+	if = {
+		limit = {
+			any_country = {
+				nesnd_is_inca = yes
+				has_variable = nesnd_feb_stake
+				var:nesnd_feb_stake > 0
+			}
+		}
+		every_country = {
+			limit = { nesnd_is_inca = yes }
+			add_modifier = {
+				name = nesnd_feb_royal_turmoil
+				years = 15
+			}
+			every_political_movement = {
+				limit = {
+					OR = {
+						is_political_movement_type = movement_liberal
+						is_political_movement_type = movement_radical
+					}
+				}
+				add_modifier = { name = nesnd_feb_republican_agitation years = 15 }
+			}
+		}
+		c:ARG ?= {
+			trigger_event = { id = nesnd_far_east_bank.6 popup = yes }
+		}
+	}
+	every_country = {
+		limit = {
+			OR = {
+				has_variable = nesnd_feb_stake
+				scope:nesnd_feb_fallen_owner ?= this
+			}
+		}
+		if = {
+			limit = {
+				always = $BAILOUT$
+				NOT = { scope:nesnd_feb_shorter ?= this }
+				scope:nesnd_feb_fallen_owner ?= this
+			}
+			set_variable = { name = nesnd_feb_lost_total value = global_var:nesnd_feb_total }
+			trigger_event = { id = nesnd_far_east_bank.4 popup = yes }
+		}
+		else_if = {
+			limit = {
+				always = $BAILOUT$
+				NOT = { scope:nesnd_feb_shorter ?= this }
+				has_variable = nesnd_feb_stake
+				var:nesnd_feb_stake > 0
+			}
+			set_variable = { name = nesnd_feb_lost_stake value = var:nesnd_feb_stake }
+			trigger_event = { id = nesnd_far_east_bank.4 popup = yes }
+		}
+		trigger_event = { id = nesnd_far_east_bank.5 popup = yes }
+	}
+	# 删掉全部银行变量与各国的持股变量。
+	every_country = {
+		limit = {
+			OR = {
+				has_variable = nesnd_feb_stake
+				has_variable = nesnd_feb_gdp_last
+				has_variable = nesnd_feb_contacted
+			}
+		}
+		remove_variable = nesnd_feb_stake
+		remove_variable = nesnd_feb_gdp_last
+		remove_variable = nesnd_feb_contacted
+	}
+	remove_global_variable = nesnd_feb_total
+	remove_global_variable = nesnd_feb_capital
+	remove_global_variable = nesnd_feb_growth
+	remove_global_variable = nesnd_feb_owner
+	remove_global_variable = nesnd_feb_in_guangdong
+	remove_global_variable = nesnd_feb_first_year
+	set_global_variable = nesnd_feb_fallen
+}
+
+# 拉普拉塔的战争热情 +20：「抵御印加」还开着就推条，否则记在留给后批的最终热情上（上限 100）。
+nesnd_feb_la_plata_enthusiasm = {
+	if = {
+		limit = { has_journal_entry = nesnd_resist_inca }
+		je:nesnd_resist_inca ?= {
+			custom_tooltip = nesnd_feb_la_plata_bar_up_tt
+			add_progress = { name = nesnd_resist_inca_bar value = 20 }
+		}
+	}
+	else = {
+		custom_tooltip = {
+			text = nesnd_feb_la_plata_kept_up_tt
+			if = {
+				limit = { has_variable = nesnd_resist_inca_final_enthusiasm }
+				change_variable = { name = nesnd_resist_inca_final_enthusiasm add = 20 }
+				clamp_variable = { name = nesnd_resist_inca_final_enthusiasm max = 100 min = 0 }
+			}
+			else = {
+				set_variable = { name = nesnd_resist_inca_final_enthusiasm value = 20 }
+			}
+		}
+	}
+}

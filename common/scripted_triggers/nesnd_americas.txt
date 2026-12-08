@@ -1,0 +1,1445 @@
+﻿# 美洲项目（2026-12-07 起）的脚本触发，照原版同一文件夹按内容包归一个文件；各段标原主题。
+
+# ==== 北美：nesnd_north_america ====
+# 北美往来与新大陆之争、加拿大的疆界（美洲第 12 批，设计稿四.5、四.10.6–10.7）。
+
+# 东洲、美国都在。作用域任意。
+nesnd_america_pair_exists = {
+	c:HUS ?= { is_country_alive = yes }
+	c:USA ?= { is_country_alive = yes }
+}
+
+# 本国是东洲或美国。作用域：国家。
+nesnd_america_pair_member = {
+	OR = {
+		c:HUS ?= this was_formed_from = HUS
+		c:USA ?= this was_formed_from = USA
+	}
+}
+
+# 两国处于战争中。作用域任意。
+nesnd_america_pair_at_war = {
+	c:HUS ?= { has_war_with = c:USA }
+}
+
+# 本国对另一国的州有宣称。作用域：东洲或美国。
+nesnd_america_claims_partner = {
+	OR = {
+		AND = {
+			OR = { c:HUS ?= this was_formed_from = HUS }
+			c:USA ?= { any_scope_state = { has_claim_by = c:HUS } }
+		}
+		AND = {
+			OR = { c:USA ?= this was_formed_from = USA }
+			c:HUS ?= { any_scope_state = { has_claim_by = c:USA } }
+		}
+	}
+}
+
+# 两国之间有外交博弈。作用域任意。
+nesnd_america_pair_in_play = {
+	c:HUS ?= { is_diplomatic_play_enemy_of = c:USA }
+}
+
+# 两国关系读数：东洲对美国。作用域任意。
+nesnd_america_relations_at_least = {
+	c:HUS ?= { "relations(c:USA)" >= $VALUE$ }
+}
+
+# 北美睦邻、两国互资（设计稿四.5「开局一组三」「两国互资」）。
+nesnd_america_good_neighbour_running = {
+	has_global_variable = nesnd_america_good_neighbour_active
+}
+
+nesnd_america_investment_rights_both = {
+	c:HUS ?= { has_treaty_foreign_investment_rights_with = { TARGET = c:USA } }
+	c:USA ?= { has_treaty_foreign_investment_rights_with = { TARGET = c:HUS } }
+}
+
+# 北美石油战争：美国内战中分离一方仍在与美国交战。作用域任意。
+nesnd_oil_war_rebels_exist = {
+	c:USA ?= { has_journal_entry = je_acw_war }
+	any_country = {
+		is_secessionist = yes
+		civil_war_origin_country ?= c:USA
+		has_war_with = c:USA
+	}
+}
+
+# 东洲能否介入内战（同哥伦比亚「北伐」三条）。作用域：东洲。
+nesnd_oil_war_can_intervene = {
+	OR = { c:HUS ?= this was_formed_from = HUS }
+	NOT = { has_global_variable = nesnd_america_oil_war_started }
+	in_default = no
+	army_power_projection > 0
+	custom_tooltip = {
+		text = nesnd_oil_war_no_other_war_tt
+		is_at_war = no
+	}
+	custom_tooltip = {
+		text = nesnd_oil_war_rebels_tt
+		nesnd_oil_war_rebels_exist = yes
+	}
+}
+
+# 新大陆之争（设计稿四.5「主日志」）。
+nesnd_nwc_open = {
+	has_global_variable = nesnd_nwc_open
+}
+
+# 本国是新大陆之争的一方，并且当前合格（存在、不是附属国；墨西哥另须为列强）。作用域：国家。
+nesnd_nwc_side_member = {
+	OR = {
+		c:HUS ?= this was_formed_from = HUS
+		c:USA ?= this was_formed_from = USA
+		c:MEX ?= this was_formed_from = MEX
+		global_var:nesnd_nwc_brit_holder ?= this
+		AND = {
+			nesnd_is_lakota = yes
+			has_variable = nesnd_lakota_paramount_done
+		}
+	}
+}
+
+nesnd_nwc_side_eligible = {
+	is_country_alive = yes
+	is_subject = no
+	trigger_if = {
+		limit = { OR = { c:MEX ?= this was_formed_from = MEX } }
+		country_rank >= rank_value:great_power
+	}
+	# 第 13 批：拉科塔完成「诸部共主」且是列强（设计稿四.8.2 目标五）。
+	trigger_if = {
+		limit = { nesnd_is_lakota = yes }
+		has_variable = nesnd_lakota_paramount_done
+		country_rank >= rank_value:great_power
+	}
+}
+
+# 英国一方的持条者候选：首都在加拿大联邦地区、不是附属国的独立国（不算东洲、美国、墨西哥）。作用域：国家。
+nesnd_nwc_canada_independent = {
+	is_country_alive = yes
+	is_subject = no
+	NOT = { is_country_type = decentralized }
+	capital ?= { is_in_geographic_region = geographic_region_canadian_confederation }
+	NOR = {
+		c:HUS ?= this was_formed_from = HUS
+		c:USA ?= this was_formed_from = USA
+		c:MEX ?= this was_formed_from = MEX
+	}
+}
+
+# 和解合并（设计稿四.5「和解合并」）。作用域任意。
+nesnd_nwc_merger_conditions = {
+	nesnd_nwc_open = yes
+	NOT = { has_global_variable = nesnd_nwc_winner }
+	custom_tooltip = {
+		text = nesnd_nwc_merger_investment_tt
+		has_global_variable = nesnd_america_mutual_investment_done
+	}
+	custom_tooltip = {
+		text = nesnd_nwc_merger_pair_tt
+		c:HUS ?= { is_country_alive = yes is_subject = no }
+		c:USA ?= { is_country_alive = yes is_subject = no }
+	}
+	custom_tooltip = {
+		text = nesnd_nwc_merger_relations_tt
+		nesnd_america_relations_at_least = { VALUE = relations_threshold:amicable }
+	}
+	custom_tooltip = {
+		text = nesnd_nwc_merger_tension_tt
+		nesnd_america_tension < 25
+	}
+	custom_tooltip = {
+		text = nesnd_america_not_at_war_tt
+		NOT = { nesnd_america_pair_at_war = yes }
+	}
+}
+
+# 加拿大的疆界（设计稿四.10.6）。
+# 本方：日志所属国及其附属国。作用域：国家；root 是日志所属国。
+nesnd_canada_borders_side = {
+	OR = {
+		this = root
+		is_subject_of = root
+	}
+}
+
+nesnd_canada_borders_identity = {
+	OR = {
+		nesnd_gbr_na_identity = yes
+		AND = {
+			is_subject = no
+			NOT = { is_country_type = decentralized }
+			capital ?= { is_in_geographic_region = geographic_region_canadian_confederation }
+		}
+	}
+}
+
+nesnd_canada_borders_ready = {
+	trigger_if = {
+		limit = { OR = { c:GBR ?= this was_formed_from = GBR } }
+		custom_tooltip = {
+			text = nesnd_canada_borders_gbr_ready_tt
+			OR = {
+				has_variable = nesnd_gbr_na_railway_done
+				AND = {
+					any_country = { has_variable = nesnd_que_army_done }
+					any_country = { has_variable = nesnd_ont_army_done }
+				}
+			}
+		}
+	}
+	trigger_else = {
+		custom_tooltip = {
+			text = nesnd_canada_borders_colony_ready_tt
+			OR = {
+				AND = {
+					has_variable = nesnd_que_army_done
+					has_variable = nesnd_que_industry_done
+				}
+				AND = {
+					has_variable = nesnd_ont_army_done
+					has_variable = nesnd_ont_mill_done
+				}
+			}
+		}
+	}
+}
+
+# ==== 北美：nesnd_settlement_race ====
+# Region scope for the shared seven-region arena; state scope for a particular holding.
+nesnd_settlement_race_region = {
+	OR = {
+		this = s:STATE_MONTANA
+		this = s:STATE_WYOMING
+		this = s:STATE_COLORADO
+		this = s:STATE_NORTH_DAKOTA
+		this = s:STATE_SOUTH_DAKOTA
+		this = s:STATE_NEBRASKA
+		this = s:STATE_KANSAS
+	}
+}
+
+nesnd_settlement_race_state = {
+	state_region = { nesnd_settlement_race_region = yes }
+}
+
+nesnd_settlement_race_entire_arena = {
+	owns_entire_state_region = STATE_MONTANA
+	owns_entire_state_region = STATE_WYOMING
+	owns_entire_state_region = STATE_COLORADO
+	owns_entire_state_region = STATE_NORTH_DAKOTA
+	owns_entire_state_region = STATE_SOUTH_DAKOTA
+	owns_entire_state_region = STATE_NEBRASKA
+	owns_entire_state_region = STATE_KANSAS
+}
+
+# Used by this journal and the later Contest for the New World.
+nesnd_america_post_slavery_question = {
+	c:USA ?= {
+		OR = {
+			game_date >= 1866.1.1
+			AND = {
+				has_global_variable = american_civil_war
+				NOT = { has_journal_entry = je_acw_war }
+			}
+			AND = {
+				NOR = {
+					has_global_variable = american_civil_war
+					has_journal_entry = je_acw_countdown
+				}
+				OR = {
+					has_law_or_variant = law_type:law_slavery_banned
+					has_variable = je_acw_countdown_complete
+				}
+			}
+		}
+	}
+}
+
+nesnd_settlement_race_participants_exist = {
+	c:HUS ?= { is_country_alive = yes }
+	c:USA ?= { is_country_alive = yes }
+}
+
+nesnd_settlement_race_participant = {
+	OR = {
+		c:HUS ?= this was_formed_from = HUS
+		c:USA ?= this was_formed_from = USA
+	}
+}
+
+nesnd_settlement_race_is_active = {
+	has_global_variable = nesnd_settlement_race_population_goal
+	NOT = { has_global_variable = nesnd_settlement_race_boundary_agreed }
+}
+
+# Both Plains journals can call this from their own monthly progress.
+nesnd_settlement_race_non_native_growth = {
+	nesnd_settlement_race_is_active = yes
+	nesnd_settlement_race_non_native_population >= global_var:nesnd_settlement_race_non_native_goal
+}
+
+nesnd_settlement_race_boundary_conditions = {
+	nesnd_settlement_race_is_active = yes
+	nesnd_settlement_race_participants_exist = yes
+	c:HUS ?= { NOT = { has_war_with = c:USA } }
+	nesnd_america_tension < 50
+}
+
+nesnd_settlement_race_boundary_live = {
+	nesnd_settlement_race_boundary_conditions = yes
+	global_var:nesnd_settlement_race_boundary_sender ?= scope:nesnd_settlement_race_sender
+}
+
+nesnd_settlement_race_pressure_cost = {
+	nesnd_native_khanate_pressure_active = yes
+	any_scope_state = {
+		nesnd_settlement_race_state = yes
+		nesnd_native_khanate_pop_share = yes
+	}
+}
+
+# ==== 北美：nesnd_hus_economy ====
+# STATE scope. The eight regions of Dongzhou's Pacific coastal route.
+nesnd_hus_economy_pacific_state = {
+	OR = {
+		state_region = s:STATE_SOUTH_DAYUAN
+		state_region = s:STATE_CALIFORNIA
+		state_region = s:STATE_NORTH_DAYUAN
+		state_region = s:STATE_OREGON
+		state_region = s:STATE_WASHINGTON
+		state_region = s:STATE_BRITISH_COLUMBIA
+		state_region = s:STATE_LINMANG_AIXUE
+		state_region = s:STATE_ALASKA
+	}
+}
+
+nesnd_hus_miracle_republic = {
+	OR = {
+		has_law_or_variant = law_type:law_presidential_republic
+		has_law_or_variant = law_type:law_parliamentary_republic
+		has_law_or_variant = law_type:law_council_republic
+	}
+}
+
+# MOVEMENT scope, with the award country in ROOT.
+nesnd_hus_miracle_affected_movement = {
+	OR = {
+		is_political_movement_type = movement_socialist
+		is_political_movement_type = movement_anarchist
+		AND = {
+			root = { var:nesnd_hus_miracle_political_path <= 2 }
+			OR = {
+				is_political_movement_type = movement_royalist_absolutist
+				is_political_movement_type = movement_royalist_constitutional
+			}
+		}
+		AND = {
+			root = { var:nesnd_hus_miracle_political_path = 3 }
+			OR = {
+				is_political_movement_type = movement_liberal
+				is_political_movement_type = movement_radical
+			}
+		}
+	}
+}
+
+# ==== 北美：nesnd_mexican_republic ====
+# Mexican republican politics and the two equality disputes.
+
+nesnd_mex_is_republic = {
+	OR = {
+		has_law_or_variant = law_type:law_presidential_republic
+		has_law_or_variant = law_type:law_parliamentary_republic
+		has_law_or_variant = law_type:law_council_republic
+	}
+}
+
+nesnd_mex_faction_territorial_crisis = {
+	OR = {
+		num_states <= 5
+		NOT = { any_scope_state = { state_region = s:STATE_MEXICO } }
+	}
+}
+
+nesnd_mex_northern_economy_state = {
+	OR = {
+		state_region = s:STATE_CHIHUAHUA
+		state_region = s:STATE_DURANGO
+		state_region = s:STATE_SINALOA
+		state_region = s:STATE_ZACATECAS
+		state_region = s:STATE_BAJIO
+	}
+}
+
+nesnd_mex_southern_economy_state = {
+	OR = {
+		state_region = s:STATE_MEXICO
+		state_region = s:STATE_VERACRUZ
+		state_region = s:STATE_GUERRERO
+		state_region = s:STATE_OAXACA
+		state_region = s:STATE_JALISCO
+	}
+}
+
+# These are state scopes, including separate pieces of a split state region.
+nesnd_mex_yucatan_state = {
+	OR = {
+		state_region = s:STATE_YUCATAN
+		state_region = s:STATE_CHIAPAS
+	}
+}
+
+nesnd_mex_descendant_state = { state_region = s:STATE_RIO_GRANDE }
+
+nesnd_mex_equality_insurrection = {
+	OR = {
+		any_political_movement = {
+			OR = {
+				is_insurrectionary = yes
+				is_revolutionary = yes
+			}
+		}
+		any_diplomatic_play = {
+			target_is = c:MEX
+			initiator.civil_war_origin_country ?= c:MEX
+		}
+	}
+}
+
+nesnd_mex_equality_release_possible = {
+	custom_tooltip = {
+		text = nesnd_mex_release_new_country_tt
+		NOT = { exists = c:$TAG$ }
+	}
+	custom_tooltip = {
+		text = nesnd_mex_release_land_tt
+		any_scope_state = {
+			$STATES$ = yes
+			is_capital = no
+		}
+	}
+}
+
+# Country scope (Dongzhou).
+nesnd_mex_bloc_contact = {
+	OR = { c:HUS ?= this was_formed_from = HUS }
+	c:MEX ?= {
+		is_country_alive = yes
+		is_revolutionary = no
+		NOT = { is_subject_of = c:HUS }
+	}
+	is_revolutionary = no
+	NOT = { is_diplomatic_play_enemy_of = c:MEX }
+}
+
+nesnd_mex_bloc_can_join = {
+	nesnd_mex_bloc_contact = yes
+	is_power_bloc_leader = yes
+	NOT = { is_in_same_power_bloc = c:MEX }
+}
+
+nesnd_mex_bloc_can_found = {
+	nesnd_mex_bloc_contact = yes
+	is_subject = no
+	is_in_power_bloc = no
+	NOT = { has_law_or_variant = law_type:law_isolationism }
+	c:MEX ?= {
+		is_subject = no
+		is_in_power_bloc = no
+	}
+}
+
+# Mexican and Dongzhou cross-border journals.
+# Mexico's gold-forest project and the exact two sides of its royalist revolt.
+
+nesnd_mex_crossborder_republic = {
+	OR = {
+		has_law = law_type:law_presidential_republic
+		has_law = law_type:law_parliamentary_republic
+	}
+}
+
+nesnd_hus_golden_forest_present = {
+	c:HUS ?= {
+		is_country_alive = yes
+		OR = {
+			nesnd_mex_crossborder_republic = yes
+			has_law = law_type:law_council_republic
+		}
+	}
+}
+
+nesnd_mex_golden_forest_subject = {
+	OR = { c:MEX ?= this was_formed_from = MEX }
+	OR = { overlord ?= c:HUS overlord ?= { was_formed_from = HUS } }
+}
+
+nesnd_hus_golden_forest_core = {
+	s:STATE_MEXICO = {
+		any_scope_state = {
+			is_largest_state_in_region = yes
+			OR = { owner ?= c:HUS owner ?= { was_formed_from = HUS } }
+		}
+	}
+}
+
+nesnd_hus_golden_forest_destiny = {
+	NOT = { c:MEX ?= { is_country_alive = yes } }
+	c:HUS ?= {
+		owns_entire_state_region = STATE_MEXICO
+		owns_entire_state_region = STATE_JALISCO
+	}
+}
+
+nesnd_hus_golden_forest_foreign = {
+	NOT = { c:MEX ?= { is_country_alive = yes } }
+	s:STATE_MEXICO = {
+		any_scope_state = {
+			is_largest_state_in_region = yes
+			owner = { NOT = { OR = { c:HUS ?= this was_formed_from = HUS } } }
+		}
+	}
+}
+
+nesnd_hus_golden_forest_peace = {
+	game_date >= 1860.1.1
+	OR = {
+		c:MEX ?= {
+			is_country_alive = yes
+			nesnd_mex_golden_forest_subject = yes
+			nesnd_mex_crossborder_republic = yes
+		}
+		AND = {
+			NOT = { c:MEX ?= { is_country_alive = yes } }
+			nesnd_hus_golden_forest_core = yes
+			nesnd_hus_golden_forest_destiny = no
+		}
+	}
+}
+
+nesnd_gold_forest_border_state = {
+	OR = {
+		state_region = s:STATE_NEW_MEXICO
+		state_region = s:STATE_ARIZONA
+		state_region = s:STATE_SONORA
+	}
+}
+
+nesnd_gold_forest_nahua_state = {
+	any_scope_pop = { culture = cu:nahua }
+}
+
+nesnd_mex_royalist_movement = {
+	OR = {
+		type = movement_type:movement_royalist_absolutist
+		type = movement_type:movement_royalist_constitutional
+	}
+}
+
+nesnd_mex_royalist_tracked_play = {
+	is_diplomatic_play_type = dp_revolution
+	initiator ?= global_var:nesnd_mex_royalist_rebels
+	target ?= global_var:nesnd_mex_royalist_government
+}
+
+nesnd_mex_royalist_tracked_war = {
+	diplomatic_play ?= { nesnd_mex_royalist_tracked_play = yes }
+}
+
+nesnd_mex_royalist_conflict_ongoing = {
+	OR = {
+		any_diplomatic_play = { nesnd_mex_royalist_tracked_play = yes }
+		global_var:nesnd_mex_royalist_government ?= {
+			any_scope_war = { nesnd_mex_royalist_tracked_war = yes }
+		}
+	}
+}
+
+nesnd_mex_royalist_starting_play = {
+	is_diplomatic_play_type = dp_revolution
+	initiator ?= scope:target
+	target ?= root
+}
+
+# ==== 北美：nesnd_native_khanate ====
+# 本国是拉科塔：原 TAG LKT，或由拉科塔成立的任何国家（was_formed_from，docs/triggers.log:12583）。作用域：国家。
+nesnd_is_lakota = {
+	OR = {
+		c:LKT ?= this
+		was_formed_from = LKT
+	}
+}
+
+# 第三次起义的汗国：拉科塔接手或新建的 NKH，起事时都设 nesnd_native_khanate，
+# 并存进全局 nesnd_khanate_current_country。作用域：国家。
+nesnd_is_current_khanate = {
+	has_variable = nesnd_native_khanate
+}
+
+# 起事时汗国由拉科塔接手：拉科塔还在（未被吞并）。作用域任意。
+nesnd_khanate_lakota_available = {
+	c:LKT ?= { is_country_alive = yes }
+}
+
+# 压力日志所属国：东洲或美国（含由其成立的国家）。作用域：国家。
+nesnd_native_khanate_host_country = {
+	OR = {
+		nesnd_hus_original_country = yes
+		c:USA ?= this
+		was_formed_from = USA
+	}
+}
+
+# 拉科塔是本国的附属国（8.2 目标一，压力 −0.3）。作用域：东洲或美国。
+nesnd_native_khanate_lakota_our_subject = {
+	any_subject_or_below = { nesnd_is_lakota = yes }
+}
+
+# 拉科塔是另一国（东洲或美国中的另一方）的附属国（压力 +0.2）。作用域：东洲或美国。
+nesnd_native_khanate_lakota_rival_subject = {
+	NOT = { nesnd_native_khanate_lakota_our_subject = yes }
+	c:LKT ?= {
+		is_subject = yes
+		overlord ?= { nesnd_native_khanate_host_country = yes }
+	}
+}
+
+# The plains used for the uprising also include Utah, outside the native strategic region.
+nesnd_native_khanate_plains_state = {
+    OR = {
+        region = sr:region_great_plains
+        state_region = s:STATE_UTAH
+    }
+}
+
+# The Indigenous cultures with homelands in the plains, plus the Mongol compacts.
+nesnd_native_khanate_target_culture = {
+    OR = {
+        this = cu:mongol
+        this = cu:dakota
+        this = cu:siouan
+        this = cu:salish
+        this = cu:paiute
+        this = cu:navajo
+        this = cu:pueblo
+        this = cu:comanche
+        this = cu:apache
+        this = cu:cherokee
+        this = cu:algonquian
+    }
+}
+
+nesnd_native_khanate_homeland_region = {
+    OR = {
+        is_homeland = cu:mongol
+        is_homeland = cu:dakota
+        is_homeland = cu:siouan
+        is_homeland = cu:salish
+        is_homeland = cu:paiute
+        is_homeland = cu:navajo
+        is_homeland = cu:pueblo
+        is_homeland = cu:comanche
+        is_homeland = cu:apache
+        is_homeland = cu:cherokee
+        is_homeland = cu:algonquian
+    }
+}
+
+# State scope. Countrywide figures use the same population weighting.
+nesnd_native_khanate_pop_share = {
+    state_population > 0
+    nesnd_native_khanate_population >= { value = state_population multiply = 0.20 }
+}
+
+nesnd_native_khanate_radical_share = {
+    any_scope_culture = { nesnd_native_khanate_target_culture = yes }
+    nesnd_native_khanate_radical_gap >= 0
+}
+
+nesnd_native_khanate_pressure_open = {
+    OR = {
+        nesnd_hus_original_country = yes
+        c:USA ?= this was_formed_from = USA
+    }
+    NOT = { has_global_variable = nesnd_khanate_created }
+    NOT = { has_variable = nesnd_khanate_compact_settled }
+    NOT = { has_variable = nesnd_khanate_emergence_closed }
+    any_scope_state = { nesnd_native_khanate_plains_state = yes }
+}
+
+nesnd_native_khanate_pressure_active = {
+    has_journal_entry = nesnd_khanate_emergence
+    nesnd_native_khanate_pressure_open = yes
+}
+
+nesnd_native_khanate_stable = {
+    je:nesnd_khanate_emergence ?= { "scripted_bar_progress(nesnd_khanate_stability_bar)" >= 100 }
+}
+
+nesnd_native_khanate_low_pressure = {
+    je:nesnd_khanate_emergence ?= { "scripted_bar_progress(nesnd_khanate_pressure_bar)" <= 10 }
+}
+
+nesnd_native_khanate_can_renew = {
+    nesnd_native_khanate_pressure_active = yes
+    gold_reserves >= 100000
+    custom_tooltip = {
+        text = nesnd_native_khanate_renew_cooldown_tt
+        NOT = { has_variable = nesnd_native_khanate_renew_cooldown }
+    }
+}
+
+nesnd_native_khanate_intervention_open = {
+    OR = {
+        c:USA ?= this was_formed_from = USA
+        nesnd_hus_original_country = yes
+    }
+    has_global_variable = nesnd_khanate_created
+    NOT = { has_variable = nesnd_khanate_suppression_closed }
+}
+
+nesnd_native_khanate_intervention_won = {
+    has_variable = nesnd_khanate_annex_executed
+}
+
+nesnd_native_khanate_intervention_lost = {
+    trigger_if = {
+        limit = { has_variable = nesnd_khanate_war_outcome }
+        OR = {
+            var:nesnd_khanate_war_outcome = 2
+            var:nesnd_khanate_war_outcome = 3
+        }
+    }
+    trigger_else = { always = no }
+}
+
+nesnd_native_khanate_intervention_unavailable = {
+    trigger_if = {
+        limit = { has_variable = nesnd_khanate_war_outcome }
+        var:nesnd_khanate_war_outcome >= 4
+    }
+    trigger_else = { always = no }
+}
+
+# 8.3 原住民迁徙 ---------------------------------------------------------------
+
+# 人口作用域：会往平原走的人。平原原住民各文化；拉科塔「蒙古诸部的向背」在左侧
+# （第二段在拉科塔上设 nesnd_lakota_mongol_content）时加上蒙古人。
+nesnd_native_migration_pop = {
+	culture = { nesnd_native_khanate_target_culture = yes }
+	OR = {
+		NOT = { has_pop_culture = mongol }
+		c:LKT ?= { has_variable = nesnd_lakota_mongol_content }
+	}
+}
+
+# 州作用域：平原以外、有会走的人的州。
+nesnd_native_migration_source_state = {
+	nesnd_native_khanate_plains_state = no
+	any_scope_pop = { nesnd_native_migration_pop = yes }
+}
+
+# 国家作用域：日志可开。本国「草原上的万户」还没了结，平原以外有会走的人。
+nesnd_native_migration_open = {
+	nesnd_native_khanate_host_country = yes
+	NOT = { has_variable = nesnd_native_migration_closed }
+	nesnd_native_khanate_pressure_open = yes
+	any_scope_state = { nesnd_native_migration_source_state = yes }
+}
+
+# 国家作用域：本国对这些文化的接纳度低。东洲读登记路线（满蒙编户算低，原住民编户不算），
+# 未登记时与美国一样读压力表的接纳差。
+nesnd_native_migration_low_acceptance = {
+	OR = {
+		AND = {
+			nesnd_hus_original_country = yes
+			has_law = law_type:law_nesnd_hus_manchu_registration
+		}
+		AND = {
+			NOT = { has_law = law_type:law_nesnd_hus_manchu_registration }
+			NOT = { has_law = law_type:law_nesnd_hus_native_registration }
+			nesnd_native_khanate_acceptance_gap < 0
+		}
+	}
+}
+
+# 国家作用域：东洲的「就地安置」可开。
+nesnd_native_migration_can_settle_locally = {
+	nesnd_hus_original_country = yes
+	any_scope_state = { nesnd_native_khanate_plains_state = yes }
+}
+
+# 外交博弈作用域：汗国战争的两种博弈（独立的汗国或别国附属：吞并博弈；本国附属：独立博弈）。
+nesnd_khanate_play_type = {
+	OR = {
+		is_diplomatic_play_type = dp_nesnd_khanate_suppression
+		is_diplomatic_play_type = dp_nesnd_khanate_secession
+	}
+}
+
+# 8.1 万户已靖（作者 2026-12-08）：身份证件、秘密警察、警察机构投资 ≥ 3。作用域：东洲或美国。
+nesnd_native_khanate_secured = {
+	has_technology_researched = identification_documents
+	has_law = law_type:law_secret_police
+	institution_investment_level = { institution = institution_police value >= 3 }
+}
+
+# 东洲、美国的「草原上的万户」都以「万户已靖」结束（仍在的一国都已靖）。作用域任意。
+nesnd_khanate_both_secured = {
+	OR = {
+		c:HUS ?= { has_variable = nesnd_khanate_compact_secured }
+		c:USA ?= { has_variable = nesnd_khanate_compact_secured }
+	}
+	NOR = {
+		c:HUS ?= { nesnd_hus_original_country = yes NOT = { has_variable = nesnd_khanate_compact_secured } }
+		c:USA ?= { is_country_alive = yes NOT = { has_variable = nesnd_khanate_compact_secured } }
+	}
+}
+
+# 8.2 拉科塔五本 -----------------------------------------------------------------
+
+# 拉科塔的日志可开：本国是拉科塔，且该日志未了结。作用域：国家。
+nesnd_lakota_journal_open = {
+	nesnd_is_lakota = yes
+	NOT = { has_variable = $CLOSED$ }
+}
+
+# 「蒙古诸部的向背」条在 30–70 之间（目标四的共同主导）。作用域：拉科塔。
+nesnd_lakota_mongol_balanced = {
+	je:nesnd_lakota_mongol_balance ?= {
+		"scripted_bar_progress(nesnd_lakota_mongol_bar)" >= 30
+		"scripted_bar_progress(nesnd_lakota_mongol_bar)" <= 70
+	}
+}
+
+# 东洲或美国一方：压力 ≥ 50，且与拉科塔相邻。作用域：东洲或美国；root 是拉科塔。
+nesnd_lakota_rising_host_ready = {
+	nesnd_native_khanate_host_country = yes
+	je:nesnd_khanate_emergence ?= { "scripted_bar_progress(nesnd_khanate_pressure_bar)" >= 50 }
+	is_adjacent_to_country = root
+}
+
+# 目标三可开：东洲或美国一方压力过半且相邻，或起义已投奔拉科塔。作用域：拉科塔（root）。
+nesnd_lakota_rising_ready = {
+	OR = {
+		has_variable = nesnd_native_khanate
+		c:HUS ?= { nesnd_hus_original_country = yes nesnd_lakota_rising_host_ready = yes }
+		c:USA ?= { is_country_alive = yes nesnd_lakota_rising_host_ready = yes }
+	}
+}
+
+# 目标一的靠山：本国是它的附属国，或与它有同盟、共同防御，或它是列强且关系 ≥ 友善。
+# 作用域：东洲、美国或英国；root 是拉科塔。
+nesnd_lakota_patron_tie = {
+	OR = {
+		root = { is_subject_of = prev }
+		has_treaty_alliance_with = { TARGET = root }
+		has_treaty_defensive_pact_with = { TARGET = root }
+		AND = {
+			country_rank >= rank_value:great_power
+			"relations(root)" >= relations_threshold:amicable
+		}
+	}
+}
+
+# 目标一完成：东洲、美国、英国之中有一国是靠山。作用域：拉科塔（root）。
+nesnd_lakota_has_patron = {
+	OR = {
+		c:HUS ?= { nesnd_hus_original_country = yes nesnd_lakota_patron_tie = yes }
+		c:USA ?= { is_country_alive = yes nesnd_lakota_patron_tie = yes }
+		c:GBR ?= { is_country_alive = yes nesnd_lakota_patron_tie = yes }
+	}
+}
+
+# 「遣使求庇」按钮可按的对象：存在、未与拉科塔交战、近 12 个月未拒绝过。作用域：对方；root 是拉科塔。
+nesnd_lakota_protection_target = {
+	is_country_alive = yes
+	NOT = { has_war_with = root }
+}
+
+# 「号召万户」：对方压力日志在、本国不是对方附属。作用域：对方；root 是拉科塔。
+nesnd_lakota_rally_target = {
+	is_country_alive = yes
+	has_journal_entry = nesnd_khanate_emergence
+}
+
+# ==== 南美：nesnd_brazil ====
+# 巴西（美洲第 9 批）。
+
+# 出兵相助的对象：正与印加交战的南美共和国（非君主制），不是巴西自己。作用域：国家。调用前确认印加存在。
+nesnd_brz_aid_candidate = {
+	any_country = { nesnd_is_inca = yes has_war_with = prev }
+	is_in_geographic_region = geographic_region_south_america
+	NOT = { has_law_or_variant = law_type:law_monarchy }
+	NOT = { OR = { c:BRZ ?= this was_formed_from = BRZ } }
+}
+
+# 出兵相助的对象，且与巴西（root）关系达到亲密。
+nesnd_brz_aid_friend = {
+	nesnd_brz_aid_candidate = yes
+	"relations(root)" >= relations_threshold:friendly
+}
+
+# ==== 南美：nesnd_colombia ====
+# 哥伦比亚（美洲第 9 批）。
+
+# 该州区全境在本国或本国附属手里（设计稿三.4：藩是哥伦比亚的附属、州在藩手里也算）。作用域：哥伦比亚；root 是哥伦比亚。
+nesnd_clm_holds_region = {
+	s:$REGION$ = {
+		any_scope_state = {
+			owner = {
+				OR = {
+					this = root
+					is_subject_of = root
+				}
+			}
+		}
+		NOT = {
+			any_scope_state = {
+				owner = {
+					NOR = {
+						this = root
+						is_subject_of = root
+					}
+				}
+			}
+		}
+	}
+}
+
+# 州区里有一部分在印加或三藩手里，并且本国对它持有宣称。作用域：state_region；root 是哥伦比亚。
+nesnd_clm_region_claimed_inca_side = {
+	any_scope_state = {
+		has_claim_by = root
+		owner = {
+			OR = {
+				nesnd_is_inca = yes
+				c:ECU ?= this was_formed_from = ECU
+				c:CQ1 ?= this was_formed_from = CQ1
+				c:AMZ ?= this was_formed_from = AMZ
+			}
+		}
+	}
+}
+
+# 与 TAG 有同盟或共同防御条约。条约写法照原版 ai_strategies/00_default_strategy.txt:264-276。作用域：哥伦比亚。
+nesnd_clm_pact_with = {
+	exists = c:$TAG$
+	any_scope_treaty = {
+		binds = c:$TAG$
+		any_scope_article = {
+			OR = {
+				has_type = alliance
+				has_type = defensive_pact
+			}
+		}
+	}
+}
+
+# 请某藩归附的可按条件。作用域：哥伦比亚。
+nesnd_clm_request_ready = {
+	custom_tooltip = {
+		text = nesnd_clm_request_friendly_tt
+		c:$TAG$ ?= { "relations(root)" >= relations_threshold:friendly }
+	}
+	custom_tooltip = {
+		text = nesnd_annex_request_waiting_tt
+		NOT = { has_variable = nesnd_clm_annex_pending }
+	}
+}
+
+# 请某藩归附的显示条件：该藩还在，已独立或已是本国附属（不是别国的附属）。
+nesnd_clm_request_visible = {
+	c:$TAG$ ?= {
+		OR = {
+			is_subject = no
+			is_subject_of = root
+		}
+	}
+}
+
+# ==== 南美：nesnd_la_plata ====
+# 拉普拉塔（美洲第 9 批）。
+
+# 印加（TWT，或由印加成立的任何国家）占有该州区的一部分。作用域：state_region。用在显示条件里时外包具名提示。
+nesnd_inca_holds_part = {
+	any_scope_state = {
+		owner = { nesnd_is_inca = yes }
+	}
+}
+
+# 夺回智利海岸：该州区不是开启时的失地，或印加已不占有、智利或拉普拉塔占有其一部分。作用域：state_region。
+nesnd_retake_chile_region_back = {
+	OR = {
+		NOT = { has_variable = nesnd_retake_chile_lost }
+		AND = {
+			NOT = { nesnd_inca_holds_part = yes }
+			any_scope_state = {
+				owner = {
+					OR = {
+						c:CHL ?= this was_formed_from = CHL
+						c:ARG ?= this was_formed_from = ARG
+					}
+				}
+			}
+		}
+	}
+}
+
+# 集权宪法：智利、乌拉圭都已并入本国（两国不在，本国占有两国的本部州区）。作用域：拉普拉塔。
+nesnd_la_plata_subjects_annexed = {
+	custom_tooltip = {
+		text = nesnd_la_plata_subjects_annexed_tt
+		NOT = { exists = c:CHL }
+		NOT = { exists = c:URU }
+		any_scope_state = {
+			OR = {
+				state_region = s:STATE_SANTIAGO
+				state_region = s:STATE_LOS_RIOS
+			}
+		}
+		any_scope_state = { state_region = s:STATE_URUGUAY }
+	}
+}
+
+# 集权宪法：请某国并入的可按条件。作用域：拉普拉塔；TAG 是附属国。
+nesnd_la_plata_request_ready = {
+	custom_tooltip = {
+		text = nesnd_la_plata_request_low_liberty_tt
+		c:$TAG$ ?= { liberty_desire < 25 }
+	}
+	custom_tooltip = {
+		text = nesnd_la_plata_request_friendly_tt
+		c:$TAG$ ?= { "relations(root)" >= relations_threshold:friendly }
+	}
+	custom_tooltip = {
+		text = nesnd_annex_request_waiting_tt
+		NOT = { has_variable = nesnd_la_plata_annex_pending }
+	}
+}
+
+# ==== 南美：nesnd_inca_economy ====
+# 印加经济与资源（美洲第 8 批）。
+
+# 州属于安第斯的矿脉看的四州之一。作用域：state。
+nesnd_andean_veins_region = {
+	OR = {
+		state_region = s:STATE_AREQUIPA
+		state_region = s:STATE_TARAPACA
+		state_region = s:STATE_ANTOFAGASTA
+		state_region = s:STATE_CAJAMARCA
+	}
+}
+
+# 勘探安第斯可下手的州：四州之一，尚有未探明的铜或硫。作用域：state。
+nesnd_andean_prospect_state = {
+	nesnd_andean_veins_region = yes
+	nesnd_andean_ore_left > 0
+}
+
+# 州的拥有国不是拉普拉塔，也不是智利。作用域：state。
+nesnd_atacama_held_by_others = {
+	owner = {
+		NOR = {
+			c:ARG ?= this was_formed_from = ARG
+			c:CHL ?= this was_formed_from = CHL
+		}
+	}
+}
+
+# 某个州区全在拉普拉塔或智利手里。作用域任意；REGION 写州区键。
+nesnd_atacama_side_holds = {
+	s:$REGION$ = {
+		NOT = {
+			any_scope_state = { nesnd_atacama_held_by_others = yes }
+		}
+	}
+}
+
+# ==== 南美：nesnd_inca_unification ====
+# 印加统一线（美洲第 11 批）。
+
+# 本国是印加：原 TAG TWT，或由印加成立的任何国家（was_formed_from，docs/triggers.log:12583）。
+# 别国成立的 ATW（安第斯邦联）不算印加。作用域：国家。
+nesnd_is_inca = {
+	OR = {
+		c:TWT ?= this
+		was_formed_from = TWT
+	}
+}
+
+# 印加还在（TWT，或由印加成立的国家）。作用域任意。
+nesnd_inca_exists = {
+	OR = {
+		exists = c:TWT
+		any_country = { was_formed_from = TWT }
+	}
+}
+
+# ATW 的国名、国旗归印加一套：由印加成立；没有记下来源时，主体文化含克丘亚或艾马拉，且不是哥伦比亚、拉普拉塔成立的。
+# 作用域：国家（动态国名、国旗里的 scope:actor）。
+nesnd_atw_inca_heir = {
+	OR = {
+		was_formed_from = TWT
+		AND = {
+			NOR = {
+				was_formed_from = CLM
+				was_formed_from = GCO
+				was_formed_from = ARG
+			}
+			OR = {
+				country_has_primary_culture = cu:quechua
+				country_has_primary_culture = cu:aimara
+			}
+		}
+	}
+}
+
+# 四族：克丘亚、艾马拉、北安第斯、南安第斯为主体文化之一。作用域：国家。
+nesnd_four_peoples_country = {
+	OR = {
+		country_has_primary_culture = cu:quechua
+		country_has_primary_culture = cu:aimara
+		country_has_primary_culture = cu:north_andean
+		country_has_primary_culture = cu:south_andean
+	}
+}
+
+# 某藩已并入印加：该藩不在，本国占有它的本部州区。作用域：印加；TAG 是藩，REGION 是它的本部州区。
+nesnd_fq_annexed = {
+	NOT = { exists = c:$TAG$ }
+	any_scope_state = { state_region = s:$REGION$ }
+}
+
+# 四方之地完成：三藩都已并入印加，不看用了什么手段。作用域：印加。
+nesnd_fq_all_annexed = {
+	nesnd_fq_annexed = { TAG = ECU REGION = STATE_ECUADOR }
+	nesnd_fq_annexed = { TAG = CQ1 REGION = STATE_CAUCA }
+	nesnd_fq_annexed = { TAG = AMZ REGION = STATE_PASTAZA }
+}
+
+# 某藩既不是本国的附属，也没有并入本国。作用域：印加。
+nesnd_fq_lost = {
+	NOT = { c:$TAG$ ?= { is_subject_of = root } }
+	NOT = { nesnd_fq_annexed = { TAG = $TAG$ REGION = $REGION$ } }
+}
+
+# 请某藩入朝的可按条件。作用域：印加；TAG 是藩。
+nesnd_fq_court_ready = {
+	custom_tooltip = {
+		text = nesnd_fq_bar_full_tt
+		je:nesnd_inca_four_quarters ?= {
+			scripted_bar_progress = { name = nesnd_inca_four_quarters_bar value >= 100 }
+		}
+	}
+	custom_tooltip = {
+		text = nesnd_fq_court_low_liberty_tt
+		c:$TAG$ ?= { liberty_desire < 50 }
+	}
+	custom_tooltip = {
+		text = nesnd_annex_request_waiting_tt
+		NOT = { has_variable = nesnd_inca_court_pending }
+	}
+}
+
+# 某藩与本国关系在友好以上；该藩已不在时不计。作用域：印加。
+nesnd_fq_friendly = {
+	trigger_if = {
+		limit = { exists = c:$TAG$ }
+		c:$TAG$ = { "relations(root)" >= relations_threshold:friendly }
+	}
+}
+
+# 建立玻利维亚可划出的州：本国占有、带「印加旧地」标记、不是本国首都。作用域：州。
+nesnd_bolivia_land = {
+	state_region = { has_variable = nesnd_inca_old_land }
+	is_capital = no
+}
+
+# 南方的门户三州：阿雷基帕、塔拉帕卡、安托法加斯塔。作用域：州。
+nesnd_southern_gate_state = {
+	OR = {
+		state_region = s:STATE_AREQUIPA
+		state_region = s:STATE_TARAPACA
+		state_region = s:STATE_ANTOFAGASTA
+	}
+}
+
+# 安第斯同盟的和平并入对象：四族为主体文化，与本国同在关税同盟或支持本国当统一候选人；本国的藩也算。作用域：国家，root 是印加。
+nesnd_andean_league_invitee = {
+	NOT = { this = root }
+	OR = {
+		is_subject_of = root
+		AND = {
+			nesnd_four_peoples_country = yes
+			OR = {
+				is_in_customs_union_with = root
+				is_supporting_unification_candidate = { who = root country_formation = ATW }
+			}
+		}
+	}
+}
+
+# ==== 南美：nesnd_three_years_war ====
+# 三年战争一套（美洲第 7 批）。博弈身份由第 4 批开局历史登记在全局 nesnd_three_years_war_play。
+
+# 开局博弈仍在（博弈阶段或已成战争）。
+nesnd_three_years_war_play_exists = {
+	has_global_variable = nesnd_three_years_war_play
+	any_diplomatic_play = { this ?= global_var:nesnd_three_years_war_play }
+}
+
+# 开局博弈已打成战争。
+nesnd_three_years_war_in_war = {
+	has_global_variable = nesnd_three_years_war_play
+	any_diplomatic_play = {
+		this ?= global_var:nesnd_three_years_war_play
+		is_war = yes
+	}
+}
+
+# 尤潘基的安危：警察机构投资 4 级以上时，国内各项减半。
+nesnd_yupanqui_police_halves = {
+	institution_investment_level = {
+		institution = institution_police
+		value >= 4
+	}
+}
+
+# 继承危机：储位可以裁定。
+nesnd_inca_succession_resolvable = {
+	OR = {
+		has_variable = nesnd_inca_succession_decreed
+		NOT = { ruler ?= { has_template = nesnd_a2_amaru } }
+		nesnd_inca_support_heir >= 100
+		nesnd_inca_support_general >= 100
+		nesnd_inca_support_noble >= 100
+	}
+}
+
+# 继承危机：谁领先。并列时嫡嗣优先，其次统帅。
+nesnd_inca_heir_leads = {
+	nesnd_inca_support_heir >= nesnd_inca_support_general
+	nesnd_inca_support_heir >= nesnd_inca_support_noble
+}
+nesnd_inca_general_leads = {
+	nesnd_inca_support_general > nesnd_inca_support_heir
+	nesnd_inca_support_general >= nesnd_inca_support_noble
+}
+nesnd_inca_noble_leads = {
+	nesnd_inca_support_noble > nesnd_inca_support_heir
+	nesnd_inca_support_noble > nesnd_inca_support_general
+}
+
+# 立储诏：一人支持 ≥ 60，并领先第二名 ≥ 20。
+nesnd_inca_succession_decree_ready = {
+	OR = {
+		AND = {
+			nesnd_inca_support_heir >= 60
+			nesnd_inca_heir_margin >= 20
+		}
+		AND = {
+			nesnd_inca_support_general >= 60
+			nesnd_inca_general_margin >= 20
+		}
+		AND = {
+			nesnd_inca_support_noble >= 60
+			nesnd_inca_noble_margin >= 20
+		}
+	}
+}
+
+# 哥伦比亚：除三年战争（印加参战的战争）外，没有在打别的仗。
+nesnd_clm_no_other_war = {
+	NOT = {
+		any_scope_war = {
+			NOT = { any_war_participant = { nesnd_is_inca = yes } }
+		}
+	}
+}
+
+# 哥伦比亚热情上涨的三道门槛。
+nesnd_clm_war_ready = {
+	in_default = no
+	army_power_projection > 0
+	nesnd_clm_no_other_war = yes
+}
+
+# 拉普拉塔：圣马丁在世并统兵。
+nesnd_san_martin_in_command = {
+	any_scope_character = {
+		has_template = nesnd_san_martin
+		has_role_of_type = general
+	}
+}
+
+# ==== 南美：nesnd_far_east_bank ====
+# 极东银行（美洲第 10 批，设计稿三.2「皇室的证券」）。
+
+# 吴的南方内战已了结：政府方胜设全局 nesnd_south_settled，起义方胜由胜者设 usm_rebel_winner_of_the_civil_war。
+# 写法照源目录 common/journal_entries/nesnd_south_holdouts.txt:8，起义方的变量按设计稿认任一国。
+nesnd_feb_south_settled = {
+	custom_tooltip = {
+		text = nesnd_feb_south_settled_tt
+		OR = {
+			has_global_variable = nesnd_south_settled
+			any_country = { has_variable = usm_rebel_winner_of_the_civil_war }
+		}
+	}
+}
+
+# 银行开着：开设后、垮台前。
+nesnd_feb_bank_open = {
+	has_global_variable = nesnd_feb_total
+	NOT = { has_global_variable = nesnd_feb_fallen }
+}
+
+# 本国是银行主人。
+nesnd_feb_is_owner = {
+	has_global_variable = nesnd_feb_owner
+	this = global_var:nesnd_feb_owner
+}
+
+# 「极东银行」日志的候选国：已有主人时只认主人；还没开设时认浙海任一块的拥有国，开设当天由 nesnd_feb_update_owner 定下人口最多一块的拥有国。
+nesnd_feb_owner_candidate = {
+	trigger_if = {
+		limit = { has_global_variable = nesnd_feb_owner }
+		this = global_var:nesnd_feb_owner
+	}
+	trigger_else = {
+		s:STATE_ZHEJIANG = {
+			any_scope_state = { owner = root }
+		}
+	}
+}
+
+# 初始可入股、开「极东银行的证券」的国家：埃及；印加不再是君主制时也开这一本。
+nesnd_feb_initial_country = {
+	OR = {
+		c:EGY ?= this was_formed_from = EGY
+		AND = {
+			nesnd_is_inca = yes
+			NOT = { has_law_or_variant = law_type:law_monarchy }
+		}
+	}
+}
+
+# 要先接触极东银行才可入股的九国：远南、东洲、登莱、日本三国、英国、奥地利、奥斯曼。
+nesnd_feb_contact_country = {
+	OR = {
+		c:YN1 ?= this was_formed_from = YN1
+		c:HUS ?= this was_formed_from = HUS
+		c:SHA ?= this was_formed_from = SHA
+		c:JAP ?= this was_formed_from = JAP
+		c:JTK ?= this was_formed_from = JTK
+		c:JIM ?= this was_formed_from = JIM
+		c:GBR ?= this was_formed_from = GBR
+		c:AUS ?= this was_formed_from = AUS
+		c:TUR ?= this was_formed_from = TUR
+	}
+}
+
+# 第一次接触极东银行：与吴关系为正，且在华南、北印度、南印度或安第斯任一战略区的利益等级不低于「积极参与」。
+nesnd_feb_contact_conditions = {
+	custom_tooltip = {
+		text = nesnd_feb_wu_relations_tt
+		exists = c:USM
+		c:USM = { "relations(root)" > 0 }
+	}
+	custom_tooltip = {
+		text = nesnd_feb_interest_tt
+		OR = {
+			has_strategic_region_interest_tier = {
+				strategic_region = sr:region_south_china
+				value >= 2
+			}
+			has_strategic_region_interest_tier = {
+				strategic_region = sr:region_north_india
+				value >= 2
+			}
+			has_strategic_region_interest_tier = {
+				strategic_region = sr:region_south_india
+				value >= 2
+			}
+			has_strategic_region_interest_tier = {
+				strategic_region = sr:region_andes
+				value >= 2
+			}
+		}
+	}
+}
+
+# 不与银行主人交战，也不互为宿敌（两个方向都算）。不满足时三个按钮都不能按，这一年也不分红。
+nesnd_feb_not_hostile_to_owner = {
+	custom_tooltip = {
+		text = nesnd_feb_not_hostile_tt
+		trigger_if = {
+			limit = { has_global_variable = nesnd_feb_owner }
+			NOT = { has_war_with = global_var:nesnd_feb_owner }
+			NOT = { any_rival_country = { this = global_var:nesnd_feb_owner } }
+			NOT = { any_rivaling_country = { this = global_var:nesnd_feb_owner } }
+		}
+	}
+}
+
+# 银行所在州区里，银行主人的那一块被别国控制（写法照原版 08_russia_provisional_government.txt:420-423）。
+nesnd_feb_seat_occupied = {
+	has_global_variable = nesnd_feb_owner
+	trigger_if = {
+		limit = { has_global_variable = nesnd_feb_in_guangdong }
+		s:STATE_GUANGDONG = {
+			any_scope_state = {
+				owner = global_var:nesnd_feb_owner
+				controller ?= { NOT = { this = global_var:nesnd_feb_owner } }
+			}
+		}
+	}
+	trigger_else = {
+		s:STATE_ZHEJIANG = {
+			any_scope_state = {
+				owner = global_var:nesnd_feb_owner
+				controller ?= { NOT = { this = global_var:nesnd_feb_owner } }
+			}
+		}
+	}
+}
+
+# 银行所在州动荡不低于 0.2（turmoil，原版 india_decisions.txt:192）。
+nesnd_feb_seat_unrest = {
+	has_global_variable = nesnd_feb_owner
+	trigger_if = {
+		limit = { has_global_variable = nesnd_feb_in_guangdong }
+		s:STATE_GUANGDONG = {
+			any_scope_state = {
+				owner = global_var:nesnd_feb_owner
+				turmoil >= 0.2
+			}
+		}
+	}
+	trigger_else = {
+		s:STATE_ZHEJIANG = {
+			any_scope_state = {
+				owner = global_var:nesnd_feb_owner
+				turmoil >= 0.2
+			}
+		}
+	}
+}
+
+# AI 做空、卖出的条件：违约、负债率过半、打仗而首都被占，或银行所在州动荡。
+nesnd_feb_ai_in_trouble = {
+	OR = {
+		in_default = yes
+		scaled_debt >= 0.5
+		AND = {
+			is_at_war = yes
+			capital ?= {
+				controller ?= { NOT = { this = prev.owner } }
+			}
+		}
+		nesnd_feb_seat_unrest = yes
+	}
+}

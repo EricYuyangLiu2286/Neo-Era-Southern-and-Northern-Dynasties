@@ -1,0 +1,315 @@
+﻿# 美洲项目（2026-12-07 起）的on_actions，照原版同一文件夹按内容包归一个文件；各段标原主题。
+
+on_monthly_pulse = { on_actions = { nesnd_north_america_monthly } }
+on_battle_won = { on_actions = { nesnd_oil_war_battle_won nesnd_three_years_war_battle_won } }
+on_revolution_start = { on_actions = { nesnd_mex_royalist_revolution_start } }
+on_civil_war_won = { on_actions = { nesnd_mex_royalist_finish_check } }
+on_monthly_pulse_country = { on_actions = { nesnd_mex_royalist_monthly_check nesnd_khanate_monthly_opponent nesnd_khanate_monthly_country nesnd_lakota_monthly nesnd_yupanqui_long_reign_check } }
+on_political_movement_formed = { on_actions = { nesnd_mex_crossborder_movement_formed } }
+on_wargoal_enforced = { on_actions = { nesnd_khanate_goal_enforced } }
+on_country_formed = { on_actions = { nesnd_inca_great_tawantinsuyu_formed } }
+
+# ==== 北美：nesnd_north_america ====
+# 北美往来与新大陆之争（美洲第 12 批）。
+
+nesnd_north_america_monthly = {
+	effect = {
+		# 新大陆之争：美国内战了结后开（条件同定居竞赛，设计稿四.5）。add_contextless_journal_entry 立即生效，所以在这里把门。
+		if = {
+			limit = {
+				NOT = { has_global_variable = nesnd_nwc_started }
+				OR = {
+					c:HUS ?= { is_country_alive = yes }
+					c:USA ?= { is_country_alive = yes }
+				}
+				nesnd_america_post_slavery_question = yes
+			}
+			add_contextless_journal_entry = nesnd_new_world_contest
+		}
+		# 介入内战的第二个入口（复核 N5）：美国内战开打时西岸的砝码已了结，东洲收到一次事件。
+		c:HUS ?= {
+			if = {
+				limit = {
+					NOT = { has_variable = nesnd_hus_acw_offer_sent }
+					NOT = { has_journal_entry = nesnd_hus_west_lever }
+					NOT = { has_global_variable = nesnd_america_oil_war_started }
+					c:USA ?= { has_journal_entry = je_acw_war }
+					NOT = { has_war_with = c:USA }
+				}
+				set_variable = nesnd_hus_acw_offer_sent
+				trigger_event = { id = nesnd_north_america.10 popup = yes }
+			}
+		}
+		# 加拿大成立：英国一方的条 +10，只记一次（设计稿四.10.8）。
+		if = {
+			limit = {
+				NOT = { has_global_variable = nesnd_canada_formed_credited }
+				exists = c:CAN
+			}
+			set_global_variable = nesnd_canada_formed_credited
+			nesnd_nwc_brit_progress = { AMOUNT = 10 }
+		}
+	}
+}
+
+# root = 胜方，scope:enemy_country = 败方（GAME 00_code_on_actions.txt:815；第 7 批同写法）。打赢一仗战局 ±3。
+nesnd_oil_war_battle_won = {
+	trigger = {
+		has_global_variable = nesnd_oil_war_running
+		OR = {
+			AND = {
+				OR = { c:HUS ?= this was_formed_from = HUS }
+				OR = { scope:enemy_country ?= c:USA scope:enemy_country ?= { was_formed_from = USA } }
+			}
+			AND = {
+				OR = { c:USA ?= this was_formed_from = USA }
+				OR = { scope:enemy_country ?= c:HUS scope:enemy_country ?= { was_formed_from = HUS } }
+			}
+		}
+	}
+	effect = {
+		if = {
+			limit = { OR = { c:HUS ?= this was_formed_from = HUS } }
+			nesnd_oil_war_shift = { AMOUNT = 3 }
+		}
+		else = {
+			nesnd_oil_war_shift = { AMOUNT = -3 }
+		}
+	}
+}
+
+# ==== 北美：nesnd_hus_economy ====
+# Scheduled from the award date. Existing awards keep their common expiry.
+nesnd_hus_miracle_annual = {
+	trigger = {
+		OR = { c:HUS ?= this was_formed_from = HUS }
+		is_country_alive = yes
+		has_variable = nesnd_hus_miracle_political_path
+		has_variable = nesnd_hus_miracle_days_left
+	}
+	effect = {
+		change_variable = { name = nesnd_hus_miracle_days_left add = -365 }
+		if = {
+			limit = { var:nesnd_hus_miracle_days_left > 0 }
+			nesnd_hus_miracle_refresh_movements = yes
+			trigger_event = { on_action = nesnd_hus_miracle_annual days = 365 }
+		}
+		else = {
+			remove_variable = nesnd_hus_miracle_days_left
+			remove_variable = nesnd_hus_miracle_political_path
+		}
+	}
+}
+
+# ==== 北美：nesnd_mexican_crossborder ====
+nesnd_mex_royalist_revolution_start = {
+	trigger = {
+		OR = { c:MEX ?= this was_formed_from = MEX }
+		NOT = { has_global_variable = nesnd_mex_royalist_case_active }
+	}
+	effect = {
+		# The native callback sets the movement type on the actual uprising country.
+		# Wait for the callback and its diplomatic play to finish initializing.
+		trigger_event = { id = nesnd_mexican_crossborder.90 days = 1 }
+	}
+}
+
+nesnd_mex_royalist_finish_check = {
+	trigger = {
+		has_global_variable = nesnd_mex_royalist_case_active
+		OR = {
+			global_var:nesnd_mex_royalist_government ?= this
+			global_var:nesnd_mex_royalist_rebels ?= this
+		}
+	}
+	effect = { trigger_event = { id = nesnd_mexican_crossborder.91 days = 1 } }
+}
+
+nesnd_mex_royalist_monthly_check = {
+	trigger = {
+		has_global_variable = nesnd_mex_royalist_case_active
+		OR = { c:HUS ?= this was_formed_from = HUS c:MEX ?= this was_formed_from = MEX }
+		nesnd_mex_royalist_conflict_ongoing = no
+	}
+	effect = { nesnd_mex_royalist_resolve = yes }
+}
+
+# A movement formed during an existing award shares that award's expiry.
+nesnd_mex_crossborder_movement_formed = {
+	trigger = {
+		owner ?= {
+			OR = { c:MEX ?= this was_formed_from = MEX }
+			OR = {
+				has_modifier = nesnd_mex_golden_forest_attraction
+				has_modifier = nesnd_mex_republican_recovery
+			}
+		}
+	}
+	effect = {
+		if = {
+			limit = {
+				nesnd_mex_royalist_movement = yes
+				owner ?= { has_modifier = nesnd_mex_golden_forest_attraction }
+			}
+			add_modifier = { name = nesnd_mex_golden_forest_activism }
+		}
+		else_if = {
+			limit = {
+				nesnd_mex_royalist_movement = no
+				owner ?= { has_modifier = nesnd_mex_republican_recovery }
+			}
+			add_modifier = { name = nesnd_mex_republican_movement_restraint }
+		}
+	}
+}
+
+# A renewal keeps the older cleanup from clearing the new award.
+nesnd_mex_gold_forest_end_activism = {
+	trigger = { NOT = { has_modifier = nesnd_mex_golden_forest_attraction } }
+	effect = {
+		every_political_movement = {
+			limit = { has_modifier = nesnd_mex_golden_forest_activism }
+			remove_modifier = nesnd_mex_golden_forest_activism
+		}
+	}
+}
+
+nesnd_mex_royalist_end_restraint = {
+	trigger = { NOT = { has_modifier = nesnd_mex_republican_recovery } }
+	effect = {
+		every_political_movement = {
+			limit = { has_modifier = nesnd_mex_republican_movement_restraint }
+			remove_modifier = nesnd_mex_republican_movement_restraint
+		}
+	}
+}
+
+# ==== 北美：nesnd_native_khanate ====
+nesnd_khanate_monthly_opponent = {
+	trigger = {
+		OR = { c:USA ?= this was_formed_from = USA nesnd_hus_original_country = yes }
+		OR = { has_variable = nesnd_khanate_intervention_committed has_variable = nesnd_khanate_war_dispatched }
+		NOT = { has_variable = nesnd_khanate_war_outcome }
+	}
+	effect = {
+		if = {
+			limit = { has_variable = nesnd_khanate_war_dispatched }
+			nesnd_khanate_war_watch = yes
+		}
+		else_if = {
+			limit = { var:nesnd_khanate_case ?= { nesnd_is_current_khanate = yes is_country_alive = yes } }
+			nesnd_khanate_start_war = yes
+		}
+		else = { set_variable = { name = nesnd_khanate_war_outcome value = 5 } }
+	}
+}
+
+nesnd_khanate_monthly_country = {
+	trigger = {
+		is_country_alive = yes
+		nesnd_is_current_khanate = yes
+		NOR = { has_variable = nesnd_khanate_survived_wars has_variable = nesnd_khanate_no_intervention }
+	}
+	effect = {
+		if = {
+			limit = { NOT = { has_global_variable = nesnd_khanate_current_country } }
+			set_global_variable = { name = nesnd_khanate_current_country value = this }
+			nesnd_khanate_adopt_existing_play = yes
+			set_variable = nesnd_khanate_interventions_opened
+		}
+		nesnd_khanate_check_survival = yes
+	}
+}
+
+nesnd_khanate_goal_enforced = {
+	trigger = {
+		has_global_variable = nesnd_khanate_current_country
+		exists = scope:actor
+		scope:diplomatic_play ?= {
+			nesnd_khanate_play_type = yes
+			target ?= global_var:nesnd_khanate_current_country
+			OR = {
+				AND = { initiator ?= scope:actor target ?= scope:target }
+				AND = { target ?= scope:actor initiator ?= scope:target }
+			}
+		}
+		scope:target ?= { NOT = { is_country_alive = yes } }
+	}
+	effect = { nesnd_khanate_record_annexation = yes }
+}
+
+# 8.2 目标五：拉科塔的五年计划完成计数（原版 je_five_year_plan 没有计数）。
+nesnd_lakota_monthly = {
+	trigger = {
+		nesnd_is_lakota = yes
+		OR = {
+			has_journal_entry = je_five_year_plan
+			has_variable = nesnd_lakota_fyp_running
+		}
+	}
+	effect = { nesnd_lakota_track_five_year_plans = yes }
+}
+
+# ==== 南美：nesnd_inca_unification ====
+# 印加统一线（美洲第 11 批）。印加成立大塔万廷苏尤时设全局 nesnd_great_tawantinsuyu_formed，照源目录 nesnd_civic_routes.txt:34 的写法。
+
+# 作用域：新成立的国家。
+nesnd_inca_great_tawantinsuyu_formed = {
+	effect = {
+		if = {
+			limit = {
+				c:ATW ?= this
+				was_formed_from = TWT
+			}
+			set_global_variable = nesnd_great_tawantinsuyu_formed
+		}
+	}
+}
+
+# ==== 南美：nesnd_three_years_war ====
+# 三年战争一套（美洲第 7 批）。
+# on_battle_won：root = 胜方，scope:enemy_country = 败方（GAME 00_code_on_actions.txt:815；卡洛斯战争 ip4_on_actions.txt:21-64）。
+
+nesnd_three_years_war_battle_won = {
+	trigger = {
+		OR = {
+			nesnd_is_inca = yes
+			scope:enemy_country ?= { nesnd_is_inca = yes }
+		}
+	}
+	effect = {
+		nesnd_tyw_save_war = yes
+		if = {
+			limit = { nesnd_is_inca = yes }
+			je:nesnd_yupanqui_safety ?= {
+				add_progress = { name = nesnd_yupanqui_safety_bar value = 1 }
+			}
+			if = {
+				limit = { scope:nesnd_tyw_war ?= { is_war_participant = scope:enemy_country } }
+				nesnd_three_years_war_shift = { AMOUNT = 3 }
+			}
+		}
+		else = {
+			scope:enemy_country = {
+				je:nesnd_yupanqui_safety ?= {
+					add_progress = { name = nesnd_yupanqui_safety_bar value = -2 }
+				}
+			}
+			if = {
+				limit = { scope:nesnd_tyw_war ?= { is_war_participant = root } }
+				nesnd_three_years_war_shift = { AMOUNT = -3 }
+			}
+		}
+	}
+}
+
+# 「尤潘基的长治」到他不再在位为止。
+nesnd_yupanqui_long_reign_check = {
+	trigger = {
+		has_modifier = nesnd_yupanqui_long_reign
+		NOT = { ruler ?= { has_template = nesnd_a2_amaru } }
+	}
+	effect = {
+		remove_modifier = nesnd_yupanqui_long_reign
+	}
+}
