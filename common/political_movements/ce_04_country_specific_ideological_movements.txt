@@ -914,4 +914,176 @@ REPLACE:movement_legitimist = {
 	}
 }
 
+# 东洲「军人执政运动」：共和国里主张由军中强人执掌国政的运动。写法照上面的波拿巴派（原版同名文件 movement_bonapartist），
+# 意识形态照原版考迪罗主义（00_ig_ideologies_flavored.txt ideology_caudillismo）；开局由 history/global/nesnd_americas.txt 加入，
+# 同原版 history/political_movements/00_movements.txt 给法国加波拿巴派。
+movement_nesnd_hus_military = {
+	category = movement_category_ideological
 
+	ideology = ideology_nesnd_military_rule_movement
+	character_ideologies = {
+		ideology_jingoist_leader
+	}
+
+	creation_trigger = {
+		OR = {
+			c:HUS ?= this
+			was_formed_from = HUS
+			civil_war_origin_country ?= c:HUS
+		}
+	}
+	creation_weight = {
+		value = 100
+	}
+	on_created = {
+		add_movement_enthusiasm_modifier = yes
+	}
+
+	disband_trigger = {
+		has_council_republic_law = yes
+	}
+	on_disbanded = {
+		fold_movement_into_anti_communist_movement_effect = yes
+	}
+
+	character_support_trigger = {
+		OR = {
+			has_ideology = ideology:ideology_jingoist_leader
+			has_ideology = ideology:ideology_corporatist_leader
+			law_stance = {
+				law = law_type:law_autocracy
+				value > neutral
+			}
+		}
+	}
+	character_support_weight = {
+		value = 200
+	}
+
+	pop_support_trigger = {
+		NOT = {
+			is_pop_type = slaves
+		}
+	}
+
+	pop_support_factors = {
+		movement_support_officers
+		movement_support_soldiers
+		movement_support_aristocrats
+		movement_support_bureaucrats
+	}
+
+	pop_support_weight = {
+		if = {
+			limit = {
+				exists = scope:political_movement
+				scope:political_movement ?= {
+					OR = {
+						is_being_suppressed = yes
+						is_being_bolstered = yes
+					}
+				}
+			}
+			if = {
+				limit = {
+					scope:political_movement = {
+						is_being_suppressed = yes
+					}
+				}
+				add = {
+					value = suppression_base_value
+					multiply = {
+						value = -0.5
+						add = owner.modifier:country_suppression_attraction_factor
+					}
+					desc = "concept_suppressed"
+				}
+			}
+			else = {
+				add = {
+					value = bolstering_base_value
+					multiply = {
+						value = 0.5
+						add = owner.modifier:country_bolster_attraction_factor
+					}
+					desc = "concept_bolstered"
+				}
+			}
+		}
+
+		add = {
+			value = 3
+			desc = "POP_BASE_SUPPORT"
+		}
+
+		if = {
+			limit = {
+				is_pop_type = officers
+			}
+			add = {
+				value = 25
+				desc = "POP_OFFICERS"
+			}
+		}
+		else_if = {
+			limit = {
+				is_pop_type = soldiers
+			}
+			add = {
+				value = 15
+				desc = "POP_SOLDIERS"
+			}
+		}
+		else_if = {
+			limit = {
+				is_pop_type = aristocrats
+			}
+			add = {
+				value = 12
+				desc = "POP_ARISTOCRATS"
+			}
+		}
+		else_if = {
+			limit = {
+				is_pop_type = bureaucrats
+			}
+			add = {
+				value = 8
+				desc = "POP_BUREAUCRATS"
+			}
+		}
+
+		multiply = { # 同波拿巴派：不识字的人口参与度只有识字人口的十分之一
+			desc = "POP_LITERACY"
+			value = literacy_rate
+			add = 0.10
+		}
+	}
+
+	revolution = {
+		possible = {
+			political_movement_support >= 0.05
+		}
+
+		weight = {
+			value = 100
+		}
+	}
+
+	additional_radicalism_factors = {
+		if = {
+			limit = {
+				owner ?= {
+					ig:ig_armed_forces ?= {
+						is_in_government = no
+					}
+				}
+			}
+			add = {
+				value = 0.25
+				desc = "nesnd_hus_military_army_out_of_government"
+			}
+		}
+		add = movement_radicalism_suppressed_after_civil_war
+	}
+}
