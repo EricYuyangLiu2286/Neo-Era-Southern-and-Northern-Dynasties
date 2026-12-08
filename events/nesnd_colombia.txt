@@ -1,0 +1,149 @@
+﻿namespace = nesnd_colombia
+
+# 哥伦比亚（美洲第 9 批）。请某藩归附的双方事件（设计稿一.5、三.4）。
+
+# 旧藩收到归附请求。scope:nesnd_annex_requester 是哥伦比亚。同意的几率随关系和北安第斯人口比例增减。
+nesnd_colombia.1 = {
+	type = country_event
+	placement = root
+	event_image = { video = "southamerica_aristocrats" }
+	icon = "gfx/interface/icons/event_icons/event_scales.dds"
+	title = nesnd_colombia.1.t
+	desc = nesnd_colombia.1.d
+	flavor = nesnd_colombia.1.f
+	duration = 3
+
+	option = {
+		name = nesnd_colombia.1.a
+		custom_tooltip = nesnd_colombia.1.a_tt
+		hidden_effect = {
+			save_scope_as = nesnd_annex_target
+			scope:nesnd_annex_requester ?= {
+				trigger_event = { id = nesnd_colombia.2 popup = yes }
+			}
+		}
+		ai_chance = {
+			base = 80
+			modifier = {
+				trigger = {
+					scope:nesnd_annex_requester ?= {
+						"relations(root)" < relations_threshold:friendly
+					}
+				}
+				add = -20
+			}
+			modifier = {
+				trigger = {
+					culture_percent_country = {
+						target = cu:north_andean
+						value >= 0.5
+					}
+				}
+				add = 10
+			}
+			modifier = {
+				trigger = {
+					culture_percent_country = {
+						target = cu:north_andean
+						value < 0.2
+					}
+				}
+				add = -50
+			}
+		}
+	}
+	option = {
+		name = nesnd_colombia.1.b
+		default_option = yes
+		custom_tooltip = nesnd_colombia.1.b_tt
+		hidden_effect = {
+			save_scope_as = nesnd_annex_target
+			scope:nesnd_annex_requester ?= {
+				trigger_event = { id = nesnd_colombia.3 popup = yes }
+			}
+		}
+		ai_chance = {
+			base = 20
+		}
+	}
+}
+
+# 回执：对方同意，并入。
+nesnd_colombia.2 = {
+	type = country_event
+	placement = root
+	event_image = { video = "unspecific_signed_contract" }
+	icon = "gfx/interface/icons/event_icons/event_map.dds"
+	title = nesnd_colombia.2.t
+	desc = nesnd_colombia.2.d
+	flavor = nesnd_colombia.2.f
+	duration = 3
+
+	immediate = {
+		remove_variable = nesnd_clm_annex_pending
+	}
+
+	option = {
+		name = nesnd_colombia.2.a
+		default_option = yes
+		if = {
+			limit = {
+				scope:nesnd_annex_target ?= {
+					OR = {
+						is_subject = no
+						is_subject_of = root
+					}
+				}
+			}
+			annex_with_incorporation = scope:nesnd_annex_target
+		}
+		else = {
+			custom_tooltip = nesnd_annex_request_lapsed_tt
+		}
+	}
+}
+
+# 回执：对方拒绝。已是本国附属的先降为藩属再开吞并附属国的博弈；独立的开吞并战争的博弈 dp_annex_war。
+nesnd_colombia.3 = {
+	type = country_event
+	placement = root
+	event_image = { video = "unspecific_politicians_arguing" }
+	icon = "gfx/interface/icons/event_icons/event_map.dds"
+	title = nesnd_colombia.3.t
+	desc = nesnd_colombia.3.d
+	flavor = nesnd_colombia.3.f
+	duration = 3
+
+	immediate = {
+		remove_variable = nesnd_clm_annex_pending
+	}
+
+	option = {
+		name = nesnd_colombia.3.a
+		default_option = yes
+		if = {
+			limit = {
+				aggressive_diplomatic_plays_permitted = yes
+				scope:nesnd_annex_target ?= { is_subject_of = root }
+			}
+			custom_tooltip = nesnd_annex_refused_subject_play_tt
+			hidden_effect = { nesnd_annex_refused_subject_play = yes }
+		}
+		else_if = {
+			limit = {
+				aggressive_diplomatic_plays_permitted = yes
+				scope:nesnd_annex_target ?= { is_subject = no }
+			}
+			custom_tooltip = nesnd_annex_refused_war_play_tt
+			hidden_effect = {
+				create_diplomatic_play = {
+					target_country = scope:nesnd_annex_target
+					type = dp_annex_war
+				}
+			}
+		}
+		else = {
+			custom_tooltip = nesnd_annex_request_lapsed_tt
+		}
+	}
+}
