@@ -312,19 +312,6 @@ nesnd_mex_faction_clout_gap = {
 	}
 }
 
-# Compare the two original regional centres only while both are still held.
-nesnd_mex_faction_gdp_gap = {
-	value = 0
-	if = {
-		limit = {
-			exists = var:nesnd_mex_north_centre.region_state:MEX
-			exists = var:nesnd_mex_south_centre.region_state:MEX
-		}
-		add = var:nesnd_mex_north_centre.region_state:MEX.gdp
-		subtract = var:nesnd_mex_south_centre.region_state:MEX.gdp
-	}
-}
-
 nesnd_mex_faction_north_pressure_factor = {
 	value = 0
 	if = {
@@ -844,11 +831,14 @@ nesnd_fq_tributary_income_goal = {
 	multiply = 1.25
 }
 
-# 四方之地：选了「攻打」的第三国，每个每月 −0.5。
+# 四方之地：选了「攻打」、此刻仍与印加交战的第三国，每个每月 −0.5。停战即不再计（变量本身不清，再开战仍算）。
 nesnd_fq_containment_pressure = {
 	value = 0
 	every_country = {
-		limit = { has_variable = nesnd_contain_inca_attack }
+		limit = {
+			has_variable = nesnd_contain_inca_attack
+			has_war_with = root
+		}
 		add = -0.5
 	}
 }
@@ -1061,4 +1051,110 @@ nesnd_feb_bailout_refund = {
 nesnd_feb_owner_bailout_refund = {
 	value = var:nesnd_feb_lost_total
 	multiply = 0.5
+}
+
+# ==== 美洲进度条的连续项（作者 2026-12-08：照原版拿破仑王朝条与摩洛哥「无政府之地」条，读本国数值按比例增减，不用一刀切的门槛） ====
+
+# 墨西哥：北方主要州与南方主要州的 GDP 之差占两州合计的比例，−1 到 1。两州都还在本国手里时才计。
+nesnd_mex_faction_gdp_share_gap = {
+	value = 0
+	if = {
+		limit = {
+			exists = var:nesnd_mex_north_centre.region_state:MEX
+			exists = var:nesnd_mex_south_centre.region_state:MEX
+		}
+		add = var:nesnd_mex_north_centre.region_state:MEX.gdp
+		subtract = var:nesnd_mex_south_centre.region_state:MEX.gdp
+		divide = {
+			value = var:nesnd_mex_north_centre.region_state:MEX.gdp
+			add = var:nesnd_mex_south_centre.region_state:MEX.gdp
+			min = 1
+		}
+	}
+}
+
+# 拉普拉塔两党：统一派倚重的知识分子、实业家、小资产阶级，联邦派倚重的地主、乡村民众；
+# 势力在政府中加倍（原版 00_victoria_progress_bars.txt 波拿巴派利益集团项），再乘 0.25（子日志合计推 ±200 上下，集团漂移只作次要力量）。
+nesnd_la_plata_unitarian_clout = {
+	value = 0
+	every_interest_group = {
+		limit = {
+			OR = {
+				is_interest_group_type = ig_intelligentsia
+				is_interest_group_type = ig_industrialists
+				is_interest_group_type = ig_petty_bourgeoisie
+			}
+		}
+		add = {
+			value = ig_clout
+			if = { limit = { is_in_government = yes } multiply = 2 }
+		}
+	}
+	multiply = 0.25
+}
+
+nesnd_la_plata_federalist_clout = {
+	value = 0
+	every_interest_group = {
+		limit = {
+			OR = {
+				is_interest_group_type = ig_landowners
+				is_interest_group_type = ig_rural_folk
+			}
+		}
+		subtract = {
+			value = ig_clout
+			if = { limit = { is_in_government = yes } multiply = 2 }
+		}
+	}
+	multiply = 0.25
+}
+
+# 尤潘基的安危：强势的利益集团认可度每低 1 点 −0.02，每个最多 −0.4；有警察（nesnd_yupanqui_police_halves）减半。
+nesnd_yupanqui_angry_igs_step = {
+	value = 0
+	every_interest_group = {
+		limit = {
+			is_powerful = yes
+			ig_approval < 0
+		}
+		add = {
+			value = ig_approval
+			divide = 50
+			min = -0.4
+		}
+	}
+	if = {
+		limit = { root = { nesnd_yupanqui_police_halves = yes } }
+		multiply = 0.5
+	}
+}
+
+# 尤潘基的安危：全国动荡 ×(−1)，最多 −0.5；有警察减半。
+nesnd_yupanqui_turmoil_step = {
+	value = country_turmoil
+	multiply = -1
+	min = -0.5
+	if = {
+		limit = { root = { nesnd_yupanqui_police_halves = yes } }
+		multiply = 0.5
+	}
+}
+
+# 尤潘基的安危：激进派占人口比例 ×(−1.33)（15% 时 −0.2），最多 −0.5；有警察减半。
+nesnd_yupanqui_radicals_step = {
+	value = radical_population_fraction
+	multiply = -1.33
+	min = -0.5
+	if = {
+		limit = { root = { nesnd_yupanqui_police_halves = yes } }
+		multiply = 0.5
+	}
+}
+
+# 哥伦比亚战后：故土里既未收复、本国也不持有宣称的州数（原先「未收复」把有宣称的州也算进去，与「持有宣称」两项相抵为 0）。
+nesnd_clm_lost_unclaimed_regions = {
+	value = nesnd_clm_unrecovered_regions
+	subtract = nesnd_clm_claimed_inca_regions
+	min = 0
 }

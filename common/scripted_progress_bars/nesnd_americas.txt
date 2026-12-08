@@ -100,9 +100,34 @@ nesnd_hus_datong_trust = {
 	default = yes
 
 	monthly_progress = {
+		# 连续项照原版摩洛哥「无政府之地」条 00_ip4_morocco_progress_bars.txt:61-83：生活水平、激进派、合法性按比例增减。
+		# 生活水平：以 10 为界，每高 1 点 +0.25，最多 +0.5；最低 −1。
+		add = {
+			desc = nesnd_am_bar_average_sol
+			value = average_sol
+			subtract = 10
+			divide = 4
+			min = -1
+			max = 0.5
+		}
+		# 合法性：以 50 为界，每高 10 点 +0.1，±0.5 封顶。
+		add = {
+			desc = lands_of_anarchy_legitimacy_tt
+			value = legitimacy
+			subtract = 50
+			divide = 50
+			min = -0.5
+			max = 0.5
+		}
+		# 激进派：占人口每 10% −0.5，最多 −1。
 		progress_condition = {
-			limit = { average_sol < 11 }
-			add = { desc = nesnd_hus_datong_low_sol value = -0.5 }
+			limit = { radical_population_fraction > 0 }
+			add = {
+				desc = COUNTRY_RADICALS
+				value = radical_population_fraction
+				multiply = -5
+				min = -1
+			}
 		}
 		progress_condition = {
 			limit = { NOT = { has_law_or_variant = law_type:law_slavery_banned } }
@@ -131,28 +156,39 @@ nesnd_mex_faction_balance_bar = {
 	marker = yes # 两极条只用 marker；再写 default = yes 会同时画出现成样式与自定样式两根条（原版 00_great_game_progress_bars.txt）
 
 	monthly_progress = {
-		progress_condition = {
-			limit = { nesnd_mex_faction_clout_gap > 0 }
-			add = { desc = nesnd_mex_faction_north_clout value = 0.5 }
+		# 势力之差按比例（作者 2026-12-08）：地主、实业家减教会、乡村民众的势力 ×2，±1 封顶。
+		add = {
+			desc = nesnd_mex_faction_north_clout
+			value = nesnd_mex_faction_clout_gap
+			multiply = 2
+			min = -1
+			max = 1
 		}
-		progress_condition = {
-			limit = { nesnd_mex_faction_clout_gap < 0 }
-			add = { desc = nesnd_mex_faction_south_clout value = -0.5 }
+		# 两个主要州的 GDP 之差占两州合计的比例，±0.5 封顶。
+		add = {
+			desc = nesnd_mex_faction_north_gdp
+			value = nesnd_mex_faction_gdp_share_gap
+			min = -0.5
+			max = 0.5
 		}
-		progress_condition = {
-			limit = { nesnd_mex_faction_gdp_gap > 0 }
-			add = { desc = nesnd_mex_faction_north_gdp value = 0.3 }
-		}
-		progress_condition = {
-			limit = { nesnd_mex_faction_gdp_gap < 0 }
-			add = { desc = nesnd_mex_faction_south_gdp value = -0.3 }
-		}
+		# 本国持有的 GDP 比例分档：外资多推向北方，本国资本占大头推向南方，不留空档。
 		progress_condition = {
 			limit = { gdp_ownership_ratio = { target = this value < 0.30 } }
 			add = { desc = nesnd_mex_faction_foreign_gdp value = 0.6 }
 			else = {
-				limit = { gdp_ownership_ratio = { target = this value < 0.50 } }
+				limit = { gdp_ownership_ratio = { target = this value < 0.45 } }
 				add = { desc = nesnd_mex_faction_foreign_gdp value = 0.3 }
+				else = {
+					limit = { gdp_ownership_ratio = { target = this value < 0.60 } }
+					add = { desc = nesnd_mex_faction_foreign_gdp value = 0.1 }
+					else = {
+						limit = { gdp_ownership_ratio = { target = this value < 0.75 } }
+						add = { desc = nesnd_mex_faction_foreign_gdp value = -0.1 }
+						else = {
+							add = { desc = nesnd_mex_faction_foreign_gdp value = -0.3 }
+						}
+					}
+				}
 			}
 		}
 		progress_condition = {
@@ -182,16 +218,17 @@ nesnd_khanate_pressure_bar = {
     default_bad = yes
 
     monthly_progress = {
+        # 生活水平按比例（作者 2026-12-08）：以 11 为界，每低 1 点 +0.25，每高 1 点 −0.25，±0.5 封顶。
         progress_condition = {
-            limit = {
-                any_scope_culture = { nesnd_native_khanate_target_culture = yes }
-                nesnd_native_khanate_living_standard < 10
+            limit = { any_scope_culture = { nesnd_native_khanate_target_culture = yes } }
+            add = {
+                desc = nesnd_native_khanate_low_sol
+                value = 11
+                subtract = nesnd_native_khanate_living_standard
+                divide = 4
+                min = -0.5
+                max = 0.5
             }
-            add = { desc = nesnd_native_khanate_low_sol value = 0.5 }
-        }
-        progress_condition = {
-            limit = { nesnd_native_khanate_living_standard >= 12 }
-            add = { desc = nesnd_native_khanate_high_sol value = -0.5 }
         }
         progress_condition = {
             limit = { nesnd_native_khanate_acceptance_gap < 0 }
@@ -255,14 +292,19 @@ nesnd_khanate_stability_bar = {
     max_value = 100
     default = yes
 
+    # 按同一日志压力条的读数连续增减（作者 2026-12-08）：压力 30 时不动，每低 10 点 +1，最多 +2；每高 10 点 −1，最多 −1。
+    # 读条照原版 00_communism.txt:466 的 scripted_bar_progress 取值；进日志作用域照本文件触发 nesnd_native_khanate_stable，
+    # 块内取值照原版 00_ip4_morocco_progress_bars.txt:87-92 的 owner.capital ?= { value = ... }。
     monthly_progress = {
-        progress_condition = {
-            limit = { nesnd_native_khanate_low_pressure = yes }
-            add = { desc = nesnd_native_khanate_stability_gains value = 2 }
-        }
-        progress_condition = {
-            limit = { nesnd_native_khanate_low_pressure = no }
-            add = { desc = nesnd_native_khanate_stability_losses value = -1 }
+        add = {
+            desc = nesnd_native_khanate_stability_pressure
+            je:nesnd_khanate_emergence ?= {
+                value = 30
+                subtract = "scripted_bar_progress(nesnd_khanate_pressure_bar)"
+                divide = 10
+                min = -1
+                max = 2
+            }
         }
     }
 }
@@ -336,19 +378,16 @@ nesnd_lakota_mongol_bar = {
             limit = { nesnd_lakota_mongol_share >= 0.2 }
             add = { desc = nesnd_lakota_mongol_numerous value = 0.3 }
         }
+        # 生活水平之差按比例（作者 2026-12-08）：蒙古人每比达科他人、苏人低 1 点 +0.25，高 1 点 −0.25，±0.5 封顶。
         progress_condition = {
-            limit = {
-                nesnd_lakota_mongol_population > 0
-                nesnd_lakota_sol_gap < 0
+            limit = { nesnd_lakota_mongol_population > 0 }
+            add = {
+                desc = nesnd_lakota_mongol_poorer
+                value = nesnd_lakota_sol_gap
+                divide = -4
+                min = -0.5
+                max = 0.5
             }
-            add = { desc = nesnd_lakota_mongol_poorer value = 0.5 }
-        }
-        progress_condition = {
-            limit = {
-                nesnd_lakota_mongol_population > 0
-                nesnd_lakota_sol_gap > 0
-            }
-            add = { desc = nesnd_lakota_mongol_richer value = -0.5 }
         }
         progress_condition = {
             limit = {
@@ -436,15 +475,27 @@ nesnd_la_plata_parties_bar = {
 	max_value = 100
 
 	monthly_progress = {
+		# 两党倚重的利益集团势力（作者 2026-12-08，照原版拿破仑王朝条 00_victoria_progress_bars.txt:34-59）：
+		# 统一派倚重知识分子、实业家、小资产阶级（推向 +），联邦派倚重地主、乡村民众（推向 −），在政府中加倍，再乘 0.25。
+		add = { desc = nesnd_la_plata_parties_unitarian_igs value = nesnd_la_plata_unitarian_clout }
+		add = { desc = nesnd_la_plata_parties_federalist_igs value = nesnd_la_plata_federalist_clout }
+		# 三年战争战局按比例：印加每占优 6 点推向联邦派 0.1，±0.5 封顶。
 		if = {
 			limit = { NOT = { has_global_variable = nesnd_three_years_war_over } }
 			progress_condition = {
-				limit = { nesnd_three_years_war_score >= 30 }
-				add = { desc = nesnd_la_plata_parties_inca_ahead value = -0.5 }
-			}
-			progress_condition = {
-				limit = { nesnd_three_years_war_score <= -30 }
-				add = { desc = nesnd_la_plata_parties_republic_ahead value = 0.5 }
+				limit = {
+					OR = {
+						nesnd_three_years_war_score > 0
+						nesnd_three_years_war_score < 0
+					}
+				}
+				add = {
+					desc = nesnd_la_plata_parties_inca_ahead
+					value = nesnd_three_years_war_score
+					divide = -60
+					min = -0.5
+					max = 0.5
+				}
 			}
 		}
 	}
@@ -464,19 +515,45 @@ nesnd_inca_mine_owners_bar = {
 	max_value = 100
 
 	monthly_progress = {
+		# 吴持有的比例分档（作者 2026-12-08）：以 30% 为界，每低一档 10% 多 +0.2，每高一档多 −0.2，不留空档。
 		progress_condition = {
 			limit = {
 				exists = c:USM
-				gdp_ownership_ratio = { target = c:USM value < 0.2 }
+				gdp_ownership_ratio = { target = c:USM value < 0.1 }
 			}
-			add = { desc = nesnd_inca_mine_owners_wu_low value = 0.5 }
-		}
-		progress_condition = {
-			limit = {
-				exists = c:USM
-				gdp_ownership_ratio = { target = c:USM value > 0.4 }
+			add = { desc = nesnd_inca_mine_owners_wu_share value = 0.6 }
+			else = {
+				limit = {
+					exists = c:USM
+					gdp_ownership_ratio = { target = c:USM value < 0.2 }
+				}
+				add = { desc = nesnd_inca_mine_owners_wu_share value = 0.4 }
+				else = {
+					limit = {
+						exists = c:USM
+						gdp_ownership_ratio = { target = c:USM value < 0.3 }
+					}
+					add = { desc = nesnd_inca_mine_owners_wu_share value = 0.2 }
+					else = {
+						limit = {
+							exists = c:USM
+							gdp_ownership_ratio = { target = c:USM value < 0.4 }
+						}
+						add = { desc = nesnd_inca_mine_owners_wu_share value = -0.2 }
+						else = {
+							limit = {
+								exists = c:USM
+								gdp_ownership_ratio = { target = c:USM value < 0.5 }
+							}
+							add = { desc = nesnd_inca_mine_owners_wu_share value = -0.4 }
+							else = {
+								limit = { exists = c:USM }
+								add = { desc = nesnd_inca_mine_owners_wu_share value = -0.6 }
+							}
+						}
+					}
+				}
 			}
-			add = { desc = nesnd_inca_mine_owners_wu_high value = -0.5 }
 		}
 		progress_condition = {
 			limit = { in_default = yes }
@@ -509,9 +586,19 @@ nesnd_inca_four_quarters_bar = {
 	max_value = 100
 
 	monthly_progress = {
+		# 合法性按比例（作者 2026-12-08，照原版摩洛哥「无政府之地」条 00_ip4_morocco_progress_bars.txt:77-83）：
+		# 以 40 为界，每高 10 点 +0.25，最多 +1（合法性 80 起与原先「不低于 50 即 +1」同速）；每低 10 点 −0.25，最多 −0.5。
+		add = {
+			desc = lands_of_anarchy_legitimacy_tt
+			value = legitimacy
+			subtract = 40
+			divide = 40
+			min = -0.5
+			max = 1
+		}
 		progress_condition = {
-			limit = { government_legitimacy >= 50 }
-			add = { desc = nesnd_fq_bar_legitimacy value = 1 }
+			limit = { in_default = yes }
+			add = { desc = nesnd_inca_mine_owners_default value = -1 }
 		}
 		progress_condition = {
 			limit = { nesnd_fq_restless_pressure < 0 }
@@ -581,31 +668,32 @@ nesnd_yupanqui_safety_bar = {
 		progress_condition = {
 			add = { desc = nesnd_yupanqui_safety_age value = -0.17 }
 		}
+		# 合法性：以 50 为界，每高 10 点 +0.05，最多 +0.15（抵掉年老的 −0.17）；最低 −0.25。
+		add = {
+			desc = lands_of_anarchy_legitimacy_tt
+			value = legitimacy
+			subtract = 50
+			divide = 200
+			min = -0.25
+			max = 0.15
+		}
+		# 以下三项按比例计（作者 2026-12-08），各自封顶见 script_values/nesnd_americas.txt；有警察减半。
 		progress_condition = {
 			limit = {
 				any_interest_group = {
 					is_powerful = yes
-					ig_approval <= -10
+					ig_approval < 0
 				}
 			}
-			add = {
-				desc = nesnd_yupanqui_safety_angry_igs
-				every_interest_group = {
-					limit = {
-						is_powerful = yes
-						ig_approval <= -10
-					}
-					add = nesnd_yupanqui_domestic_step
-				}
-			}
+			add = { desc = nesnd_yupanqui_safety_angry_igs value = nesnd_yupanqui_angry_igs_step }
 		}
 		progress_condition = {
-			limit = { country_turmoil > 0.2 }
-			add = { desc = nesnd_yupanqui_safety_turmoil value = nesnd_yupanqui_domestic_step }
+			limit = { country_turmoil > 0 }
+			add = { desc = nesnd_yupanqui_safety_turmoil value = nesnd_yupanqui_turmoil_step }
 		}
 		progress_condition = {
-			limit = { radical_population_fraction > 0.15 }
-			add = { desc = nesnd_yupanqui_safety_radicals value = nesnd_yupanqui_domestic_step }
+			limit = { radical_population_fraction > 0 }
+			add = { desc = nesnd_yupanqui_safety_radicals value = nesnd_yupanqui_radicals_step }
 		}
 		progress_condition = {
 			limit = {
@@ -637,17 +725,29 @@ nesnd_inca_succession_heir_bar = {
 	max_value = 100
 
 	monthly_progress = {
+		# 推举者的势力与认可度按比例（作者 2026-12-08，照原版拿破仑王朝条 00_victoria_progress_bars.txt:34-59）：
+		# 势力在政府中加倍；认可度每 1 点 ±0.05，±0.5 封顶。
 		progress_condition = {
-			limit = { ig:ig_intelligentsia ?= { is_in_government = yes } }
-			add = { desc = nesnd_inca_succession_ig_in_government value = 0.5 }
+			limit = { exists = ig:ig_intelligentsia }
+			add = {
+				desc = nesnd_inca_succession_ig_clout
+				ig:ig_intelligentsia = {
+					value = ig_clout
+					if = { limit = { is_in_government = yes } multiply = 2 }
+				}
+			}
 		}
 		progress_condition = {
-			limit = { ig:ig_intelligentsia ?= { ig_approval >= 5 } }
-			add = { desc = nesnd_inca_succession_ig_content value = 0.3 }
-		}
-		progress_condition = {
-			limit = { ig:ig_intelligentsia ?= { ig_approval <= -5 } }
-			add = { desc = nesnd_inca_succession_ig_angry value = -0.3 }
+			limit = { exists = ig:ig_intelligentsia }
+			add = {
+				desc = nesnd_inca_succession_ig_approval
+				ig:ig_intelligentsia = {
+					value = ig_approval
+					divide = 20
+					min = -0.5
+					max = 0.5
+				}
+			}
 		}
 		progress_condition = {
 			limit = { ruler ?= { has_template = nesnd_a2_amaru } }
@@ -665,17 +765,29 @@ nesnd_inca_succession_general_bar = {
 	max_value = 100
 
 	monthly_progress = {
+		# 推举者的势力与认可度按比例（作者 2026-12-08，照原版拿破仑王朝条 00_victoria_progress_bars.txt:34-59）：
+		# 势力在政府中加倍；认可度每 1 点 ±0.05，±0.5 封顶。
 		progress_condition = {
-			limit = { ig:ig_armed_forces ?= { is_in_government = yes } }
-			add = { desc = nesnd_inca_succession_ig_in_government value = 0.5 }
+			limit = { exists = ig:ig_armed_forces }
+			add = {
+				desc = nesnd_inca_succession_ig_clout
+				ig:ig_armed_forces = {
+					value = ig_clout
+					if = { limit = { is_in_government = yes } multiply = 2 }
+				}
+			}
 		}
 		progress_condition = {
-			limit = { ig:ig_armed_forces ?= { ig_approval >= 5 } }
-			add = { desc = nesnd_inca_succession_ig_content value = 0.3 }
-		}
-		progress_condition = {
-			limit = { ig:ig_armed_forces ?= { ig_approval <= -5 } }
-			add = { desc = nesnd_inca_succession_ig_angry value = -0.3 }
+			limit = { exists = ig:ig_armed_forces }
+			add = {
+				desc = nesnd_inca_succession_ig_approval
+				ig:ig_armed_forces = {
+					value = ig_approval
+					divide = 20
+					min = -0.5
+					max = 0.5
+				}
+			}
 		}
 		progress_condition = {
 			limit = { nesnd_three_years_war_inca_tens > 0 }
@@ -705,17 +817,29 @@ nesnd_inca_succession_noble_bar = {
 	max_value = 100
 
 	monthly_progress = {
+		# 推举者的势力与认可度按比例（作者 2026-12-08，照原版拿破仑王朝条 00_victoria_progress_bars.txt:34-59）：
+		# 势力在政府中加倍；认可度每 1 点 ±0.05，±0.5 封顶。
 		progress_condition = {
-			limit = { ig:ig_landowners ?= { is_in_government = yes } }
-			add = { desc = nesnd_inca_succession_ig_in_government value = 0.5 }
+			limit = { exists = ig:ig_landowners }
+			add = {
+				desc = nesnd_inca_succession_ig_clout
+				ig:ig_landowners = {
+					value = ig_clout
+					if = { limit = { is_in_government = yes } multiply = 2 }
+				}
+			}
 		}
 		progress_condition = {
-			limit = { ig:ig_landowners ?= { ig_approval >= 5 } }
-			add = { desc = nesnd_inca_succession_ig_content value = 0.3 }
-		}
-		progress_condition = {
-			limit = { ig:ig_landowners ?= { ig_approval <= -5 } }
-			add = { desc = nesnd_inca_succession_ig_angry value = -0.3 }
+			limit = { exists = ig:ig_landowners }
+			add = {
+				desc = nesnd_inca_succession_ig_approval
+				ig:ig_landowners = {
+					value = ig_approval
+					divide = 20
+					min = -0.5
+					max = 0.5
+				}
+			}
 		}
 		progress_condition = {
 			limit = { nesnd_three_years_war_republic_tens > 0 }
@@ -746,13 +870,31 @@ nesnd_resist_inca_bar = {
 				multiply = 0.5
 			}
 		}
+		# 战局按比例（作者 2026-12-08）：共和一方每占优 6 点 +0.1，印加每占优 6 点 −0.1，±0.5 封顶。
 		progress_condition = {
-			limit = { nesnd_three_years_war_score <= -30 }
-			add = { desc = nesnd_resist_inca_winning value = 0.5 }
+			limit = {
+				OR = {
+					nesnd_three_years_war_score > 0
+					nesnd_three_years_war_score < 0
+				}
+			}
+			add = {
+				desc = nesnd_resist_inca_winning
+				value = nesnd_three_years_war_score
+				divide = -60
+				min = -0.5
+				max = 0.5
+			}
 		}
+		# 国内动荡消磨战意：动荡 ×(−2)，最多 −1（原版 script_values/war_support_values.txt:71-76 战争支持度读动荡）。
 		progress_condition = {
-			limit = { nesnd_three_years_war_score >= 30 }
-			add = { desc = nesnd_resist_inca_losing value = -0.5 }
+			limit = { country_turmoil > 0 }
+			add = {
+				desc = COUNTRY_TURMOIL
+				value = country_turmoil
+				multiply = -2
+				min = -1
+			}
 		}
 		progress_condition = {
 			limit = { nesnd_san_martin_in_command = yes }
@@ -796,7 +938,7 @@ nesnd_clm_war_enthusiasm_bar = {
 				add = { desc = nesnd_clm_enthusiasm_not_ready value = -1 }
 			}
 		}
-		# 战后来源（第 9 批，设计稿三.4 复核 S4）：持有宣称、仍在印加或三藩手里的故土每州每年 +2，未收复的每州每年 −2。
+		# 战后来源（第 9 批，设计稿三.4 复核 S4）：持有宣称、仍在印加或三藩手里的故土每州每年 +2，未收复又无宣称的每州每年 −2。
 		if = {
 			limit = { has_global_variable = nesnd_three_years_war_over }
 			progress_condition = {
@@ -807,12 +949,22 @@ nesnd_clm_war_enthusiasm_bar = {
 					multiply = 0.17
 				}
 			}
+			# 未收复又无宣称的州才计（原先连有宣称的州一起算，与上一项相抵为 0）。
 			progress_condition = {
-				limit = { nesnd_clm_unrecovered_regions > 0 }
+				limit = { nesnd_clm_lost_unclaimed_regions > 0 }
 				add = {
 					desc = nesnd_clm_enthusiasm_unrecovered
-					value = nesnd_clm_unrecovered_regions
+					value = nesnd_clm_lost_unclaimed_regions
 					multiply = -0.17
+				}
+			}
+			progress_condition = {
+				limit = { country_turmoil > 0 }
+				add = {
+					desc = COUNTRY_TURMOIL
+					value = country_turmoil
+					multiply = -2
+					min = -1
 				}
 			}
 		}
