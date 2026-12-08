@@ -3,19 +3,32 @@
 nesnd_native_khanate.1 = {
 	type = country_event
 	hidden = yes
-	trigger = { OR = { c:NKH ?= this was_formed_from = NKH } has_variable = nesnd_native_khanate }
+	trigger = { nesnd_is_current_khanate = yes }
 	immediate = {
 		add_journal_entry = { type = nesnd_khanate_survival }
+		# A new NKH faces both countries. Lakota faces the country whose pressure filled (8.1 table).
 		c:USA ?= {
 			if = {
-				limit = { is_country_alive = yes }
+				limit = {
+					is_country_alive = yes
+					OR = {
+						root = { nesnd_is_lakota = no }
+						global_var:nesnd_khanate_origin_country ?= this
+					}
+				}
 				root = { set_variable = { name = nesnd_khanate_original_usa value = c:USA } }
 				nesnd_khanate_open_intervention = yes
 			}
 		}
 		c:HUS ?= {
 			if = {
-				limit = { nesnd_hus_original_country = yes }
+				limit = {
+					nesnd_hus_original_country = yes
+					OR = {
+						root = { nesnd_is_lakota = no }
+						global_var:nesnd_khanate_origin_country ?= this
+					}
+				}
 				root = { set_variable = { name = nesnd_khanate_original_hus value = c:HUS } }
 				nesnd_khanate_open_intervention = yes
 			}
@@ -32,27 +45,11 @@ nesnd_native_khanate.2 = {
 	title = nesnd_native_khanate.2.t
 	desc = nesnd_native_khanate.2.d
 	flavor = nesnd_native_khanate.2.f
-	trigger = { OR = { c:NKH ?= this was_formed_from = NKH } has_variable = nesnd_khanate_survived_wars }
+	trigger = { nesnd_is_current_khanate = yes has_variable = nesnd_khanate_survived_wars }
 	option = {
 		name = nesnd_native_khanate.2.a
 		default_option = yes
 		custom_tooltip = nesnd_native_khanate.2.a_tt
-	}
-}
-
-nesnd_native_khanate.3 = {
-	type = country_event
-	placement = root
-	duration = 3
-	event_image = { video = "unspecific_ruler_speaking_to_people" }
-	title = nesnd_native_khanate.3.t
-	desc = nesnd_native_khanate.3.d
-	flavor = nesnd_native_khanate.3.f
-	trigger = { OR = { c:HUS ?= this was_formed_from = HUS } has_variable = nesnd_hus_native_successor }
-	option = {
-		name = nesnd_native_khanate.3.a
-		default_option = yes
-		custom_tooltip = nesnd_native_khanate.3.a_tt
 	}
 }
 
@@ -77,4 +74,168 @@ nesnd_native_khanate.90 = {
 	hidden = yes
 	trigger = { has_variable = nesnd_khanate_war_dispatched }
 	immediate = { nesnd_khanate_war_watch = yes }
+}
+
+# 8.2 目标一「寻找靠山」：遣使求庇，对方的事件。scope:nesnd_lakota_applicant 是拉科塔。
+nesnd_native_khanate.20 = {
+	type = country_event
+	placement = root
+	duration = 3
+	event_image = { video = "unspecific_signed_contract" }
+	icon = "gfx/interface/icons/event_icons/event_scales.dds"
+	title = nesnd_native_khanate.20.t
+	desc = nesnd_native_khanate.20.d
+	flavor = nesnd_native_khanate.20.f
+	trigger = { exists = scope:nesnd_lakota_applicant }
+
+	option = {
+		name = nesnd_native_khanate.20.a
+		trigger = { scope:nesnd_lakota_applicant = { is_subject = no } }
+		create_diplomatic_pact = { country = scope:nesnd_lakota_applicant type = protectorate }
+		hidden_effect = {
+			scope:nesnd_lakota_applicant = {
+				remove_variable = nesnd_lakota_protection_pending
+				trigger_event = { id = nesnd_native_khanate.21 popup = yes }
+			}
+		}
+		ai_chance = {
+			base = 25
+			modifier = {
+				trigger = { "relations(scope:nesnd_lakota_applicant)" >= relations_threshold:cordial }
+				add = 25
+			}
+			modifier = {
+				trigger = { "relations(scope:nesnd_lakota_applicant)" >= relations_threshold:friendly }
+				add = 25
+			}
+			modifier = {
+				trigger = {
+					nesnd_hus_original_country = yes
+					nesnd_hus_native_route = yes
+				}
+				add = 25
+			}
+		}
+	}
+	option = {
+		name = nesnd_native_khanate.20.b
+		default_option = yes
+		change_relations = { country = scope:nesnd_lakota_applicant value = -10 }
+		custom_tooltip = nesnd_native_khanate.20.b_tt
+		hidden_effect = {
+			set_variable = { name = nesnd_lakota_refused_protection months = 12 }
+			scope:nesnd_lakota_applicant = {
+				remove_variable = nesnd_lakota_protection_pending
+				trigger_event = { id = nesnd_native_khanate.22 popup = yes }
+			}
+		}
+		ai_chance = { base = 50 }
+	}
+}
+
+# 遣使求庇的回执：对方答应。
+nesnd_native_khanate.21 = {
+	type = country_event
+	placement = root
+	duration = 3
+	event_image = { video = "unspecific_signed_contract" }
+	icon = "gfx/interface/icons/event_icons/event_scales.dds"
+	title = nesnd_native_khanate.21.t
+	desc = nesnd_native_khanate.21.d
+	flavor = nesnd_native_khanate.21.f
+	option = {
+		name = nesnd_native_khanate.21.a
+		default_option = yes
+		custom_tooltip = nesnd_native_khanate.21.a_tt
+	}
+}
+
+# 遣使求庇的回执：对方拒绝。
+nesnd_native_khanate.22 = {
+	type = country_event
+	placement = root
+	duration = 3
+	event_image = { video = "unspecific_politicians_arguing" }
+	icon = "gfx/interface/icons/event_icons/event_scales.dds"
+	title = nesnd_native_khanate.22.t
+	desc = nesnd_native_khanate.22.d
+	flavor = nesnd_native_khanate.22.f
+	option = {
+		name = nesnd_native_khanate.22.a
+		default_option = yes
+		custom_tooltip = nesnd_native_khanate.22.a_tt
+	}
+}
+
+# 8.2 目标三「乘起义而起」：号召万户，对方的事件（只告知，压力与关系已在按钮里改）。
+# scope:nesnd_lakota_rallier 是拉科塔。
+nesnd_native_khanate.23 = {
+	type = country_event
+	placement = root
+	duration = 3
+	event_image = { video = "votp_agitator_speaking" }
+	icon = "gfx/interface/icons/event_icons/nesnd_hus_pipe.dds"
+	title = nesnd_native_khanate.23.t
+	desc = nesnd_native_khanate.23.d
+	flavor = nesnd_native_khanate.23.f
+	trigger = { exists = scope:nesnd_lakota_rallier }
+	option = {
+		name = nesnd_native_khanate.23.a
+		default_option = yes
+		custom_tooltip = nesnd_native_khanate.23.a_tt
+	}
+}
+
+# 8.2 目标四「诸部共主」：自立，宗主的事件。照原版 hungary_events.6 选项 a
+# （00_ip3_hungary_events.txt:1071-1088）：宗主发起博弈，拉科塔持独立目标。scope:nesnd_lakota_seceder 是拉科塔。
+nesnd_native_khanate.24 = {
+	type = country_event
+	placement = root
+	duration = 3
+	event_image = { video = "votp_monarch_holding_court" }
+	icon = "gfx/interface/icons/event_icons/waving_flag.dds"
+	title = nesnd_native_khanate.24.t
+	desc = nesnd_native_khanate.24.d
+	flavor = nesnd_native_khanate.24.f
+	trigger = { exists = scope:nesnd_lakota_seceder }
+	option = {
+		name = nesnd_native_khanate.24.a
+		default_option = yes
+		scope:nesnd_lakota_seceder = { remove_variable = nesnd_lakota_break_away_pending }
+		if = {
+			limit = {
+				scope:nesnd_lakota_seceder = { is_direct_subject_of = root }
+				NOT = { has_war_with = scope:nesnd_lakota_seceder }
+			}
+			create_diplomatic_play = {
+				name = nesnd_lakota_independence_war
+				type = dp_nesnd_lakota_independence
+				target_state = scope:nesnd_lakota_seceder.capital
+				add_war_goal = {
+					holder = scope:nesnd_lakota_seceder
+					type = independence
+					target_country = root
+					primary_demand = yes
+				}
+			}
+		}
+		else = { custom_tooltip = nesnd_native_khanate.24.a_void_tt }
+	}
+}
+
+# 8.2 目标五「新大陆的汗国」完成的结局事件。
+nesnd_native_khanate.30 = {
+	type = country_event
+	placement = root
+	duration = 3
+	event_image = { video = "unspecific_ruler_speaking_to_people" }
+	icon = "gfx/interface/icons/event_icons/waving_flag.dds"
+	title = nesnd_native_khanate.30.t
+	desc = nesnd_native_khanate.30.d
+	flavor = nesnd_native_khanate.30.f
+	option = {
+		name = nesnd_native_khanate.30.a
+		default_option = yes
+		custom_tooltip = nesnd_native_khanate.30.a_tt
+	}
 }

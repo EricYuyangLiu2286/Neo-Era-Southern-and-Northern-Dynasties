@@ -24,10 +24,14 @@ nesnd_native_khanate_living_standard = {
     divide = { value = nesnd_native_khanate_population min = 1 }
 }
 
+# Pops of a primary culture are no longer slighted (8.4: Mongols after the five peoples button).
 nesnd_native_khanate_acceptance_gap = {
     value = 0
     every_scope_pop = {
-        limit = { culture = { nesnd_native_khanate_target_culture = yes } }
+        limit = {
+            culture = { nesnd_native_khanate_target_culture = yes }
+            pop_has_primary_culture = no
+        }
         add = { value = pop_acceptance subtract = acceptance_status_3 multiply = total_size }
     }
 }
@@ -38,4 +42,84 @@ nesnd_native_khanate_radical_gap = {
         limit = { culture = { nesnd_native_khanate_target_culture = yes } }
         add = { value = pop_radical_fraction subtract = 0.15 multiply = total_size }
     }
+}
+
+# 8.2 拉科塔 -------------------------------------------------------------------
+
+# 蒙古人口（含家属）。作用域：国家或州。
+nesnd_lakota_mongol_population = {
+	value = 0
+	every_scope_pop = {
+		limit = { has_pop_culture = mongol }
+		add = total_size
+	}
+}
+
+# 蒙古人占全国人口的比例。作用域：国家。
+nesnd_lakota_mongol_share = {
+	value = nesnd_lakota_mongol_population
+	divide = { value = total_population min = 1 }
+}
+
+# 蒙古人平均生活水平减去达科他人（含苏）平均生活水平，按人口加权。作用域：国家。
+nesnd_lakota_sol_gap = {
+	value = 0
+	every_scope_pop = {
+		limit = { has_pop_culture = mongol }
+		add = { value = standard_of_living multiply = total_size }
+	}
+	divide = { value = nesnd_lakota_mongol_population min = 1 }
+	subtract = nesnd_lakota_dakota_sol
+}
+
+nesnd_lakota_dakota_population = {
+	value = 0
+	every_scope_pop = {
+		limit = { OR = { has_pop_culture = dakota has_pop_culture = siouan } }
+		add = total_size
+	}
+}
+
+nesnd_lakota_dakota_sol = {
+	value = 0
+	every_scope_pop = {
+		limit = { OR = { has_pop_culture = dakota has_pop_culture = siouan } }
+		add = { value = standard_of_living multiply = total_size }
+	}
+	divide = { value = nesnd_lakota_dakota_population min = 1 }
+}
+
+# 「草原的牧场」：矿与林场合计等级（原版 00_decree.txt:1993 的 is_building_group 写法）。作用域：国家。
+nesnd_lakota_extraction_levels = {
+	value = 0
+	every_scope_building = {
+		limit = {
+			OR = {
+				is_building_group = bg_mining
+				is_building_group = bg_logging
+			}
+		}
+		add = level
+	}
+}
+
+# 「新大陆的汗国」：本国在别国的建筑等级（下限估计）。每座本国持有至少 1 级的外国建筑记 1，
+# 至少 5 级再记 4，至少 10 级再记 5（levels_owned_by_country，docs/triggers.log:10402）。作用域：国家。
+nesnd_lakota_foreign_levels = {
+	value = 0
+	every_country = {
+		limit = { NOT = { this = root } }
+		every_scope_building = {
+			limit = { levels_owned_by_country = { target = root value >= 1 } }
+			add = 1
+			if = {
+				limit = { levels_owned_by_country = { target = root value >= 5 } }
+				add = 4
+			}
+			if = {
+				limit = { levels_owned_by_country = { target = root value >= 10 } }
+				add = 5
+			}
+		}
+	}
 }

@@ -12,6 +12,7 @@
     scripted_progress_bar = nesnd_khanate_pressure_bar
     scripted_progress_bar = nesnd_khanate_stability_bar
     scripted_button = nesnd_native_khanate_renew_pact
+    scripted_button = nesnd_hus_five_peoples
 
     status_desc = { desc = nesnd_native_khanate_pressure_status }
 
@@ -45,7 +46,29 @@
                 has_variable = nesnd_khanate_revolt_started
             }
         }
-        effect = { custom_tooltip = nesnd_native_khanate_uprising_effect_tt }
+        effect = {
+            custom_tooltip = nesnd_native_khanate_uprising_effect_tt
+            hidden_effect = { set_variable = nesnd_khanate_emergence_closed }
+        }
+    }
+
+    # 8.1 万户已靖（作者 2026-12-08）：身份证件、秘密警察、警察机构投资 ≥ 3，本国不再起义。
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_native_khanate_secured_conclusion
+        trigger = {
+            NOT = { has_variable = nesnd_khanate_revolt_started }
+            nesnd_native_khanate_secured = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_native_khanate_secured_effect_tt
+            hidden_effect = {
+                set_variable = nesnd_khanate_compact_secured
+                set_variable = nesnd_khanate_emergence_closed
+            }
+        }
     }
 
     outcome = {
@@ -55,6 +78,7 @@
             NOT = { has_variable = nesnd_khanate_revolt_started }
             nesnd_native_khanate_pressure_open = no
         }
+        effect = { set_variable = nesnd_khanate_emergence_closed }
     }
 
     outcome = {
@@ -70,7 +94,10 @@
         }
         effect = {
             custom_tooltip = nesnd_native_khanate_stable_reward_tt
-            hidden_effect = { nesnd_native_khanate_stabilize = yes }
+            hidden_effect = {
+                nesnd_native_khanate_stabilize = yes
+                set_variable = nesnd_khanate_emergence_closed
+            }
         }
     }
 }
@@ -108,7 +135,7 @@ nesnd_khanate_survival = {
                 NOT = { has_variable = nesnd_hus_native_successor }
                 OR = {
                     has_global_variable = nesnd_khanate_failed
-                    NOT = { c:NKH ?= { is_country_alive = yes } }
+                    NOT = { global_var:nesnd_khanate_current_country ?= { is_country_alive = yes } }
                 }
             }
         }
@@ -119,7 +146,7 @@ nesnd_khanate_survival = {
         conclusion_desc = je_standard_failure_conclusion_desc
         trigger = {
             OR = {
-                NOT = { OR = { c:NKH ?= this was_formed_from = NKH } }
+                nesnd_is_current_khanate = no
                 has_variable = nesnd_khanate_legacy_invalid
                 has_variable = nesnd_khanate_no_intervention
                 has_variable = nesnd_hus_native_successor
@@ -207,4 +234,666 @@ nesnd_suppress_native_khanate = {
     }
 
     status_desc = { desc = nesnd_khanate_intervention_status }
+}
+
+# 8.3 原住民迁徙：东洲、美国各一本（同一日志类型，各自显示）。
+nesnd_native_migration = {
+    group = je_group_historical_content
+    icon = "gfx/interface/icons/event_icons/nesnd_nkh_tipi.dds"
+    activation_description = { always = yes }
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    can_revolution_inherit = no
+    transferable = no
+    weight = 1050
+
+    is_shown_when_inactive = { nesnd_native_migration_open = yes }
+    possible = { nesnd_native_migration_open = yes }
+    scripted_progress_bar = nesnd_native_migration_bar
+    scripted_button = nesnd_native_migration_fund
+    scripted_button = nesnd_native_migration_local
+
+    status_desc = { desc = nesnd_native_migration_status }
+
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = {
+                    je:nesnd_native_migration ?= {
+                        "scripted_bar_progress(nesnd_native_migration_bar)" >= 100
+                    }
+                }
+                nesnd_native_migration_batch = yes
+                je:nesnd_native_migration ?= {
+                    set_bar_progress = { name = nesnd_native_migration_bar value = 0 }
+                }
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_native_migration_done_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_native_migration_done_tt
+                OR = {
+                    NOT = { any_scope_state = { nesnd_native_migration_source_state = yes } }
+                    has_variable = nesnd_khanate_compact_settled
+                    has_variable = nesnd_khanate_compact_secured
+                }
+            }
+        }
+        effect = {
+            every_scope_state = {
+                limit = { nesnd_native_khanate_plains_state = yes }
+                add_modifier = { name = nesnd_native_khanate_homeland years = 20 }
+            }
+            hidden_effect = { nesnd_native_migration_close = yes }
+        }
+    }
+
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_native_migration_uprising_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_native_migration_uprising_tt
+                has_global_variable = nesnd_khanate_created
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_native_migration_uprising_effect_tt
+            hidden_effect = { nesnd_native_migration_close = yes }
+        }
+    }
+
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_native_khanate_host_country = no }
+        effect = { nesnd_native_migration_close = yes }
+    }
+}
+
+# 8.2 拉科塔五本（美洲第 13 批第二段）---------------------------------------------
+# 拉科塔被吞并时国家消失，日志随之消失；各本另写隐藏收口，管本国不再是拉科塔（如改为别的 TAG）的情形。
+
+# 内部：蒙古诸部的向背。平衡条照原版 serbian_dethrone_bar（00_victoria_progress_bars.txt:1975）。
+nesnd_lakota_mongol_balance = {
+    group = je_group_historical_content
+    icon = "gfx/interface/icons/event_icons/nesnd_nkh_tipi.dds"
+    activation_description = { always = yes }
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    can_revolution_inherit = no
+    transferable = no
+    weight = 1000
+
+    is_shown_when_inactive = { nesnd_lakota_journal_open = { CLOSED = nesnd_lakota_mongol_closed } }
+    possible = { always = yes }
+    scripted_progress_bar = nesnd_lakota_mongol_bar
+
+    status_desc = { desc = nesnd_lakota_mongol_status }
+
+    on_monthly_pulse = {
+        effect = {
+            # 右侧 ≥ 70：蒙古诸部离心；左侧 ≤ 30：迁徙人口加上蒙古人（第一段读 nesnd_lakota_mongol_content）。
+            if = {
+                limit = { je:nesnd_lakota_mongol_balance ?= { "scripted_bar_progress(nesnd_lakota_mongol_bar)" >= 70 } }
+                if = {
+                    limit = { NOT = { has_modifier = nesnd_lakota_mongol_estranged } }
+                    add_modifier = { name = nesnd_lakota_mongol_estranged }
+                }
+            }
+            else_if = {
+                limit = { has_modifier = nesnd_lakota_mongol_estranged }
+                remove_modifier = nesnd_lakota_mongol_estranged
+            }
+            if = {
+                limit = { je:nesnd_lakota_mongol_balance ?= { "scripted_bar_progress(nesnd_lakota_mongol_bar)" <= 30 } }
+                set_variable = nesnd_lakota_mongol_content
+            }
+            else = { remove_variable = nesnd_lakota_mongol_content }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_lakota_mongol_left_conclusion
+        trigger = {
+            has_technology_researched = identification_documents
+            custom_tooltip = {
+                text = nesnd_lakota_mongol_left_tt
+                je:nesnd_lakota_mongol_balance ?= { "scripted_bar_progress(nesnd_lakota_mongol_bar)" <= 50 }
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_lakota_mongol_assimilation years = 20 }
+            custom_tooltip = nesnd_lakota_mongol_paramount_tt
+            hidden_effect = {
+                if = {
+                    limit = { has_modifier = nesnd_lakota_mongol_estranged }
+                    remove_modifier = nesnd_lakota_mongol_estranged
+                }
+                remove_variable = nesnd_lakota_mongol_content
+                set_variable = nesnd_lakota_mongol_left_done
+                set_variable = nesnd_lakota_mongol_closed
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_lakota_mongol_right_conclusion
+        trigger = {
+            has_technology_researched = identification_documents
+            custom_tooltip = {
+                text = nesnd_lakota_mongol_right_tt
+                je:nesnd_lakota_mongol_balance ?= { "scripted_bar_progress(nesnd_lakota_mongol_bar)" > 50 }
+            }
+        }
+        effect = {
+            if = {
+                limit = { has_modifier = nesnd_lakota_mongol_estranged }
+                remove_modifier = nesnd_lakota_mongol_estranged
+            }
+            add_modifier = { name = nesnd_lakota_mongol_estranged years = 20 }
+            hidden_effect = {
+                remove_variable = nesnd_lakota_mongol_content
+                set_variable = nesnd_lakota_mongol_closed
+            }
+        }
+    }
+
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_is_lakota = no }
+        effect = {
+            if = {
+                limit = { has_modifier = nesnd_lakota_mongol_estranged }
+                remove_modifier = nesnd_lakota_mongol_estranged
+            }
+            remove_variable = nesnd_lakota_mongol_content
+            set_variable = nesnd_lakota_mongol_closed
+        }
+    }
+}
+
+# 目标一：寻找靠山。三国各一个「遣使求庇」按钮，双方事件 nesnd_native_khanate.20–22。
+nesnd_lakota_patron = {
+    group = je_group_historical_content
+    icon = "gfx/interface/icons/event_icons/event_scales.dds"
+    activation_description = { always = yes }
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    can_revolution_inherit = no
+    transferable = no
+    weight = 990
+
+    is_shown_when_inactive = { nesnd_lakota_journal_open = { CLOSED = nesnd_lakota_patron_closed } }
+    possible = { always = yes }
+    scripted_button = nesnd_lakota_seek_protection_hus
+    scripted_button = nesnd_lakota_seek_protection_usa
+    scripted_button = nesnd_lakota_seek_protection_gbr
+
+    status_desc = { desc = nesnd_lakota_patron_status }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_lakota_patron_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_lakota_patron_tt
+                nesnd_lakota_has_patron = yes
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_lakota_patron_found years = 20 }
+            custom_tooltip = nesnd_lakota_patron_pressure_tt
+            hidden_effect = {
+                if = {
+                    limit = { overlord ?= { is_country_alive = yes } }
+                    overlord = { save_scope_as = nesnd_lakota_patron_scope }
+                }
+                else_if = {
+                    limit = { c:HUS ?= { nesnd_hus_original_country = yes nesnd_lakota_patron_tie = yes } }
+                    c:HUS = { save_scope_as = nesnd_lakota_patron_scope }
+                }
+                else_if = {
+                    limit = { c:USA ?= { is_country_alive = yes nesnd_lakota_patron_tie = yes } }
+                    c:USA = { save_scope_as = nesnd_lakota_patron_scope }
+                }
+                else = {
+                    c:GBR ?= { save_scope_as = nesnd_lakota_patron_scope }
+                }
+                if = {
+                    limit = { exists = scope:nesnd_lakota_patron_scope }
+                    set_variable = { name = nesnd_lakota_patron value = scope:nesnd_lakota_patron_scope }
+                }
+                set_variable = nesnd_lakota_patron_closed
+            }
+        }
+    }
+
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_is_lakota = no }
+        effect = { set_variable = nesnd_lakota_patron_closed }
+    }
+}
+
+# 目标二：草原的牧场。原版手段，简单目标日志，期限 30 年。
+nesnd_lakota_pastures = {
+    group = je_group_historical_content
+    icon = "gfx/interface/icons/event_icons/event_trade.dds"
+    activation_description = { always = yes }
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    can_revolution_inherit = no
+    transferable = no
+    weight = 980
+    timeout = 10950 # 30 years
+
+    is_shown_when_inactive = { nesnd_lakota_journal_open = { CLOSED = nesnd_lakota_pastures_closed } }
+    possible = { always = yes }
+
+    status_desc = { desc = nesnd_lakota_pastures_status }
+
+    # 开局人均 GDP 记在日志上，完成时要翻倍（写法同 nesnd_hus_dongqing_advice 的基数）。
+    immediate = {
+        scope:journal_entry = {
+            set_variable = { name = nesnd_lakota_gdppc_base value = root.country_gdp_per_capita }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_lakota_pastures_conclusion
+        trigger = {
+            country_has_building_type_levels = { target = bt:building_livestock_ranch value >= 15 }
+            country_has_building_group_levels = { type = bg_agriculture value >= 10 }
+            custom_tooltip = {
+                text = nesnd_lakota_extraction_tt
+                nesnd_lakota_extraction_levels >= 5
+            }
+            custom_tooltip = {
+                text = nesnd_lakota_gdppc_tt
+                trigger_if = {
+                    limit = { scope:journal_entry ?= { has_variable = nesnd_lakota_gdppc_base } }
+                    country_gdp_per_capita >= { value = scope:journal_entry.var:nesnd_lakota_gdppc_base multiply = 2 }
+                }
+                trigger_else = { always = no }
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_lakota_pastures_bonus years = 20 }
+            custom_tooltip = nesnd_lakota_opens_paramount_tt
+            hidden_effect = {
+                set_variable = nesnd_lakota_pastures_done
+                set_variable = nesnd_lakota_pastures_closed
+            }
+        }
+    }
+
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = {
+            custom_tooltip = nesnd_lakota_pastures_timeout_tt
+            hidden_effect = { set_variable = nesnd_lakota_pastures_closed }
+        }
+    }
+
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_is_lakota = no }
+        effect = { set_variable = nesnd_lakota_pastures_closed }
+    }
+}
+
+# 目标三：乘起义而起。东洲或美国压力 ≥ 50 且与拉科塔相邻时开；两国压力照对方日志同步成两根条。
+nesnd_lakota_rising = {
+    group = je_group_historical_content
+    icon = "gfx/interface/icons/event_icons/nesnd_hus_pipe.dds"
+    activation_description = { always = yes }
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    can_revolution_inherit = no
+    transferable = no
+    weight = 1010
+
+    is_shown_when_inactive = {
+        nesnd_lakota_journal_open = { CLOSED = nesnd_lakota_rising_closed }
+        nesnd_lakota_rising_ready = yes
+    }
+    possible = { nesnd_lakota_rising_ready = yes }
+    scripted_progress_bar = nesnd_lakota_rising_hus_bar
+    scripted_progress_bar = nesnd_lakota_rising_usa_bar
+    scripted_button = nesnd_lakota_rally_hus
+    scripted_button = nesnd_lakota_rally_usa
+
+    status_desc = { desc = nesnd_lakota_rising_status }
+
+    immediate = { nesnd_lakota_rising_sync = yes }
+    on_monthly_pulse = { effect = { nesnd_lakota_rising_sync = yes } }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_lakota_rising_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_lakota_rising_joined_tt
+                has_variable = nesnd_native_khanate
+            }
+            custom_tooltip = {
+                text = nesnd_khanate_survived_tt
+                has_variable = nesnd_khanate_survived_wars
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_lakota_rising_reward_tt
+            custom_tooltip = nesnd_lakota_opens_paramount_tt
+            hidden_effect = {
+                set_variable = nesnd_lakota_rising_done
+                set_variable = nesnd_lakota_rising_closed
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_lakota_rising_lost_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_lakota_rising_lost_tt
+                has_variable = nesnd_native_khanate
+                has_global_variable = nesnd_khanate_failed
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_lakota_rising_lost_effect_tt
+            hidden_effect = { set_variable = nesnd_lakota_rising_closed }
+        }
+    }
+
+    # 作者 2026-12-08：东洲、美国都以「万户已靖」结束，无起义可乘。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_lakota_rising_secured_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_lakota_rising_secured_tt
+                NOT = { has_variable = nesnd_native_khanate }
+                nesnd_khanate_both_secured = yes
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_lakota_rising_secured_effect_tt
+            hidden_effect = { set_variable = nesnd_lakota_rising_closed }
+        }
+    }
+
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_is_lakota = no }
+        effect = { set_variable = nesnd_lakota_rising_closed }
+    }
+}
+
+# 目标四：诸部共主。目标三或目标二完成后开，期限 30 年。附属国时按「自立」照原版匈牙利求独立。
+nesnd_lakota_paramount = {
+    group = je_group_historical_content
+    icon = "gfx/interface/icons/event_icons/waving_flag.dds"
+    activation_description = { always = yes }
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    can_revolution_inherit = no
+    transferable = no
+    weight = 1020
+    timeout = 10950 # 30 years
+
+    is_shown_when_inactive = {
+        nesnd_lakota_journal_open = { CLOSED = nesnd_lakota_paramount_closed }
+        OR = {
+            has_variable = nesnd_lakota_rising_done
+            has_variable = nesnd_lakota_pastures_done
+        }
+    }
+    possible = {
+        OR = {
+            has_variable = nesnd_lakota_rising_done
+            has_variable = nesnd_lakota_pastures_done
+        }
+    }
+    scripted_button = nesnd_lakota_break_away
+
+    status_desc = { desc = nesnd_lakota_paramount_status }
+
+    # 「再成附属国」：日志开着时本国曾经独立过，记在日志上。
+    immediate = {
+        if = {
+            limit = { is_subject = no }
+            scope:journal_entry = { set_variable = nesnd_lakota_paramount_was_free }
+        }
+    }
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = { is_subject = no }
+                scope:journal_entry ?= { set_variable = nesnd_lakota_paramount_was_free }
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_lakota_paramount_conclusion
+        trigger = {
+            is_subject = no
+            is_country_type = recognized
+            OR = {
+                country_has_primary_culture = cu:dakota
+                country_has_primary_culture = cu:siouan
+            }
+            country_has_primary_culture = cu:mongol
+            custom_tooltip = {
+                text = nesnd_lakota_paramount_mongol_tt
+                OR = {
+                    has_variable = nesnd_lakota_mongol_left_done
+                    nesnd_lakota_mongol_balanced = yes
+                }
+            }
+            custom_tooltip = {
+                text = nesnd_lakota_paramount_plains_tt
+                any_scope_state = {
+                    count >= 4
+                    nesnd_native_khanate_plains_state = yes
+                }
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_lakota_paramount_reward years = 20 }
+            custom_tooltip = nesnd_lakota_paramount_reward_tt
+            hidden_effect = {
+                set_variable = nesnd_lakota_paramount_done
+                set_variable = nesnd_lakota_paramount_closed
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_lakota_paramount_subject_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_lakota_paramount_subject_tt
+                is_subject = yes
+                scope:journal_entry ?= { has_variable = nesnd_lakota_paramount_was_free }
+                NOT = { overlord ?= { has_war_with = root } }
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_journal_closures_no_effect_tt
+            hidden_effect = { set_variable = nesnd_lakota_paramount_closed }
+        }
+    }
+
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = {
+            custom_tooltip = nesnd_journal_closures_no_effect_tt
+            hidden_effect = { set_variable = nesnd_lakota_paramount_closed }
+        }
+    }
+
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_is_lakota = no }
+        effect = { set_variable = nesnd_lakota_paramount_closed }
+    }
+}
+
+# 目标五：新大陆的汗国。目标四完成后开，期限 30 年。
+nesnd_lakota_new_world = {
+    group = je_group_historical_content
+    icon = "gfx/interface/icons/event_icons/event_map.dds"
+    activation_description = { always = yes }
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    can_revolution_inherit = no
+    transferable = no
+    weight = 1030
+    timeout = 10950 # 30 years
+
+    is_shown_when_inactive = {
+        nesnd_lakota_journal_open = { CLOSED = nesnd_lakota_new_world_closed }
+        has_variable = nesnd_lakota_paramount_done
+    }
+    possible = { has_variable = nesnd_lakota_paramount_done }
+
+    status_desc = { desc = nesnd_lakota_new_world_status }
+
+    # 在外投资要扫全图建筑，只在列强前三时每月算一次，存进国家变量。
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = { global_country_ranking <= 3 }
+                set_variable = { name = nesnd_lakota_foreign_levels value = nesnd_lakota_foreign_levels }
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_lakota_new_world_conclusion
+        trigger = {
+            is_subject = no
+            OR = {
+                is_power_bloc_leader = yes
+                is_in_power_bloc = no
+            }
+            global_country_ranking <= 3
+            gdp_per_capita_ranking <= 10
+            custom_tooltip = {
+                text = nesnd_lakota_new_world_army_tt
+                NOR = {
+                    c:HUS ?= { is_country_alive = yes army_power_projection > root.army_power_projection }
+                    c:USA ?= { is_country_alive = yes army_power_projection > root.army_power_projection }
+                }
+            }
+            custom_tooltip = {
+                text = nesnd_lakota_new_world_navy_tt
+                NOR = {
+                    c:HUS ?= { is_country_alive = yes naval_power_projection > root.naval_power_projection }
+                    c:USA ?= { is_country_alive = yes naval_power_projection > root.naval_power_projection }
+                }
+            }
+            OR = {
+                AND = {
+                    custom_tooltip = {
+                        text = nesnd_lakota_new_world_investment_tt
+                        has_variable = nesnd_lakota_foreign_levels
+                        var:nesnd_lakota_foreign_levels >= 50
+                    }
+                    num_companies >= 4
+                    custom_tooltip = {
+                        text = nesnd_lakota_new_world_companies_tt
+                        any_company = {
+                            count >= 2
+                            company_is_prosperous = yes
+                        }
+                    }
+                }
+                AND = {
+                    has_law_or_variant = law_type:law_council_republic
+                    custom_tooltip = {
+                        text = nesnd_lakota_new_world_plans_tt
+                        has_variable = nesnd_lakota_five_year_plans
+                        var:nesnd_lakota_five_year_plans >= 2
+                    }
+                }
+            }
+            custom_tooltip = {
+                text = nesnd_lakota_new_world_nau_tt
+                c:NAU ?= this
+                was_formed_from = LKT
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_lakota_new_world_khanate }
+            hidden_effect = {
+                set_variable = nesnd_lakota_new_world_closed
+                trigger_event = { id = nesnd_native_khanate.30 popup = yes }
+            }
+        }
+    }
+
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = {
+            custom_tooltip = nesnd_journal_closures_no_effect_tt
+            hidden_effect = { set_variable = nesnd_lakota_new_world_closed }
+        }
+    }
+
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_is_lakota = no }
+        effect = { set_variable = nesnd_lakota_new_world_closed }
+    }
 }
