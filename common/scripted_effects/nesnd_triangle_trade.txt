@@ -176,27 +176,8 @@ nesnd_triangle_mark = {
 				KEY = $KEY$
 			}
 		}
-		save_temporary_scope_as = nesnd_tm_country
 		if = {
-			limit = {
-				any_scope_state = {
-					nesnd_triangle_trade_state = {
-						KEY = $KEY$
-					}
-					any_scope_pop = {
-						nesnd_triangle_poor_pop = yes
-						nesnd_$KEY$_triangle_seller_pop = yes
-						culture = {
-							save_temporary_scope_as = nesnd_tm_culture
-						}
-						scope:nesnd_tm_country = {
-							nesnd_$KEY$_triangle_accepts_culture = {
-								CULT = scope:nesnd_tm_culture
-							}
-						}
-					}
-				}
-			}
+			limit = { nesnd_$KEY$_triangle_has_market_role = yes }
 			set_variable = nesnd_$KEY$_trade_member
 			if = {
 				limit = {
@@ -264,96 +245,17 @@ nesnd_triangle_mark = {
 	}
 	clear_global_variable_list = nesnd_$KEY$_trade_old_modes
 	if = {
-		limit = {
-			NOT = {
-				any_in_global_list = {
-					variable = nesnd_$KEY$_trade_members
-					has_variable = nesnd_$KEY$_trade_member
-					NOT = {
-						has_law_or_variant = law_type:law_slavery_banned
-					}
-					NOT = {
-						has_technology_researched = human_rights
-					}
-					has_port_country = yes
-				}
-			}
-		}
+		limit = { nesnd_$KEY$_triangle_should_end = yes }
 		set_global_variable = nesnd_$KEY$_trade_ended
 	}
 }
+
 nesnd_north_gather_trade_owners = {
 	clear_global_variable_list = nesnd_north_trade_owners
-	sr:region_north_china = {
+	every_state_region = {
+		limit = { nesnd_north_triangle_state_region = yes }
 		every_scope_state = {
-			owner ?= {
-				nesnd_triangle_record_owner = {
-					KEY = north
-				}
-			}
-		}
-	}
-	sr:region_south_china = {
-		every_scope_state = {
-			owner ?= {
-				nesnd_triangle_record_owner = {
-					KEY = north
-				}
-			}
-		}
-	}
-	sr:region_northeast_asia = {
-		every_scope_state = {
-			owner ?= {
-				nesnd_triangle_record_owner = {
-					KEY = north
-				}
-			}
-		}
-	}
-	sr:region_siberia = {
-		every_scope_state = {
-			owner ?= {
-				nesnd_triangle_record_owner = {
-					KEY = north
-				}
-			}
-		}
-	}
-	sr:region_indochina = {
-		every_scope_state = {
-			owner ?= {
-				nesnd_triangle_record_owner = {
-					KEY = north
-				}
-			}
-		}
-	}
-	sr:region_indonesia = {
-		every_scope_state = {
-			owner ?= {
-				nesnd_triangle_record_owner = {
-					KEY = north
-				}
-			}
-		}
-	}
-	sr:region_oceania = {
-		every_scope_state = {
-			owner ?= {
-				nesnd_triangle_record_owner = {
-					KEY = north
-				}
-			}
-		}
-	}
-	sr:region_pacific_coast = {
-		every_scope_state = {
-			owner ?= {
-				nesnd_triangle_record_owner = {
-					KEY = north
-				}
-			}
+			owner ?= { nesnd_triangle_record_owner = { KEY = north } }
 		}
 	}
 }
@@ -562,7 +464,7 @@ nesnd_triangle_clear_order = {
 	nesnd_triangle_clear_slot = { KEY = $KEY$ SLOT = 3 }
 }
 
-# 一单只搬一个 pop：该 pop 的十分之一，以迁出州人口的 1% 与 20,000 人封顶。
+# 一单只搬一个 pop：该 pop 的十分之一，以迁出州人口的 1% 和航线的人数上限封顶。
 nesnd_triangle_set_amount = {
 	set_global_variable = {
 		name = nesnd_$KEY$_trade_amount_$SLOT$
@@ -573,7 +475,7 @@ nesnd_triangle_set_amount = {
 				value = global_var:nesnd_$KEY$_trade_source_$SLOT$.state_population
 				multiply = 0.01
 			}
-			max = 20000
+			max = nesnd_$KEY$_triangle_order_cap
 			floor = yes
 		}
 	}
@@ -724,15 +626,7 @@ nesnd_triangle_pick_slot = {
 	}
 	if = {
 		limit = { exists = global_var:nesnd_$KEY$_trade_dest_$SLOT$ }
-		nesnd_triangle_set_amount = { KEY = $KEY$ SLOT = $SLOT$ }
-		random_list = {
-			20 = { set_global_variable = { name = nesnd_$KEY$_trade_speed_$SLOT$ value = 3 } }
-			20 = { set_global_variable = { name = nesnd_$KEY$_trade_speed_$SLOT$ value = 5 } }
-			20 = { set_global_variable = { name = nesnd_$KEY$_trade_speed_$SLOT$ value = 7 } }
-			20 = { set_global_variable = { name = nesnd_$KEY$_trade_speed_$SLOT$ value = 9 } }
-			20 = { set_global_variable = { name = nesnd_$KEY$_trade_speed_$SLOT$ value = 10 } }
-		}
-		nesnd_triangle_refresh_speed = { KEY = $KEY$ SLOT = $SLOT$ }
+		nesnd_triangle_begin_order = { KEY = $KEY$ SLOT = $SLOT$ }
 	}
 	else = {
 		nesnd_triangle_clear_slot = { KEY = $KEY$ SLOT = $SLOT$ }
@@ -833,6 +727,179 @@ nesnd_triangle_fill_slots = {
 	}
 }
 
+nesnd_triangle_begin_order = {
+	nesnd_triangle_set_amount = { KEY = $KEY$ SLOT = $SLOT$ }
+	random_list = {
+		20 = { set_global_variable = { name = nesnd_$KEY$_trade_speed_$SLOT$ value = 3 } }
+		20 = { set_global_variable = { name = nesnd_$KEY$_trade_speed_$SLOT$ value = 5 } }
+		20 = { set_global_variable = { name = nesnd_$KEY$_trade_speed_$SLOT$ value = 7 } }
+		20 = { set_global_variable = { name = nesnd_$KEY$_trade_speed_$SLOT$ value = 9 } }
+		20 = { set_global_variable = { name = nesnd_$KEY$_trade_speed_$SLOT$ value = 10 } }
+	}
+	nesnd_triangle_refresh_speed = { KEY = $KEY$ SLOT = $SLOT$ }
+}
+
+# New North Pacific orders only use slot 1. The old queue enters that slot first.
+nesnd_north_trade_open_next = {
+	if = {
+		limit = { NOT = { has_global_variable = nesnd_north_trade_amount_1 } }
+		nesnd_triangle_clear_slot = { KEY = north SLOT = 1 }
+		set_bar_progress = { name = nesnd_north_trade_bar_1 value = 0 }
+		nesnd_north_trade_resume_legacy = { SLOT = 2 }
+		nesnd_north_trade_resume_legacy = { SLOT = 3 }
+		if = {
+			limit = {
+				NOT = { has_global_variable = nesnd_north_trade_amount_1 }
+				any_in_global_list = {
+					variable = nesnd_north_trade_flags
+					has_variable = nesnd_north_trade_participant
+					has_variable = nesnd_north_trade_buying
+				}
+				any_in_global_list = {
+					variable = nesnd_north_trade_flags
+					has_variable = nesnd_north_trade_participant
+					has_variable = nesnd_north_trade_selling
+				}
+			}
+			nesnd_triangle_build_offers = { KEY = north }
+			set_local_variable = { name = nesnd_north_trade_hus_bid value = { integer_range = { min = 1 max = 10 } } }
+			set_local_variable = { name = nesnd_north_trade_sha_bid value = { integer_range = { min = 1 max = 10 } } }
+			if = {
+				limit = { local_var:nesnd_north_trade_sha_bid >= local_var:nesnd_north_trade_hus_bid }
+				c:SHA ?= { nesnd_north_trade_match_buyer = yes }
+				c:HUS ?= { nesnd_north_trade_match_buyer = yes }
+			}
+			else = {
+				c:HUS ?= { nesnd_north_trade_match_buyer = yes }
+				c:SHA ?= { nesnd_north_trade_match_buyer = yes }
+			}
+			if = {
+				limit = { exists = global_var:nesnd_north_trade_dest_1 }
+				nesnd_triangle_begin_order = { KEY = north SLOT = 1 }
+			}
+		}
+	}
+}
+
+# The second bidder is considered only if the first has no compatible cargo and destination.
+nesnd_north_trade_match_buyer = {
+	if = {
+		limit = {
+			NOT = { exists = global_var:nesnd_north_trade_dest_1 }
+			has_variable = nesnd_north_trade_buying
+			nesnd_north_triangle_can_participate = yes
+		}
+		save_temporary_scope_as = nesnd_north_trade_bidder
+		random_in_list = {
+			list = nesnd_tp_offers
+			limit = {
+				culture = { save_temporary_scope_as = nesnd_tp_culture }
+				religion = { save_temporary_scope_as = nesnd_tp_religion }
+				scope:nesnd_north_trade_bidder = {
+					nesnd_north_triangle_accepts_culture = { CULT = scope:nesnd_tp_culture }
+					any_scope_state = {
+						nesnd_triangle_destination = { KEY = north CULT = scope:nesnd_tp_culture REL = scope:nesnd_tp_religion }
+					}
+				}
+			}
+			save_temporary_scope_as = nesnd_tp_pop
+			owner = { save_temporary_scope_as = nesnd_tp_seller }
+			culture = { save_temporary_scope_as = nesnd_tp_culture }
+			religion = { save_temporary_scope_as = nesnd_tp_religion }
+			scope:nesnd_north_trade_bidder = {
+				random_scope_state = {
+					limit = {
+						nesnd_triangle_destination = { KEY = north CULT = scope:nesnd_tp_culture REL = scope:nesnd_tp_religion }
+					}
+					set_global_variable = { name = nesnd_north_trade_pop_1 value = scope:nesnd_tp_pop }
+					set_global_variable = { name = nesnd_north_trade_source_1 value = scope:nesnd_tp_pop.state }
+					set_global_variable = { name = nesnd_north_trade_seller_1 value = scope:nesnd_tp_seller }
+					set_global_variable = { name = nesnd_north_trade_buyer_1 value = owner }
+					set_global_variable = { name = nesnd_north_trade_culture_1 value = scope:nesnd_tp_culture }
+					set_global_variable = { name = nesnd_north_trade_religion_1 value = scope:nesnd_tp_religion }
+					set_global_variable = { name = nesnd_north_trade_dest_1 value = this }
+				}
+			}
+		}
+	}
+}
+
+# Old orders keep their cargo, parties and speed, and use the sole bar when it frees up.
+nesnd_north_trade_resume_legacy = {
+	if = {
+		limit = {
+			NOT = { has_global_variable = nesnd_north_trade_amount_1 }
+			has_global_variable = nesnd_north_trade_amount_$SLOT$
+		}
+		if = {
+			limit = {
+				exists = global_var:nesnd_north_trade_pop_$SLOT$
+				exists = global_var:nesnd_north_trade_source_$SLOT$
+				exists = global_var:nesnd_north_trade_dest_$SLOT$
+				exists = global_var:nesnd_north_trade_seller_$SLOT$
+				global_var:nesnd_north_trade_buyer_$SLOT$ ?= {
+					is_country_alive = yes
+					nesnd_north_triangle_can_buy = yes
+				}
+				exists = global_var:nesnd_north_trade_culture_$SLOT$
+				exists = global_var:nesnd_north_trade_religion_$SLOT$
+				has_global_variable = nesnd_north_trade_speed_$SLOT$
+			}
+			nesnd_north_trade_copy_legacy_field = { FIELD = pop SLOT = $SLOT$ }
+			nesnd_north_trade_copy_legacy_field = { FIELD = source SLOT = $SLOT$ }
+			nesnd_north_trade_copy_legacy_field = { FIELD = dest SLOT = $SLOT$ }
+			nesnd_north_trade_copy_legacy_field = { FIELD = seller SLOT = $SLOT$ }
+			nesnd_north_trade_copy_legacy_field = { FIELD = buyer SLOT = $SLOT$ }
+			nesnd_north_trade_copy_legacy_field = { FIELD = culture SLOT = $SLOT$ }
+			nesnd_north_trade_copy_legacy_field = { FIELD = religion SLOT = $SLOT$ }
+			nesnd_north_trade_copy_legacy_field = { FIELD = amount SLOT = $SLOT$ }
+			nesnd_north_trade_copy_legacy_field = { FIELD = speed SLOT = $SLOT$ }
+			nesnd_triangle_refresh_speed = { KEY = north SLOT = 1 }
+			set_bar_progress = { name = nesnd_north_trade_bar_1 value = 0 }
+		}
+		else = { set_global_variable = { name = nesnd_north_trade_last value = 2 } }
+		nesnd_triangle_clear_slot = { KEY = north SLOT = $SLOT$ }
+	}
+}
+
+nesnd_north_trade_copy_legacy_field = {
+	set_global_variable = {
+		name = nesnd_north_trade_$FIELD$_1
+		value = global_var:nesnd_north_trade_$FIELD$_$SLOT$
+	}
+}
+
+nesnd_north_trade_prune_buyer = {
+	if = {
+		limit = {
+			has_global_variable = nesnd_north_trade_amount_$SLOT$
+			NOT = {
+				global_var:nesnd_north_trade_buyer_$SLOT$ ?= {
+					is_country_alive = yes
+					nesnd_north_triangle_can_buy = yes
+				}
+			}
+		}
+		set_global_variable = { name = nesnd_north_trade_last value = 24 }
+		nesnd_triangle_clear_slot = { KEY = north SLOT = $SLOT$ }
+		if = {
+			limit = { always = $RESET_BAR$ }
+			set_bar_progress = { name = nesnd_north_trade_bar_1 value = 0 }
+		}
+	}
+}
+
+nesnd_north_triangle_update_orders = {
+	nesnd_north_trade_prune_buyer = { SLOT = 1 RESET_BAR = yes }
+	nesnd_north_trade_prune_buyer = { SLOT = 2 RESET_BAR = no }
+	nesnd_north_trade_prune_buyer = { SLOT = 3 RESET_BAR = no }
+	if = {
+		limit = { exists = global_var:nesnd_north_trade_dest_1 }
+		nesnd_triangle_refresh_speed = { KEY = north SLOT = 1 }
+	}
+	nesnd_north_trade_open_next = yes
+}
+
 # ---------- 结算 ----------
 
 nesnd_triangle_count_arrivals = {
@@ -922,18 +989,38 @@ nesnd_triangle_trade = {
 		}
 		scope:nesnd_tt_seller = {
 			add_treasury = { value = scope:nesnd_tt_price }
-			trigger_event = { id = nesnd_triangle_trade.1 }
+			nesnd_$KEY$_triangle_notify_seller = yes
 		}
 		scope:nesnd_tt_buyer = {
 			if = {
 				limit = { has_modifier = nesnd_triangle_trade_credit }
 				remove_modifier = nesnd_triangle_trade_credit
 			}
-			add_modifier = { name = nesnd_triangle_trade_credit days = nesnd_triangle_credit_days }
-			trigger_event = { id = nesnd_triangle_trade.2 }
+			nesnd_$KEY$_triangle_apply_buyer_credit = yes
 		}
 	}
 	else = { set_global_variable = { name = nesnd_$KEY$_trade_last value = 19 } }
+}
+
+nesnd_north_triangle_notify_seller = { trigger_event = { id = nesnd_triangle_trade.4 } }
+nesnd_west_triangle_notify_seller = { trigger_event = { id = nesnd_triangle_trade.1 } }
+
+nesnd_west_triangle_apply_buyer_credit = {
+	add_modifier = { name = nesnd_triangle_trade_credit days = nesnd_triangle_credit_days }
+	trigger_event = { id = nesnd_triangle_trade.2 }
+}
+
+nesnd_north_triangle_apply_buyer_credit = {
+	add_modifier = {
+		name = nesnd_triangle_trade_credit
+		days = nesnd_triangle_credit_days
+		multiplier = nesnd_north_trade_tax_scale
+	}
+	save_scope_value_as = {
+		name = nesnd_tt_tax_loss
+		value = { value = 2.5 multiply = nesnd_north_trade_tax_scale }
+	}
+	trigger_event = { id = nesnd_triangle_trade.3 }
 }
 
 # 由日志周脉冲在 journal_entry 作用域调用（第 SLOT 条进度满 100 时）。
@@ -1088,20 +1175,24 @@ nesnd_triangle_month = {
 			set_global_variable = nesnd_$KEY$_trade_ai_seeded
 			nesnd_triangle_ai = { KEY = $KEY$ }
 		}
-		if = {
-			limit = { exists = global_var:nesnd_$KEY$_trade_dest_1 }
-			nesnd_triangle_refresh_speed = { KEY = $KEY$ SLOT = 1 }
-		}
-		if = {
-			limit = { exists = global_var:nesnd_$KEY$_trade_dest_2 }
-			nesnd_triangle_refresh_speed = { KEY = $KEY$ SLOT = 2 }
-		}
-		if = {
-			limit = { exists = global_var:nesnd_$KEY$_trade_dest_3 }
-			nesnd_triangle_refresh_speed = { KEY = $KEY$ SLOT = 3 }
-		}
-		nesnd_triangle_fill_slots = { KEY = $KEY$ }
+		nesnd_$KEY$_triangle_update_orders = yes
 	}
+}
+
+nesnd_west_triangle_update_orders = {
+	if = {
+		limit = { exists = global_var:nesnd_west_trade_dest_1 }
+		nesnd_triangle_refresh_speed = { KEY = west SLOT = 1 }
+	}
+	if = {
+		limit = { exists = global_var:nesnd_west_trade_dest_2 }
+		nesnd_triangle_refresh_speed = { KEY = west SLOT = 2 }
+	}
+	if = {
+		limit = { exists = global_var:nesnd_west_trade_dest_3 }
+		nesnd_triangle_refresh_speed = { KEY = west SLOT = 3 }
+	}
+	nesnd_triangle_fill_slots = { KEY = west }
 }
 
 # ---------- 失效 ----------
@@ -1111,16 +1202,19 @@ nesnd_triangle_end = {
 		KEY = $KEY$
 	}
 	nesnd_$KEY$_gather_trade_owners = yes
-	every_in_global_list = {
-		variable = nesnd_$KEY$_trade_owners
-		limit = {
-			nesnd_triangle_region_country = {
-				KEY = $KEY$
+	if = {
+		limit = { always = $NOTIFY$ }
+		every_in_global_list = {
+			variable = nesnd_$KEY$_trade_owners
+			limit = {
+				nesnd_triangle_region_country = {
+					KEY = $KEY$
+				}
 			}
-		}
-		trigger_event = {
-			id = $END_EVENT$
-			popup = yes
+			trigger_event = {
+				id = $END_EVENT$
+				popup = yes
+			}
 		}
 	}
 	every_in_global_list = {
