@@ -1,0 +1,152 @@
+﻿# 印加经济与资源（美洲第 8 批）。
+
+# 安第斯的矿脉：勘探安第斯。照源目录 nesnd_sha.txt 的 nesnd_sha_prospect：花钱，冷却 24 个月，最多 3 次，
+# 挑四州里尚未探明的铜、硫最多的一州 force_resource_discovery（原版 00_victoria_on_actions_effects.txt:773）。
+nesnd_inca_prospect_andes = {
+	name = nesnd_inca_prospect_andes
+	desc = nesnd_inca_prospect_andes_desc
+	visible = {
+		trigger_if = {
+			limit = { has_variable = nesnd_inca_prospect_count }
+			var:nesnd_inca_prospect_count < 3
+		}
+	}
+	possible = {
+		gold_reserves >= nesnd_andean_prospect_cost
+		custom_tooltip = {
+			text = nesnd_inca_prospect_ready_tt
+			NOT = { has_variable = nesnd_inca_prospect_cooldown }
+		}
+		custom_tooltip = {
+			text = nesnd_inca_prospect_deposit_tt
+			any_scope_state = { nesnd_andean_prospect_state = yes }
+		}
+	}
+	effect = {
+		add_treasury = nesnd_andean_prospect_charge
+		custom_tooltip = nesnd_inca_prospect_andes_tt
+		hidden_effect = {
+			ordered_scope_state = {
+				limit = { nesnd_andean_prospect_state = yes }
+				order_by = nesnd_andean_ore_left
+				position = 0
+				check_range_bounds = no
+				save_scope_as = nesnd_andean_dig
+			}
+			scope:nesnd_andean_dig ?= {
+				if = {
+					limit = { nesnd_andean_copper_left >= nesnd_andean_sulfur_left }
+					force_resource_discovery = building_copper_mine
+				}
+				else = {
+					force_resource_discovery = building_sulfur_mine
+				}
+			}
+			if = {
+				limit = { NOT = { has_variable = nesnd_inca_prospect_count } }
+				set_variable = { name = nesnd_inca_prospect_count value = 0 }
+			}
+			change_variable = { name = nesnd_inca_prospect_count add = 1 }
+			set_variable = { name = nesnd_inca_prospect_cooldown months = 24 }
+		}
+	}
+	ai_chance = {
+		value = 25
+		if = {
+			limit = { in_default = yes }
+			value = 0
+		}
+	}
+}
+
+# 印加的邻邦：阿塔卡马的矿权。照原版 acre_dispute_button.txt:1-57：按后得两州宣称，与占有国关系 −50，开「硝石之争」。
+nesnd_atacama_mining_rights = {
+	name = nesnd_atacama_mining_rights
+	desc = nesnd_atacama_mining_rights_desc
+	visible = {
+		OR = {
+			c:ARG ?= root
+			c:CHL ?= root
+		}
+		s:STATE_SANTIAGO = {
+			any_scope_state = {
+				owner = {
+					OR = {
+						this = root
+						root = { is_subject_of = prev }
+					}
+				}
+			}
+		}
+		NOR = {
+			nesnd_atacama_side_holds = { REGION = STATE_ANTOFAGASTA }
+			nesnd_atacama_side_holds = { REGION = STATE_TARAPACA }
+			has_global_variable = nesnd_atacama_claims_pressed
+		}
+	}
+	possible = {
+		custom_tooltip = {
+			text = nesnd_three_years_war_over_check_tt
+			has_global_variable = nesnd_three_years_war_over
+		}
+		custom_tooltip = {
+			text = nesnd_atacama_ore_found_tt
+			has_global_variable = nesnd_atacama_ore_base
+			nesnd_atacama_ore_found >= nesnd_atacama_ore_goal
+		}
+	}
+	effect = {
+		s:STATE_ANTOFAGASTA = { add_claim = root }
+		s:STATE_TARAPACA = { add_claim = root }
+		hidden_effect = {
+			s:STATE_ANTOFAGASTA = {
+				ordered_scope_state = {
+					limit = { nesnd_atacama_held_by_others = yes }
+					order_by = total_population
+					position = 0
+					check_range_bounds = no
+					owner = { save_scope_as = nesnd_atacama_holder }
+				}
+			}
+			if = {
+				limit = { NOT = { exists = scope:nesnd_atacama_holder } }
+				s:STATE_TARAPACA = {
+					ordered_scope_state = {
+						limit = { nesnd_atacama_held_by_others = yes }
+						order_by = total_population
+						position = 0
+						check_range_bounds = no
+						owner = { save_scope_as = nesnd_atacama_holder }
+					}
+				}
+			}
+		}
+		scope:nesnd_atacama_holder ?= {
+			change_relations = {
+				country = root
+				value = -50
+			}
+		}
+		custom_tooltip = nesnd_atacama_mining_rights_dispute_tt
+		hidden_effect = {
+			set_global_variable = nesnd_atacama_claims_pressed
+			set_variable = nesnd_saltpetre_dispute_pending
+			if = {
+				limit = { exists = scope:nesnd_atacama_holder }
+				set_variable = { name = nesnd_saltpetre_rival value = scope:nesnd_atacama_holder }
+			}
+		}
+	}
+	ai_chance = {
+		value = 20
+		if = {
+			limit = {
+				OR = {
+					is_at_war = yes
+					in_default = yes
+				}
+			}
+			add = -100
+		}
+	}
+}

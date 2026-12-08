@@ -1,0 +1,857 @@
+﻿# 印加经济与资源（美洲第 8 批）。
+# 矿山的主人一主三子照原版西班牙「经济复兴」06_economic_regeneration.txt:1-453；
+# 太平洋的船坞照原版巴西海军 02_brazil_navy.txt:11-77；安第斯的矿脉照同一西班牙矿业本与朝鲜殖民 07_korea_colonization.txt:118-135；
+# 印加的邻邦照原版 02_amazonas.txt:1-24，硝石之争照阿克里争端。
+
+# 矿山的主人：印加的矿山、种植园、工厂，归本国资本还是归吴的资本。条满、条到底各一个结局。
+nesnd_inca_mine_owners = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_industry.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			c:TWT ?= this
+			NOT = { has_variable = nesnd_inca_mine_owners_done }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_three_years_war_over_check_tt
+			has_global_variable = nesnd_three_years_war_over
+		}
+		custom_tooltip = {
+			text = nesnd_inca_succession_settled_tt
+			has_global_variable = nesnd_inca_succession_settled
+		}
+	}
+
+	scripted_progress_bar = nesnd_inca_mine_owners_bar
+
+	immediate = {
+		add_journal_entry = { type = nesnd_inca_lima_bankers }
+		add_journal_entry = { type = nesnd_inca_redeem_mines }
+		add_journal_entry = { type = nesnd_inca_own_arsenal }
+	}
+
+	on_monthly_pulse = {
+		effect = {
+			if = {
+				limit = {
+					has_variable = nesnd_inca_andean_veins_completed
+					NOT = { has_variable = nesnd_inca_mine_owners_veins_credited }
+				}
+				set_variable = nesnd_inca_mine_owners_veins_credited
+				scope:journal_entry ?= {
+					add_progress = { name = nesnd_inca_mine_owners_bar value = 15 }
+				}
+			}
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NAND = {
+				c:TWT ?= this
+				is_country_alive = yes
+			}
+		}
+		effect = {
+			set_variable = nesnd_inca_mine_owners_done
+		}
+	}
+
+	outcome = {
+		header = nesnd_inca_mine_owners_capital_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_inca_mine_owners_capital_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_mine_owners_full_tt
+				scope:journal_entry = {
+					scripted_bar_progress = { name = nesnd_inca_mine_owners_bar value >= 100 }
+				}
+			}
+		}
+		effect = {
+			add_modifier = { name = nesnd_inca_andean_capital }
+			hidden_effect = {
+				set_variable = nesnd_inca_mine_owners_done
+				set_variable = { name = nesnd_inca_mine_owners_result value = 1 }
+			}
+		}
+	}
+
+	outcome = {
+		header = nesnd_inca_mine_owners_wu_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_inca_mine_owners_wu_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_mine_owners_empty_tt
+				scope:journal_entry = {
+					scripted_bar_progress = { name = nesnd_inca_mine_owners_bar value <= 0 }
+				}
+			}
+		}
+		effect = {
+			add_modifier = { name = nesnd_inca_wu_merchants_state }
+			hidden_effect = {
+				set_variable = nesnd_inca_mine_owners_done
+				set_variable = { name = nesnd_inca_mine_owners_result value = 2 }
+			}
+		}
+	}
+
+	weight = 100
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 矿山的主人·利马的钱庄（子日志，由主日志加入）。
+nesnd_inca_lima_bankers = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/invention_icons/banking.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_mine_owners }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			any_scope_state = {
+				state_region = s:STATE_LIMA
+				state_has_building_type_levels = {
+					target = bt:building_financial_district
+					value >= 3
+				}
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_inca_lima_bankers_reward
+				years = 20
+			}
+			je:nesnd_inca_mine_owners ?= {
+				custom_tooltip = nesnd_inca_mine_owners_up_30_tt
+				add_progress = { name = nesnd_inca_mine_owners_bar value = 30 }
+			}
+		}
+	}
+
+	weight = 90
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 矿山的主人·赎回矿山：利马、拉巴斯、波托西三座金矿至少两座国有占比过半。
+nesnd_inca_redeem_mines = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/invention_icons/shaft_mining.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_mine_owners }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_redeem_mines_tt
+				any_scope_state = {
+					filter = {
+						OR = {
+							state_region = s:STATE_LIMA
+							state_region = s:STATE_LA_PAZ
+							state_region = s:STATE_POTOSI
+						}
+					}
+					any_scope_building = {
+						is_building_type = building_gold_mine
+						country_ownership_fraction >= 0.5
+					}
+					count >= 2
+				}
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_inca_redeemed_mines
+				years = 20
+			}
+			je:nesnd_inca_mine_owners ?= {
+				custom_tooltip = nesnd_inca_mine_owners_up_20_tt
+				add_progress = { name = nesnd_inca_mine_owners_bar value = 20 }
+			}
+		}
+	}
+
+	weight = 90
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 矿山的主人·自家的军械。
+nesnd_inca_own_arsenal = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_military.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_mine_owners }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			country_has_building_type_levels = {
+				target = bt:building_arms_industry
+				value >= 5
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_inca_own_arsenal_reward
+				years = 20
+			}
+			je:nesnd_inca_mine_owners ?= {
+				custom_tooltip = nesnd_inca_mine_owners_up_15_tt
+				add_progress = { name = nesnd_inca_mine_owners_bar value = 15 }
+			}
+		}
+	}
+
+	weight = 90
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 太平洋的船坞：南美没有一国的海军投射高于印加。
+nesnd_inca_pacific_shipyards = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/bicorne_hat.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			c:TWT ?= this
+			NOT = { has_variable = nesnd_inca_pacific_shipyards_done }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_three_years_war_over_check_tt
+			has_global_variable = nesnd_three_years_war_over
+		}
+		OR = {
+			has_technology_researched = power_of_the_purse
+			has_technology_researched = screw_frigate
+		}
+	}
+
+	is_progressing = {
+		naval_power_projection > 0
+		NOT = {
+			any_country_in_south_america = {
+				naval_power_projection > root.naval_power_projection
+			}
+		}
+	}
+
+	timeout = 10950
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NAND = {
+				c:TWT ?= this
+				is_country_alive = yes
+			}
+		}
+		effect = {
+			set_variable = nesnd_inca_pacific_shipyards_done
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			naval_power_projection > 0
+			custom_tooltip = {
+				text = nesnd_inca_best_south_american_navy_tt
+				NOT = {
+					any_country_in_south_america = {
+						naval_power_projection > root.naval_power_projection
+					}
+				}
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_inca_pacific_squadron
+				years = 20
+			}
+			hidden_effect = { set_variable = nesnd_inca_pacific_shipyards_done }
+		}
+	}
+
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		flags = { timeout }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		effect = {
+			custom_tooltip = nesnd_inca_no_further_effect_tt
+			hidden_effect = { set_variable = nesnd_inca_pacific_shipyards_done }
+		}
+	}
+
+	weight = 100
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 安第斯的矿脉：从找到矿，到开矿，到守住矿。开始要「南方的门户」完成（第 11 批设 nesnd_inca_southern_gate_done）。
+nesnd_inca_andean_veins = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/invention_icons/prospecting_tech.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			c:TWT ?= this
+			NOT = { has_variable = nesnd_inca_andean_veins_closed }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_inca_southern_gate_done_tt
+			has_variable = nesnd_inca_southern_gate_done
+		}
+	}
+
+	scripted_progress_bar = nesnd_inca_andean_veins_bar
+	scripted_button = nesnd_inca_prospect_andes
+
+	immediate = {
+		s:STATE_AREQUIPA = { set_variable = { name = nesnd_andean_veins_base value = nesnd_andean_region_ore_found } }
+		s:STATE_TARAPACA = { set_variable = { name = nesnd_andean_veins_base value = nesnd_andean_region_ore_found } }
+		s:STATE_ANTOFAGASTA = { set_variable = { name = nesnd_andean_veins_base value = nesnd_andean_region_ore_found } }
+		s:STATE_CAJAMARCA = { set_variable = { name = nesnd_andean_veins_base value = nesnd_andean_region_ore_found } }
+		set_variable = { name = nesnd_inca_veins_mine_base value = nesnd_andean_mine_levels }
+		if = {
+			limit = { is_ai = yes }
+			set_strategy = ai_strategy_resource_expansion
+		}
+		add_journal_entry = { type = nesnd_inca_veins_prospecting }
+		add_journal_entry = { type = nesnd_inca_veins_mining }
+		add_journal_entry = { type = nesnd_inca_veins_company }
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NAND = {
+				c:TWT ?= this
+				is_country_alive = yes
+			}
+		}
+		effect = {
+			set_variable = nesnd_inca_andean_veins_closed
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_andean_veins_full_tt
+				scope:journal_entry = {
+					scripted_bar_progress = { name = nesnd_inca_andean_veins_bar value >= 100 }
+				}
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_inca_andean_mining
+				years = 25
+			}
+			s:STATE_SANTIAGO = { add_claim = root }
+			custom_tooltip = nesnd_inca_andean_veins_mine_owners_tt
+			hidden_effect = {
+				set_variable = nesnd_inca_andean_veins_completed
+				set_variable = nesnd_inca_andean_veins_closed
+			}
+		}
+	}
+
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_inca_andean_veins_lost_conclusion
+		trigger = {
+			OR = {
+				NOT = { any_scope_state = { state_region = s:STATE_ANTOFAGASTA } }
+				NOT = { any_scope_state = { state_region = s:STATE_TARAPACA } }
+			}
+		}
+		effect = {
+			s:STATE_ANTOFAGASTA = { add_claim = root }
+			s:STATE_TARAPACA = { add_claim = root }
+			hidden_effect = { set_variable = nesnd_inca_andean_veins_closed }
+		}
+	}
+
+	weight = 100
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 安第斯的矿脉·勘探（子日志）：本部四州至少两州的铜、硫已发现储量比开启时多 20 级。
+nesnd_inca_veins_prospecting = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/invention_icons/prospecting_tech.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_andean_veins }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_veins_prospected_tt
+				nesnd_andean_prospected_regions >= 2
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_inca_veins_prospectors
+				years = 20
+			}
+			je:nesnd_inca_andean_veins ?= {
+				custom_tooltip = nesnd_inca_andean_veins_up_30_tt
+				add_progress = { name = nesnd_inca_andean_veins_bar value = 30 }
+			}
+		}
+	}
+
+	weight = 90
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 安第斯的矿脉·开矿（子日志）：四州采矿建筑合计比开启时多 30 级，不问谁持有。
+nesnd_inca_veins_mining = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/invention_icons/shaft_mining.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_andean_veins }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_veins_mined_tt
+				nesnd_andean_mine_levels >= nesnd_andean_mine_goal
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_inca_veins_miners
+				years = 20
+			}
+			je:nesnd_inca_andean_veins ?= {
+				custom_tooltip = nesnd_inca_andean_veins_up_40_tt
+				add_progress = { name = nesnd_inca_andean_veins_bar value = 40 }
+			}
+		}
+	}
+
+	weight = 90
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 安第斯的矿脉·矿业公司（子日志）：安托法加斯塔硝石铁路公司或利亚利亚瓜锡业公司已建立。
+nesnd_inca_veins_company = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_trade.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_journal_entry = nesnd_inca_andean_veins }
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			OR = {
+				has_company = company_type:company_csfa
+				has_company = company_type:company_estanifera_llallagua
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_inca_veins_company_reward
+				years = 20
+			}
+			je:nesnd_inca_andean_veins ?= {
+				custom_tooltip = nesnd_inca_andean_veins_up_30_tt
+				add_progress = { name = nesnd_inca_andean_veins_bar value = 30 }
+			}
+		}
+	}
+
+	weight = 90
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 共和国的银行（骨架）：印加不再是君主制时开。期限 30 年（设计稿第一节 6）。
+nesnd_inca_republic_bank = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/invention_icons/central_banking.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			c:TWT ?= this
+			NOT = { has_variable = nesnd_inca_republic_bank_done }
+		}
+		NOT = { has_law_or_variant = law_type:law_monarchy }
+	}
+
+	possible = {
+		NOT = { has_law_or_variant = law_type:law_monarchy }
+	}
+
+	timeout = 10950
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			OR = {
+				NAND = {
+					c:TWT ?= this
+					is_country_alive = yes
+				}
+				has_law_or_variant = law_type:law_monarchy
+			}
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			any_scope_state = {
+				state_region = s:STATE_LIMA
+				state_has_building_type_levels = {
+					target = bt:building_financial_district
+					value >= 5
+				}
+			}
+			NOT = { has_law_or_variant = law_type:law_traditionalism }
+			NOT = { has_law_or_variant = law_type:law_industry_banned }
+			NOT = { has_law_or_variant = law_type:law_command_economy }
+			trigger_if = {
+				limit = { exists = c:USM }
+				gdp_ownership_ratio = {
+					target = c:USM
+					value < 0.3
+				}
+			}
+		}
+		effect = {
+			add_modifier = { name = nesnd_inca_national_bank }
+			hidden_effect = {
+				set_variable = nesnd_inca_republic_bank_done
+				set_variable = { name = nesnd_inca_republic_bank_result value = 1 }
+			}
+		}
+	}
+
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_inca_republic_bank_wu_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_republic_bank_wu_high_tt
+				exists = c:USM
+				gdp_ownership_ratio = {
+					target = c:USM
+					value >= 0.4
+				}
+			}
+		}
+		effect = {
+			nesnd_inca_republic_bank_fail = yes
+		}
+	}
+
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		flags = { timeout }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		effect = {
+			nesnd_inca_republic_bank_fail = yes
+		}
+	}
+
+	weight = 100
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 印加的邻邦：哥伦比亚、智利、拉普拉塔、巴西挂按钮用的常驻宿主日志。占地开、失地收起，地回来再开。
+nesnd_inca_neighbours = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_map.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			OR = {
+				c:CLM ?= this
+				c:CHL ?= this
+				c:ARG ?= this
+				c:BRZ ?= this
+			}
+			NOT = { exists = c:FND }
+			NOT = { has_global_variable = nesnd_great_tawantinsuyu_formed }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_inca_neighbours_land_tt
+			any_scope_state = {
+				OR = {
+					state_region = { has_variable = nesnd_inca_old_land }
+					state_region = s:STATE_SANTIAGO
+				}
+			}
+		}
+	}
+
+	can_deactivate = yes
+
+	scripted_button = nesnd_atacama_mining_rights
+
+	immediate = {
+		if = {
+			limit = { NOT = { has_global_variable = nesnd_atacama_ore_base } }
+			set_global_variable = { name = nesnd_atacama_ore_base value = nesnd_atacama_ore_found }
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			OR = {
+				exists = c:FND
+				has_global_variable = nesnd_great_tawantinsuyu_formed
+			}
+		}
+	}
+
+	weight = 50
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 硝石之争：「阿塔卡马的矿权」按钮设入口变量后开启，期限照阿克里争端 10 年。
+nesnd_saltpetre_dispute = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_scales.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = { has_variable = nesnd_saltpetre_dispute_pending }
+	}
+
+	possible = {
+		hidden_trigger = { has_variable = nesnd_saltpetre_dispute_pending }
+	}
+
+	timeout = 3650
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_saltpetre_dispute_won_tt
+				OR = {
+					nesnd_atacama_side_holds = { REGION = STATE_ANTOFAGASTA }
+					nesnd_atacama_side_holds = { REGION = STATE_TARAPACA }
+				}
+			}
+		}
+		effect = {
+			add_modifier = {
+				name = nesnd_saltpetre_export
+				years = 20
+			}
+			c:ARG ?= {
+				custom_tooltip = nesnd_saltpetre_unitarian_push_tt
+				nesnd_la_plata_parties_push = { AMOUNT = 10 }
+			}
+			if = {
+				limit = { exists = var:nesnd_saltpetre_rival }
+				var:nesnd_saltpetre_rival = { save_scope_as = nesnd_saltpetre_rival }
+				custom_tooltip = nesnd_saltpetre_rival_claims_tt
+				hidden_effect = {
+					s:STATE_ANTOFAGASTA = { add_claim = scope:nesnd_saltpetre_rival }
+					s:STATE_TARAPACA = { add_claim = scope:nesnd_saltpetre_rival }
+				}
+			}
+			else = {
+				custom_tooltip = nesnd_journal_effect_revealed_tt
+			}
+			hidden_effect = { nesnd_saltpetre_dispute_clear = yes }
+		}
+	}
+
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_saltpetre_dispute_renounced_conclusion
+		trigger = {
+			NOT = { has_claim = s:STATE_ANTOFAGASTA }
+			NOT = { has_claim = s:STATE_TARAPACA }
+		}
+		effect = {
+			nesnd_saltpetre_dispute_lost = yes
+		}
+	}
+
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		flags = { timeout }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		effect = {
+			nesnd_saltpetre_dispute_lost = yes
+		}
+	}
+
+	weight = 100
+	can_revolution_inherit = yes
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
