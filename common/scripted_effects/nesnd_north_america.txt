@@ -1,0 +1,725 @@
+﻿# 北美往来与新大陆之争、加拿大的疆界（美洲第 12 批，设计稿四.5、四.10.6–10.7）。
+# 紧张度一律经第 1 批 nesnd_america_change_tension（东洲对美国一个方向）读写。
+
+# ---------- 北美睦邻 ----------
+
+# 睦邻条的唯一写入者：全局 nesnd_america_good_neighbour_score，夹在 0 到 100。日志每月照它同步条。
+nesnd_america_good_neighbour_shift = {
+	if = {
+		limit = { has_global_variable = nesnd_america_good_neighbour_score }
+		change_global_variable = { name = nesnd_america_good_neighbour_score add = $AMOUNT$ }
+		clamp_global_variable = { name = nesnd_america_good_neighbour_score min = 0 max = 100 }
+	}
+}
+
+nesnd_america_good_neighbour_open = {
+	set_global_variable = nesnd_america_good_neighbour_active
+	set_global_variable = { name = nesnd_america_good_neighbour_score value = 30 }
+}
+
+# 每月：紧张度的推动（设计稿四.5「紧张度」），睦邻条，读入别处记下的 pending，再给两国各掷一次事件。
+nesnd_america_good_neighbour_monthly = {
+	if = {
+		limit = { nesnd_america_pair_exists = yes }
+		if = {
+			limit = { c:HUS = { "relations(c:USA)" <= relations_threshold:poor } }
+			nesnd_america_change_tension = { AMOUNT = 0.5 }
+		}
+		else_if = {
+			limit = { nesnd_america_relations_at_least = { VALUE = relations_threshold:cordial } }
+			nesnd_america_change_tension = { AMOUNT = -0.3 }
+		}
+		if = {
+			limit = { c:USA = { any_scope_state = { has_claim_by = c:HUS } } }
+			nesnd_america_change_tension = { AMOUNT = 0.3 }
+		}
+		if = {
+			limit = { c:HUS = { any_scope_state = { has_claim_by = c:USA } } }
+			nesnd_america_change_tension = { AMOUNT = 0.3 }
+		}
+		if = {
+			limit = { nesnd_america_pair_at_war = yes }
+			nesnd_america_change_tension = { AMOUNT = 2 }
+		}
+
+		if = {
+			limit = {
+				nesnd_america_tension < 25
+				nesnd_america_relations_at_least = { VALUE = relations_threshold:cordial }
+			}
+			nesnd_america_good_neighbour_shift = { AMOUNT = 1 }
+		}
+		else_if = {
+			limit = { nesnd_america_tension >= 50 }
+			nesnd_america_good_neighbour_shift = { AMOUNT = -1 }
+		}
+	}
+	# 第 6 批划界协定在睦邻进行时记下的 +15：读入一次就清掉。
+	if = {
+		limit = { has_global_variable = nesnd_america_good_neighbour_pending }
+		nesnd_america_good_neighbour_shift = { AMOUNT = global_var:nesnd_america_good_neighbour_pending }
+		remove_global_variable = nesnd_america_good_neighbour_pending
+	}
+	scope:journal_entry ?= {
+		set_bar_progress = { name = nesnd_america_good_neighbour_bar value = global_var:nesnd_america_good_neighbour_score }
+	}
+	if = {
+		limit = { nesnd_america_pair_exists = yes }
+		c:HUS = { nesnd_america_good_neighbour_roll = yes }
+		c:USA = { nesnd_america_good_neighbour_roll = yes }
+	}
+}
+
+# 每国每月 1/12（设计稿第五节）。紧张度低于 25 发修好事件，50 以上发争执事件，其间不发。作用域：东洲或美国。
+nesnd_america_good_neighbour_roll = {
+	random_list = {
+		1 = {
+			if = {
+				limit = { nesnd_america_tension < 25 }
+				random_list = {
+					1 = { trigger_event = { id = nesnd_north_america.1 popup = yes } }
+					1 = { trigger_event = { id = nesnd_north_america.2 popup = yes } }
+					1 = { trigger_event = { id = nesnd_north_america.3 popup = yes } }
+				}
+			}
+			else_if = {
+				limit = { nesnd_america_tension >= 50 }
+				random_list = {
+					1 = { trigger_event = { id = nesnd_north_america.4 popup = yes } }
+					1 = { trigger_event = { id = nesnd_north_america.5 popup = yes } }
+					1 = { trigger_event = { id = nesnd_north_america.6 popup = yes } }
+				}
+			}
+		}
+		11 = {}
+	}
+}
+
+nesnd_america_good_neighbour_close = {
+	remove_global_variable = nesnd_america_good_neighbour_active
+	remove_global_variable = nesnd_america_good_neighbour_pending
+	remove_global_variable = nesnd_america_good_neighbour_score
+}
+
+nesnd_america_good_neighbour_complete = {
+	create_treaty = {
+		first_country = c:HUS
+		second_country = c:USA
+		is_draft = no
+		binding_period = { years = 10 }
+		articles_to_create = {
+			{
+				article = foreign_investment_rights
+				source_country = c:HUS
+				target_country = c:USA
+			}
+			{
+				article = foreign_investment_rights
+				source_country = c:USA
+				target_country = c:HUS
+			}
+		}
+	}
+	c:HUS = {
+		create_bidirectional_truce = { country = c:USA months = 120 }
+		add_modifier = { name = nesnd_america_good_neighbour years = 20 }
+	}
+	c:USA = {
+		add_modifier = { name = nesnd_america_good_neighbour years = 20 }
+	}
+	set_global_variable = nesnd_america_good_neighbour_done
+	nesnd_america_good_neighbour_close = yes
+}
+
+nesnd_america_good_neighbour_fail = {
+	c:USA = {
+		ordered_scope_state = {
+			limit = {
+				any_neighbouring_state = { owner = c:HUS }
+				NOT = { has_claim_by = c:HUS }
+			}
+			order_by = state_population
+			max = 3
+			check_range_bounds = no
+			state_region = { add_claim = c:HUS }
+		}
+	}
+	c:HUS = {
+		ordered_scope_state = {
+			limit = {
+				any_neighbouring_state = { owner = c:USA }
+				NOT = { has_claim_by = c:USA }
+			}
+			order_by = state_population
+			max = 3
+			check_range_bounds = no
+			state_region = { add_claim = c:USA }
+		}
+	}
+	nesnd_america_change_tension = { AMOUNT = 20 }
+	c:HUS = { nesnd_settlement_race_record_contest_result = { AMOUNT = 5 } }
+	c:USA = { nesnd_settlement_race_record_contest_result = { AMOUNT = 5 } }
+	set_global_variable = nesnd_america_good_neighbour_failed
+	nesnd_america_good_neighbour_close = yes
+}
+
+# 按钮：撤回宣称、边境会商。作用域：按的那一国；PARTNER 是另一国。
+nesnd_america_withdraw_claims = {
+	$PARTNER$ = {
+		every_scope_state = {
+			limit = { has_claim_by = root }
+			state_region = { remove_claim = root }
+		}
+	}
+	change_relations = { country = $PARTNER$ value = 15 }
+	nesnd_america_change_tension = { AMOUNT = -10 }
+	nesnd_america_good_neighbour_shift = { AMOUNT = 10 }
+	set_variable = { name = nesnd_america_withdraw_cooldown months = 24 }
+}
+
+nesnd_america_border_talks = {
+	change_relations = { country = $PARTNER$ value = 10 }
+	nesnd_america_change_tension = { AMOUNT = -5 }
+	set_variable = { name = nesnd_america_talks_cooldown months = 12 }
+}
+
+# 争执事件「据理力争」：对另一国一个与本国接壤、本国尚无宣称的州加宣称。作用域：本国。
+nesnd_america_press_claim = {
+	$PARTNER$ = {
+		random_scope_state = {
+			limit = {
+				any_neighbouring_state = { owner = root }
+				NOT = { has_claim_by = root }
+			}
+			state_region = { add_claim = root }
+		}
+	}
+	nesnd_america_change_tension = { AMOUNT = 5 }
+}
+
+# ---------- 北美石油战争 ----------
+
+# 战局的唯一写入者：全局 nesnd_oil_war_score，−100 到 +100，正数向东洲。
+nesnd_oil_war_shift = {
+	if = {
+		limit = { has_global_variable = nesnd_oil_war_score }
+		change_global_variable = { name = nesnd_oil_war_score add = $AMOUNT$ }
+		clamp_global_variable = { name = nesnd_oil_war_score min = -100 max = 100 }
+	}
+}
+
+# 东洲以分离一方加入美国内战（设计稿四.5「开局一组四」，写法照第 9 批巴西「出兵相助」）。作用域：东洲。
+nesnd_oil_war_intervene = {
+	random_country = {
+		limit = {
+			is_secessionist = yes
+			civil_war_origin_country ?= c:USA
+			has_war_with = c:USA
+		}
+		save_scope_as = nesnd_oil_war_rebels
+	}
+	if = {
+		limit = { exists = scope:nesnd_oil_war_rebels }
+		c:USA = {
+			random_scope_war = {
+				limit = { is_war_participant = scope:nesnd_oil_war_rebels }
+				save_scope_as = nesnd_oil_war_war
+			}
+		}
+		scope:nesnd_oil_war_war ?= {
+			join_war = { target = root side = scope:nesnd_oil_war_rebels }
+		}
+	}
+	# 引擎可能拒绝参战：只有确已与美国交战才开日志、加目标。
+	if = {
+		limit = { has_war_with = c:USA }
+		c:USA = {
+			every_scope_state = {
+				limit = { has_claim_by = root }
+				save_scope_as = nesnd_oil_war_goal_state
+				scope:nesnd_oil_war_war ?= {
+					diplomatic_play ?= {
+						add_war_goal = {
+							holder = root
+							type = return_state
+							target_state = scope:nesnd_oil_war_goal_state
+						}
+					}
+				}
+				clear_saved_scope = nesnd_oil_war_goal_state
+			}
+		}
+		set_global_variable = nesnd_america_oil_war_started
+		set_global_variable = nesnd_oil_war_running
+		set_global_variable = { name = nesnd_oil_war_score value = 0 }
+		nesnd_oil_war_record_regions = yes
+		nesnd_america_change_tension = { AMOUNT = 25 }
+		add_contextless_journal_entry = nesnd_america_oil_war
+	}
+}
+
+# 参战时两国各在哪些州区有州，战后据此判「失地」。
+nesnd_oil_war_record_regions = {
+	clear_global_variable_list = nesnd_oil_war_hus_regions
+	clear_global_variable_list = nesnd_oil_war_usa_regions
+	c:HUS = {
+		every_scope_state = {
+			state_region = {
+				if = {
+					limit = { NOT = { is_target_in_global_variable_list = { name = nesnd_oil_war_hus_regions target = this } } }
+					add_to_global_variable_list = { name = nesnd_oil_war_hus_regions target = this }
+				}
+			}
+		}
+	}
+	c:USA = {
+		every_scope_state = {
+			state_region = {
+				if = {
+					limit = { NOT = { is_target_in_global_variable_list = { name = nesnd_oil_war_usa_regions target = this } } }
+					add_to_global_variable_list = { name = nesnd_oil_war_usa_regions target = this }
+				}
+			}
+		}
+	}
+}
+
+# 战局：东洲对美国每月看占领（同第 7 批三年战争）。
+nesnd_oil_war_monthly = {
+	if = {
+		limit = { nesnd_america_pair_at_war = yes }
+		if = {
+			limit = { c:USA = { enemy_occupation > 0.2 } }
+			nesnd_oil_war_shift = { AMOUNT = 2 }
+		}
+		if = {
+			limit = { c:HUS = { enemy_occupation > 0.2 } }
+			nesnd_oil_war_shift = { AMOUNT = -2 }
+		}
+	}
+	scope:journal_entry ?= {
+		set_bar_progress = { name = nesnd_oil_war_bar value = global_var:nesnd_oil_war_score }
+	}
+}
+
+nesnd_oil_war_close = {
+	set_global_variable = { name = nesnd_oil_war_result value = $RESULT$ }
+	remove_global_variable = nesnd_oil_war_running
+}
+
+# 誓复失地：参战时本国有州、对方原本没有州，如今对方有州的州区，给本国宣称。
+nesnd_oil_war_claim_lost_land = {
+	every_in_global_list = {
+		variable = $LOSER_LIST$
+		limit = {
+			any_scope_state = { owner = $WINNER$ }
+			NOT = { is_target_in_global_variable_list = { name = $WINNER_LIST$ target = this } }
+		}
+		add_claim = $LOSER$
+	}
+}
+
+# 奥马哈条约：两国各答一次，都答「划界休兵」才划界，否则按来日再战。
+nesnd_oil_war_omaha_try_resolve = {
+	if = {
+		limit = {
+			has_global_variable = nesnd_oil_war_omaha_pending
+			OR = {
+				has_global_variable = nesnd_oil_war_omaha_hus_answered
+				NOT = { c:HUS ?= { is_country_alive = yes } }
+			}
+			OR = {
+				has_global_variable = nesnd_oil_war_omaha_usa_answered
+				NOT = { c:USA ?= { is_country_alive = yes } }
+			}
+		}
+		remove_global_variable = nesnd_oil_war_omaha_pending
+		if = {
+			limit = {
+				has_global_variable = nesnd_oil_war_omaha_hus_peace
+				has_global_variable = nesnd_oil_war_omaha_usa_peace
+				nesnd_america_pair_exists = yes
+			}
+			nesnd_oil_war_omaha_peace = yes
+			c:HUS = { trigger_event = { id = nesnd_north_america.12 popup = yes } }
+			c:USA = { trigger_event = { id = nesnd_north_america.12 popup = yes } }
+		}
+		else = {
+			nesnd_america_change_tension = { AMOUNT = 10 }
+			c:HUS ?= { trigger_event = { id = nesnd_north_america.13 popup = yes } }
+			c:USA ?= { trigger_event = { id = nesnd_north_america.13 popup = yes } }
+		}
+		remove_global_variable = nesnd_oil_war_omaha_hus_answered
+		remove_global_variable = nesnd_oil_war_omaha_usa_answered
+		remove_global_variable = nesnd_oil_war_omaha_hus_peace
+		remove_global_variable = nesnd_oil_war_omaha_usa_peace
+	}
+}
+
+nesnd_oil_war_omaha_peace = {
+	c:USA = {
+		every_scope_state = {
+			limit = { has_claim_by = c:HUS }
+			state_region = { remove_claim = c:HUS }
+		}
+	}
+	c:HUS = {
+		every_scope_state = {
+			limit = { has_claim_by = c:USA }
+			state_region = { remove_claim = c:USA }
+		}
+		create_bidirectional_truce = { country = c:USA months = 240 }
+	}
+	nesnd_america_change_tension = { AMOUNT = -20 }
+	if = {
+		limit = { nesnd_america_good_neighbour_running = yes }
+		nesnd_america_good_neighbour_shift = { AMOUNT = 20 }
+	}
+}
+
+# ---------- 新大陆之争 ----------
+
+nesnd_nwc_open_contest = {
+	set_global_variable = nesnd_nwc_started
+	set_global_variable = nesnd_nwc_open
+	set_global_variable = { name = nesnd_nwc_hus_score value = 0 }
+	set_global_variable = { name = nesnd_nwc_usa_score value = 0 }
+	set_global_variable = { name = nesnd_nwc_brit_score value = 0 }
+	set_global_variable = { name = nesnd_nwc_mex_score value = 0 }
+	set_global_variable = { name = nesnd_nwc_months value = 0 }
+	nesnd_nwc_update_sides = yes
+	nesnd_nwc_collect_credits = yes
+	nesnd_nwc_sync_bars = yes
+}
+
+# 英国一方的持条者：英国在加拿大联邦地区有附属国时是英国，否则是本地区拥有州最多的独立国。
+nesnd_nwc_update_brit_holder = {
+	remove_global_variable = nesnd_nwc_brit_holder
+	if = {
+		limit = { c:GBR ?= { nesnd_gbr_na_identity = yes } }
+		set_global_variable = { name = nesnd_nwc_brit_holder value = c:GBR }
+	}
+	else = {
+		ordered_country = {
+			limit = { nesnd_nwc_canada_independent = yes }
+			order_by = nesnd_nwc_canada_state_count
+			max = 1
+			check_range_bounds = no
+			set_global_variable = { name = nesnd_nwc_brit_holder value = this }
+		}
+	}
+}
+
+# 当前合格的各方，放进全局列表 nesnd_nwc_sides。
+nesnd_nwc_update_sides = {
+	nesnd_nwc_update_brit_holder = yes
+	clear_global_variable_list = nesnd_nwc_sides
+	c:HUS ?= {
+		if = {
+			limit = { nesnd_nwc_side_eligible = yes }
+			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
+		}
+	}
+	c:USA ?= {
+		if = {
+			limit = { nesnd_nwc_side_eligible = yes }
+			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
+		}
+	}
+	c:MEX ?= {
+		if = {
+			limit = { nesnd_nwc_side_eligible = yes }
+			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
+		}
+	}
+	global_var:nesnd_nwc_brit_holder ?= {
+		if = {
+			limit = { nesnd_nwc_side_eligible = yes }
+			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
+		}
+	}
+}
+
+# 前批与英国各本留下的起点：读入一次就清掉或记下已读，不重复兑现。
+nesnd_nwc_collect_credits = {
+	c:HUS ?= {
+		if = {
+			limit = { has_variable = nesnd_america_contest_start_bonus }
+			change_global_variable = { name = nesnd_nwc_hus_score add = var:nesnd_america_contest_start_bonus }
+			remove_variable = nesnd_america_contest_start_bonus
+		}
+		if = {
+			limit = { has_variable = nesnd_hus_west_victory NOT = { has_global_variable = nesnd_nwc_credit_west } }
+			change_global_variable = { name = nesnd_nwc_hus_score add = 10 }
+			set_global_variable = nesnd_nwc_credit_west
+		}
+		if = {
+			limit = { has_variable = nesnd_hus_economic_miracle_done NOT = { has_global_variable = nesnd_nwc_credit_miracle } }
+			change_global_variable = { name = nesnd_nwc_hus_score add = 10 }
+			set_global_variable = nesnd_nwc_credit_miracle
+		}
+		if = {
+			limit = { has_variable = nesnd_hus_manufacturing_done NOT = { has_global_variable = nesnd_nwc_credit_manufacturing } }
+			change_global_variable = { name = nesnd_nwc_hus_score add = 10 }
+			set_global_variable = nesnd_nwc_credit_manufacturing
+		}
+	}
+	c:USA ?= {
+		if = {
+			limit = { has_variable = nesnd_america_contest_start_bonus }
+			change_global_variable = { name = nesnd_nwc_usa_score add = var:nesnd_america_contest_start_bonus }
+			remove_variable = nesnd_america_contest_start_bonus
+		}
+		if = {
+			limit = { has_variable = nesnd_usa_continental_completed NOT = { has_global_variable = nesnd_nwc_credit_continental } }
+			change_global_variable = { name = nesnd_nwc_usa_score add = 10 }
+			set_global_variable = nesnd_nwc_credit_continental
+		}
+	}
+	c:GBR ?= {
+		if = {
+			limit = { has_variable = nesnd_british_na_progress_credit }
+			change_global_variable = { name = nesnd_nwc_brit_score add = var:nesnd_british_na_progress_credit }
+			remove_variable = nesnd_british_na_progress_credit
+		}
+	}
+	c:CAN ?= {
+		if = {
+			limit = { has_variable = nesnd_british_na_progress_credit }
+			change_global_variable = { name = nesnd_nwc_brit_score add = var:nesnd_british_na_progress_credit }
+			remove_variable = nesnd_british_na_progress_credit
+		}
+	}
+	clamp_global_variable = { name = nesnd_nwc_hus_score min = 0 max = 100 }
+	clamp_global_variable = { name = nesnd_nwc_usa_score min = 0 max = 100 }
+	clamp_global_variable = { name = nesnd_nwc_brit_score min = 0 max = 100 }
+}
+
+# 一方的每月来源（设计稿四.5「每根条只算本方」）。作用域：该方国家；SCORE 是它的全局条值。
+nesnd_nwc_score_side = {
+	if = {
+		limit = { is_target_in_global_variable_list = { name = nesnd_nwc_sides target = this } }
+		save_scope_as = nesnd_nwc_side
+		if = {
+			limit = { nesnd_nwc_na_state_share >= 0.333 }
+			change_global_variable = { name = $SCORE$ add = 0.3 }
+		}
+		else_if = {
+			limit = { nesnd_nwc_na_state_share >= 0.2 }
+			change_global_variable = { name = $SCORE$ add = 0.15 }
+		}
+		if = {
+			limit = {
+				NOT = {
+					any_in_global_list = {
+						variable = nesnd_nwc_sides
+						NOT = { this = scope:nesnd_nwc_side }
+						gdp > scope:nesnd_nwc_side.gdp
+					}
+				}
+			}
+			change_global_variable = { name = $SCORE$ add = 0.2 }
+		}
+		if = {
+			limit = {
+				NOT = {
+					any_in_global_list = {
+						variable = nesnd_nwc_sides
+						NOT = { this = scope:nesnd_nwc_side }
+						army_power_projection > scope:nesnd_nwc_side.army_power_projection
+					}
+				}
+			}
+			change_global_variable = { name = $SCORE$ add = 0.2 }
+		}
+		if = {
+			limit = { leading_producer_of = g:oil }
+			change_global_variable = { name = $SCORE$ add = 0.2 }
+		}
+		if = {
+			limit = { nesnd_nwc_na_partners > 0 }
+			change_global_variable = {
+				name = $SCORE$
+				add = {
+					value = nesnd_nwc_na_partners
+					multiply = 0.05
+				}
+			}
+		}
+		clamp_global_variable = { name = $SCORE$ min = 0 max = 100 }
+		clear_saved_scope = nesnd_nwc_side
+	}
+}
+
+nesnd_nwc_sync_bars = {
+	scope:journal_entry ?= {
+		set_bar_progress = { name = nesnd_nwc_hus_bar value = global_var:nesnd_nwc_hus_score }
+		set_bar_progress = { name = nesnd_nwc_usa_bar value = global_var:nesnd_nwc_usa_score }
+		set_bar_progress = { name = nesnd_nwc_brit_bar value = global_var:nesnd_nwc_brit_score }
+		set_bar_progress = { name = nesnd_nwc_mex_bar value = global_var:nesnd_nwc_mex_score }
+	}
+}
+
+nesnd_nwc_monthly = {
+	nesnd_nwc_update_sides = yes
+	nesnd_nwc_collect_credits = yes
+	c:HUS ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_hus_score } }
+	c:USA ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_usa_score } }
+	c:MEX ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_mex_score } }
+	global_var:nesnd_nwc_brit_holder ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_brit_score } }
+	nesnd_nwc_sync_bars = yes
+
+	# 先满 100 的一方胜；满 30 年（360 个月）时条最高的一方胜。
+	change_global_variable = { name = nesnd_nwc_months add = 1 }
+	if = {
+		limit = {
+			NOT = { has_global_variable = nesnd_nwc_winner }
+			has_global_variable_list = nesnd_nwc_sides
+		}
+		ordered_in_global_list = {
+			variable = nesnd_nwc_sides
+			order_by = nesnd_nwc_side_score
+			max = 1
+			check_range_bounds = no
+			save_scope_as = nesnd_nwc_leader
+		}
+		if = {
+			limit = {
+				exists = scope:nesnd_nwc_leader
+				OR = {
+					scope:nesnd_nwc_leader = { nesnd_nwc_side_score >= 100 }
+					global_var:nesnd_nwc_months >= 360
+				}
+			}
+			set_global_variable = { name = nesnd_nwc_winner value = scope:nesnd_nwc_leader }
+		}
+		clear_saved_scope = nesnd_nwc_leader
+	}
+}
+
+# 英国一方的一次性加分（加拿大成立）：新大陆之争进行中直接加条，否则记成英国一方的信用，开争时读入。
+nesnd_nwc_brit_progress = {
+	if = {
+		limit = { nesnd_nwc_open = yes }
+		change_global_variable = { name = nesnd_nwc_brit_score add = $AMOUNT$ }
+		clamp_global_variable = { name = nesnd_nwc_brit_score min = 0 max = 100 }
+	}
+	else_if = {
+		limit = { exists = c:GBR }
+		c:GBR = { nesnd_british_na_add_credit = { AMOUNT = $AMOUNT$ } }
+	}
+	else = {
+		c:CAN ?= { nesnd_british_na_add_credit = { AMOUNT = $AMOUNT$ } }
+	}
+}
+
+# 胜者开「北美的统一」。英国胜时交给英国在加拿大联邦地区拥有州最多的附属国（设计稿四.5「北美的统一」）。
+# 用 scope:nesnd_nwc_victor。
+nesnd_nwc_open_unification = {
+	if = {
+		limit = { scope:nesnd_nwc_victor = { c:GBR ?= this } }
+		scope:nesnd_nwc_victor = {
+			ordered_direct_subject = {
+				limit = { nesnd_gbr_na_subject = yes }
+				order_by = nesnd_nwc_canada_state_count
+				max = 1
+				check_range_bounds = no
+				save_scope_as = nesnd_nwc_unifier
+			}
+		}
+	}
+	else = {
+		scope:nesnd_nwc_victor = { save_scope_as = nesnd_nwc_unifier }
+	}
+	scope:nesnd_nwc_unifier ?= {
+		if = {
+			limit = { NOT = { has_journal_entry = nesnd_na_unification } }
+			add_journal_entry = { type = nesnd_na_unification }
+		}
+	}
+}
+
+nesnd_nwc_conclude_winner = {
+	global_var:nesnd_nwc_winner ?= {
+		save_scope_as = nesnd_nwc_victor
+		add_modifier = { name = nesnd_nwc_hegemon years = 20 }
+	}
+	if = {
+		limit = { exists = scope:nesnd_nwc_victor }
+		every_in_global_list = {
+			variable = nesnd_nwc_sides
+			limit = { NOT = { this = scope:nesnd_nwc_victor } }
+			add_modifier = { name = nesnd_nwc_defensive years = 20 }
+		}
+		nesnd_nwc_open_unification = yes
+	}
+	nesnd_nwc_close = yes
+}
+
+nesnd_nwc_conclude_merger = {
+	global_var:nesnd_nwc_winner ?= { save_scope_as = nesnd_nwc_victor }
+	if = {
+		limit = { exists = scope:nesnd_nwc_victor }
+		nesnd_nwc_open_unification = yes
+	}
+	nesnd_nwc_close = yes
+}
+
+nesnd_nwc_close = {
+	remove_global_variable = nesnd_nwc_open
+	remove_global_variable = nesnd_nwc_months
+	remove_global_variable = nesnd_nwc_merger_pending
+	clear_global_variable_list = nesnd_nwc_sides
+}
+
+# 和解合并：条高的一方吞并另一方，并把对方的主体文化加为本国主体文化（同分时东洲为主）。
+nesnd_nwc_merge = {
+	if = {
+		limit = { nesnd_nwc_merger_conditions = yes }
+		if = {
+			limit = { global_var:nesnd_nwc_hus_score >= global_var:nesnd_nwc_usa_score }
+			c:HUS = { save_scope_as = nesnd_nwc_victor }
+			c:USA = { save_scope_as = nesnd_nwc_absorbed }
+		}
+		else = {
+			c:USA = { save_scope_as = nesnd_nwc_victor }
+			c:HUS = { save_scope_as = nesnd_nwc_absorbed }
+		}
+		scope:nesnd_nwc_absorbed = {
+			every_primary_culture = {
+				scope:nesnd_nwc_victor = { add_primary_culture = prev }
+			}
+		}
+		scope:nesnd_nwc_victor = { annex = scope:nesnd_nwc_absorbed }
+		set_global_variable = { name = nesnd_nwc_winner value = scope:nesnd_nwc_victor }
+		set_global_variable = nesnd_nwc_merged
+	}
+}
+
+# ---------- 加拿大的疆界 ----------
+
+# 开启时给宣称（设计稿四.10.6）：英国给它在加拿大联邦地区拥有州最多的附属国，独立的给自己。作用域：日志所属国。
+nesnd_canada_borders_open = {
+	if = {
+		limit = { c:GBR ?= this }
+		ordered_direct_subject = {
+			limit = { nesnd_gbr_na_subject = yes }
+			order_by = nesnd_nwc_canada_state_count
+			max = 1
+			check_range_bounds = no
+			save_scope_as = nesnd_canada_borders_holder
+		}
+	}
+	if = {
+		limit = { NOT = { exists = scope:nesnd_canada_borders_holder } }
+		save_scope_as = nesnd_canada_borders_holder
+	}
+	every_state_region_in_canadian_confederation = {
+		limit = {
+			any_scope_state = {
+				owner = { NOT = { nesnd_canada_borders_side = yes } }
+			}
+		}
+		add_claim = scope:nesnd_canada_borders_holder
+	}
+}
