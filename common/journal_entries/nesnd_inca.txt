@@ -49,3 +49,428 @@
 		}
 	}
 }
+
+# 三年战争：开局由全局历史加入的无主日志，双方共看。照原版卡洛斯战争 06_the_carlist_wars.txt。
+# 同一身份（第 4 批登记的开局博弈）覆盖战前退让与战争终结两种了结。
+nesnd_three_years_war = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_military.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	scripted_progress_bar = nesnd_three_years_war_bar
+
+	should_be_involved = {
+		OR = {
+			c:TWT ?= this
+			c:ARG ?= this
+			c:TWT ?= { has_war_with = prev }
+		}
+	}
+
+	should_show_when_not_involved = {
+		always = no
+	}
+
+	immediate = {
+		if = {
+			limit = { NOT = { has_global_variable = nesnd_three_years_war_score } }
+			set_global_variable = { name = nesnd_three_years_war_score value = 0 }
+		}
+	}
+
+	on_monthly_pulse = {
+		effect = {
+			c:TWT ?= { nesnd_three_years_war_monthly = yes }
+			scope:journal_entry ?= {
+				set_bar_progress = { name = nesnd_three_years_war_bar value = nesnd_three_years_war_score }
+			}
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NAND = {
+				c:TWT ?= { is_country_alive = yes }
+				c:ARG ?= { is_country_alive = yes }
+			}
+		}
+		effect = {
+			nesnd_three_years_war_close = { RESULT = 0 }
+		}
+	}
+
+	outcome = {
+		header = nesnd_three_years_war_backdown_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_three_years_war_backdown_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_three_years_war_backdown_tt
+				NOT = { nesnd_three_years_war_play_exists = yes }
+				NOT = { has_global_variable = nesnd_three_years_war_fought }
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_three_years_war_over_tt
+			nesnd_three_years_war_close = { RESULT = 4 }
+		}
+	}
+
+	outcome = {
+		header = nesnd_three_years_war_inca_victory_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_three_years_war_inca_victory_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_three_years_war_peace_tt
+				NOT = { nesnd_three_years_war_play_exists = yes }
+				has_global_variable = nesnd_three_years_war_fought
+			}
+			custom_tooltip = {
+				text = nesnd_three_years_war_inca_ahead_tt
+				nesnd_three_years_war_score >= 30
+			}
+		}
+		effect = {
+			c:TWT ?= {
+				add_modifier = {
+					name = nesnd_three_years_war_sun_son
+					years = 20
+					is_decaying = yes
+				}
+			}
+			c:ARG ?= {
+				custom_tooltip = nesnd_three_years_war_federal_push_tt
+				nesnd_la_plata_parties_push = { AMOUNT = -20 }
+			}
+			custom_tooltip = nesnd_three_years_war_over_tt
+			nesnd_three_years_war_close = { RESULT = 1 }
+			c:TWT ?= { trigger_event = { id = nesnd_three_years_war.10 popup = yes } }
+			c:ARG ?= { trigger_event = { id = nesnd_three_years_war.10 popup = yes } }
+		}
+	}
+
+	outcome = {
+		header = nesnd_three_years_war_republic_victory_header
+		effect_header = je_standard_on_completion_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_three_years_war_republic_victory_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_three_years_war_peace_tt
+				NOT = { nesnd_three_years_war_play_exists = yes }
+				has_global_variable = nesnd_three_years_war_fought
+			}
+			custom_tooltip = {
+				text = nesnd_three_years_war_republic_ahead_tt
+				nesnd_three_years_war_score <= -30
+			}
+		}
+		effect = {
+			c:TWT ?= {
+				add_modifier = {
+					name = nesnd_three_years_war_defeat
+					years = 20
+				}
+			}
+			c:ARG ?= {
+				custom_tooltip = nesnd_three_years_war_unitarian_push_tt
+				nesnd_la_plata_parties_push = { AMOUNT = 20 }
+			}
+			custom_tooltip = nesnd_three_years_war_san_martin_tt
+			custom_tooltip = nesnd_three_years_war_over_tt
+			nesnd_three_years_war_close = { RESULT = 2 }
+			c:TWT ?= { trigger_event = { id = nesnd_three_years_war.11 popup = yes } }
+			c:ARG ?= { trigger_event = { id = nesnd_three_years_war.11 popup = yes } }
+		}
+	}
+
+	outcome = {
+		header = nesnd_three_years_war_stalemate_header
+		effect_header = je_standard_on_completion_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_three_years_war_stalemate_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_three_years_war_peace_tt
+				NOT = { nesnd_three_years_war_play_exists = yes }
+				has_global_variable = nesnd_three_years_war_fought
+			}
+			custom_tooltip = {
+				text = nesnd_three_years_war_stalemate_tt
+				nesnd_three_years_war_score > -30
+				nesnd_three_years_war_score < 30
+			}
+		}
+		effect = {
+			c:TWT ?= {
+				add_modifier = {
+					name = nesnd_three_years_war_weariness
+					years = 10
+				}
+			}
+			c:ARG ?= {
+				add_modifier = {
+					name = nesnd_three_years_war_weariness
+					years = 10
+				}
+			}
+			custom_tooltip = nesnd_three_years_war_over_tt
+			nesnd_three_years_war_close = { RESULT = 3 }
+			c:TWT ?= { trigger_event = { id = nesnd_three_years_war.12 popup = yes } }
+			c:ARG ?= { trigger_event = { id = nesnd_three_years_war.12 popup = yes } }
+		}
+	}
+
+	weight = 10000
+	should_be_pinned_by_default_involved = yes
+	should_be_pinned_by_default_uninvolved_or_context = no
+	can_revolution_inherit = yes
+}
+
+# 尤潘基的安危：照原版刺杀日志 00_assassination.txt:1-246；满 10 年仍在世算成功，照 09_forest_of_bayonets.txt:189-197。
+nesnd_yupanqui_safety = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			c:TWT ?= this
+			NOT = { has_variable = nesnd_yupanqui_safety_done }
+		}
+		custom_tooltip = {
+			text = nesnd_yupanqui_reigns_tt
+			ruler ?= { has_template = nesnd_a2_amaru }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_yupanqui_reigns_tt
+			ruler ?= { has_template = nesnd_a2_amaru }
+		}
+	}
+
+	scripted_progress_bar = nesnd_yupanqui_safety_bar
+	scripted_button = nesnd_yupanqui_return_to_cusco
+
+	immediate = {
+		ruler ?= { set_character_immortal = yes }
+		set_variable = { name = nesnd_yupanqui_casualty_tiers value = 0 }
+	}
+
+	on_monthly_pulse = {
+		effect = {
+			nesnd_yupanqui_casualty_check = yes
+		}
+	}
+
+	timeout = 3650
+
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_yupanqui_safety_death_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_yupanqui_safety_zero_tt
+				scope:journal_entry = {
+					scripted_bar_progress = { name = nesnd_yupanqui_safety_bar value <= 0 }
+				}
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_yupanqui_safety_death_tt
+			if = {
+				limit = {
+					NOT = { has_global_variable = nesnd_three_years_war_over }
+					NOT = { has_global_variable = nesnd_inca_succession_opened }
+					has_law_or_variant = law_type:law_monarchy
+				}
+				custom_tooltip = nesnd_yupanqui_safety_crisis_tt
+				add_journal_entry = { type = nesnd_inca_succession }
+			}
+			else = {
+				custom_tooltip = nesnd_journal_effect_revealed_tt
+			}
+			hidden_effect = {
+				set_variable = nesnd_yupanqui_safety_done
+				remove_variable = nesnd_yupanqui_casualty_tiers
+				trigger_event = { id = nesnd_three_years_war.20 popup = yes }
+				ruler ?= {
+					set_character_immortal = no
+					kill_character = yes
+				}
+			}
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { ruler ?= { has_template = nesnd_a2_amaru } }
+		}
+		effect = {
+			every_scope_character = {
+				limit = { has_template = nesnd_a2_amaru }
+				set_character_immortal = no
+			}
+			set_variable = nesnd_yupanqui_safety_done
+			remove_variable = nesnd_yupanqui_casualty_tiers
+		}
+	}
+
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		flags = { timeout }
+		conclusion_desc = nesnd_yupanqui_safety_success_conclusion
+		effect = {
+			custom_tooltip = nesnd_yupanqui_safety_mortal_tt
+			add_modifier = { name = nesnd_yupanqui_long_reign }
+			hidden_effect = {
+				ruler ?= { set_character_immortal = no }
+				set_variable = nesnd_yupanqui_safety_done
+				remove_variable = nesnd_yupanqui_casualty_tiers
+			}
+		}
+	}
+
+	weight = 1000
+	should_be_pinned_by_default_involved = yes
+	can_revolution_inherit = no
+}
+
+# 继承危机：三年战争期间由「储位之议」事件加入。三根候选人条照原版 01_french_monarchism.txt。
+nesnd_inca_succession = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+
+	scripted_progress_bar = nesnd_inca_succession_heir_bar
+	scripted_progress_bar = nesnd_inca_succession_general_bar
+	scripted_progress_bar = nesnd_inca_succession_noble_bar
+	scripted_button = nesnd_inca_succession_decree
+
+	immediate = {
+		nesnd_inca_succession_setup = yes
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { has_law_or_variant = law_type:law_monarchy }
+		}
+		effect = {
+			set_global_variable = nesnd_inca_succession_settled
+			remove_variable = nesnd_inca_succession_decreed
+		}
+	}
+
+	outcome = {
+		header = nesnd_inca_succession_heir_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_inca_succession_heir_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_succession_resolvable_tt
+				nesnd_inca_succession_resolvable = yes
+			}
+			custom_tooltip = {
+				text = nesnd_inca_succession_heir_leads_tt
+				nesnd_inca_heir_leads = yes
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_inca_succession_heir_crowned_tt
+			add_modifier = { name = nesnd_inca_heir_party years = 10 }
+			custom_tooltip = nesnd_inca_succession_heir_securities_tt
+			custom_tooltip = nesnd_inca_succession_losers_tt
+			hidden_effect = {
+				nesnd_inca_succession_crown = { CANDIDATE = heir WINNER = 1 }
+			}
+		}
+	}
+
+	outcome = {
+		header = nesnd_inca_succession_general_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_inca_succession_general_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_succession_resolvable_tt
+				nesnd_inca_succession_resolvable = yes
+			}
+			custom_tooltip = {
+				text = nesnd_inca_succession_general_leads_tt
+				nesnd_inca_general_leads = yes
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_inca_succession_general_crowned_tt
+			add_modifier = { name = nesnd_inca_general_party years = 10 }
+			if = {
+				limit = { nesnd_three_years_war_in_war = yes }
+				custom_tooltip = nesnd_inca_succession_general_war_support_tt
+				hidden_effect = {
+					nesnd_tyw_save_war = yes
+					scope:nesnd_tyw_war ?= { add_war_war_support = { target = root value = 10 } }
+				}
+			}
+			else = {
+				custom_tooltip = nesnd_journal_effect_revealed_tt
+			}
+			custom_tooltip = nesnd_inca_succession_general_gate_tt
+			custom_tooltip = nesnd_inca_succession_losers_tt
+			hidden_effect = {
+				nesnd_inca_succession_crown = { CANDIDATE = general WINNER = 2 }
+			}
+		}
+	}
+
+	outcome = {
+		header = nesnd_inca_succession_noble_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_inca_succession_noble_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_inca_succession_resolvable_tt
+				nesnd_inca_succession_resolvable = yes
+			}
+			custom_tooltip = {
+				text = nesnd_inca_succession_noble_leads_tt
+				nesnd_inca_noble_leads = yes
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_inca_succession_noble_crowned_tt
+			add_modifier = { name = nesnd_inca_noble_party years = 10 }
+			custom_tooltip = nesnd_inca_succession_noble_quarters_tt
+			custom_tooltip = nesnd_inca_succession_losers_tt
+			hidden_effect = {
+				nesnd_inca_succession_crown = { CANDIDATE = noble WINNER = 3 }
+			}
+		}
+	}
+
+	weight = 1000
+	should_be_pinned_by_default_involved = yes
+	can_revolution_inherit = no
+}

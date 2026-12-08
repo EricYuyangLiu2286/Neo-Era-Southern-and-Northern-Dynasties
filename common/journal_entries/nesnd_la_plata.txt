@@ -1,0 +1,133 @@
+﻿# 拉普拉塔（美洲第 7 批起）。
+
+# 抵御印加：三年战争期间拉普拉塔的战争热情。
+nesnd_resist_inca = {
+	group = je_group_historical_content
+	icon = "gfx/interface/icons/event_icons/event_military.dds"
+
+	activation_description = {
+		always = yes
+	}
+
+	is_shown_when_inactive = {
+		hidden_trigger = {
+			c:ARG ?= this
+			NOT = { has_variable = nesnd_resist_inca_done }
+		}
+	}
+
+	possible = {
+		custom_tooltip = {
+			text = nesnd_three_years_war_ongoing_tt
+			nesnd_three_years_war_play_exists = yes
+		}
+	}
+
+	scripted_progress_bar = nesnd_resist_inca_bar
+	scripted_button = nesnd_resist_inca_recall_san_martin
+
+	immediate = {
+		set_variable = { name = nesnd_resist_inca_casualty_tiers value = 0 }
+	}
+
+	on_monthly_pulse = {
+		effect = {
+			nesnd_resist_inca_monthly = yes
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { c:ARG ?= this }
+		}
+		effect = {
+			set_variable = nesnd_resist_inca_done
+			remove_variable = nesnd_resist_inca_casualty_tiers
+		}
+	}
+
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_resist_inca_fail_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_resist_inca_zero_tt
+				scope:journal_entry = {
+					scripted_bar_progress = { name = nesnd_resist_inca_bar value <= 0 }
+				}
+			}
+		}
+		effect = {
+			custom_tooltip = nesnd_resist_inca_fail_tt
+			hidden_effect = {
+				nesnd_tyw_save_war = yes
+				scope:nesnd_tyw_war ?= { add_war_war_support = { target = root value = -30 } }
+				nesnd_la_plata_parties_push = { AMOUNT = -20 }
+				set_variable = { name = nesnd_resist_inca_final_enthusiasm value = 0 }
+				set_variable = nesnd_resist_inca_done
+				remove_variable = nesnd_resist_inca_casualty_tiers
+				trigger_event = { id = nesnd_three_years_war.60 popup = yes }
+			}
+		}
+	}
+
+	outcome = {
+		header = nesnd_resist_inca_war_over_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_resist_inca_war_over_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_three_years_war_over_check_tt
+				has_global_variable = nesnd_three_years_war_over
+			}
+		}
+		effect = {
+			if = {
+				limit = {
+					global_var:nesnd_three_years_war_result = 2
+					nesnd_san_martin_in_command = yes
+				}
+				custom_tooltip = nesnd_resist_inca_san_martin_choice_tt
+				hidden_effect = { trigger_event = { id = nesnd_three_years_war.61 popup = yes } }
+			}
+			else_if = {
+				limit = {
+					scope:journal_entry = {
+						scripted_bar_progress = { name = nesnd_resist_inca_bar value >= 60 }
+					}
+				}
+				custom_tooltip = nesnd_resist_inca_high_push_tt
+				hidden_effect = { nesnd_la_plata_parties_push = { AMOUNT = 10 } }
+			}
+			else_if = {
+				limit = {
+					scope:journal_entry = {
+						scripted_bar_progress = { name = nesnd_resist_inca_bar value <= 20 }
+					}
+				}
+				custom_tooltip = nesnd_resist_inca_low_push_tt
+				hidden_effect = { nesnd_la_plata_parties_push = { AMOUNT = -10 } }
+			}
+			else = {
+				custom_tooltip = nesnd_resist_inca_no_push_tt
+			}
+			hidden_effect = {
+				set_variable = {
+					name = nesnd_resist_inca_final_enthusiasm
+					value = "scope:journal_entry.scripted_bar_progress(nesnd_resist_inca_bar)"
+				}
+				set_variable = nesnd_resist_inca_done
+				remove_variable = nesnd_resist_inca_casualty_tiers
+			}
+		}
+	}
+
+	weight = 1000
+	should_be_pinned_by_default_involved = yes
+	can_revolution_inherit = yes
+}
