@@ -1,12 +1,12 @@
 ﻿# 北洋 / 西洋三角贸易。KEY = north 或 west。
 # 国家变量（月结时重算）：
-#   nesnd_<KEY>_trade_member       资格 a、b、e（失效判定看这一组）
-#   nesnd_<KEY>_trade_participant  再加上港口（或有港口的邻国）与未禁奴
+#   nesnd_<KEY>_trade_member       北洋：地域内且有买卖身份；西洋：在名单上
+#   nesnd_<KEY>_trade_participant  再加上未禁奴（北洋另要港口、未在战争中）
 #   nesnd_<KEY>_trade_buying / _selling  玩家按钮或 AI 选定的模式
 
 # ---------- 地域与身份 ----------
 
-# 资格 a：首都在地域内，或拥有任一判定州。e：人口不太少。
+# 北洋：拥有任一判定州。西洋：在国家名单上。
 nesnd_triangle_region_country = { nesnd_$KEY$_triangle_region_country = yes }
 
 nesnd_north_triangle_region_country = {
@@ -14,12 +14,45 @@ nesnd_north_triangle_region_country = {
 	nesnd_north_triangle_anchor = yes
 }
 
+# 西洋：只看名单（开局 tag，及由其组建的国家）。
 nesnd_west_triangle_region_country = {
-	NOT = { is_country_type = decentralized }
-	total_population >= 250000
 	OR = {
-		capital ?= { state_region = { is_in_geographic_region = geographic_region_nesnd_west_triangle } }
-		nesnd_west_triangle_anchor = yes
+		nesnd_west_triangle_seller_country = yes
+		nesnd_west_triangle_buyer_country = yes
+	}
+}
+
+nesnd_west_triangle_seller_country = {
+	OR = {
+		c:GBR ?= this was_formed_from = GBR
+		c:FRA ?= this was_formed_from = FRA
+		c:NET ?= this was_formed_from = NET
+		c:MOR ?= this was_formed_from = MOR
+		c:EGY ?= this was_formed_from = EGY
+		c:ASH ?= this was_formed_from = ASH
+		c:EWE ?= this was_formed_from = EWE
+		c:DAH ?= this was_formed_from = DAH
+		c:OYO ?= this was_formed_from = OYO
+		c:SOK ?= this was_formed_from = SOK
+		c:BEN ?= this was_formed_from = BEN
+		c:KON ?= this was_formed_from = KON
+	}
+}
+
+nesnd_west_triangle_buyer_country = {
+	OR = {
+		c:QUE ?= this was_formed_from = QUE
+		c:USA ?= this was_formed_from = USA
+		c:MEX ?= this was_formed_from = MEX
+		c:CUB ?= this was_formed_from = CUB
+		c:HAI ?= this was_formed_from = HAI
+		c:PCO ?= this was_formed_from = PCO
+		c:UCA ?= this was_formed_from = UCA
+		c:MKT ?= this was_formed_from = MKT
+		c:PNM ?= this was_formed_from = PNM
+		c:BRZ ?= this was_formed_from = BRZ
+		c:ARG ?= this was_formed_from = ARG
+		c:SAF ?= this was_formed_from = SAF
 	}
 }
 
@@ -121,8 +154,6 @@ nesnd_north_triangle_anchor = {
 	}
 }
 
-nesnd_west_triangle_anchor = { always = no }
-
 # 主体文化含日本人的国家：日本，及日本分裂后的各国。
 nesnd_north_triangle_japan = {
 	OR = {
@@ -141,38 +172,14 @@ nesnd_north_triangle_can_sell = {
 	NOT = { nesnd_north_triangle_can_buy = yes }
 }
 
-# 西欧、南欧与北非为双向；美洲只买；撒哈拉以南只卖。
+# 西洋：买方名单只买，卖方名单只卖，且境内须有可卖的人口。
 nesnd_west_triangle_can_buy = {
-	capital ?= {
-		state_region = {
-			OR = {
-				is_in_geographic_region = geographic_region_western_europe
-				is_in_geographic_region = geographic_region_southern_europe
-				is_in_geographic_region = geographic_region_north_africa
-				is_in_geographic_region = geographic_region_atlantic_coast
-				is_in_geographic_region = geographic_region_great_plains
-				is_in_geographic_region = geographic_region_central_america
-				is_in_geographic_region = geographic_region_brazil
-				is_in_geographic_region = geographic_region_gran_colombia
-				is_in_geographic_region = geographic_region_la_plata
-			}
-		}
-	}
+	nesnd_west_triangle_buyer_country = yes
 }
 
 nesnd_west_triangle_can_sell = {
-	capital ?= {
-		state_region = {
-			OR = {
-				is_in_geographic_region = geographic_region_western_europe
-				is_in_geographic_region = geographic_region_southern_europe
-				is_in_geographic_region = geographic_region_north_africa
-				is_in_geographic_region = geographic_region_west_africa
-				is_in_geographic_region = geographic_region_equatorial_africa
-				is_in_geographic_region = geographic_region_southern_africa
-			}
-		}
-	}
+	nesnd_west_triangle_seller_country = yes
+	nesnd_triangle_has_sellable_pop = { KEY = west }
 }
 
 # ---------- 人口与文化 ----------
@@ -182,9 +189,8 @@ nesnd_triangle_trade_state = {
 	state_region = { nesnd_$KEY$_triangle_state_region = yes }
 }
 
-nesnd_west_triangle_state_region = {
-	is_in_geographic_region = geographic_region_nesnd_west_triangle
-}
+# 西洋不限地域：卖方全国、买方全国的州都算。
+nesnd_west_triangle_state_region = { always = yes }
 
 # 贫困、不识字的劳动人口。财富 10 是原版债务奴隶制失效的门槛。
 nesnd_triangle_poor_pop = {
@@ -201,8 +207,22 @@ nesnd_triangle_poor_pop = {
 # 卖方额外条件（pop 所有国即卖方）。
 nesnd_north_triangle_seller_pop = { always = yes }
 
+# 西洋：原版非洲、中东传承（塞法迪除外）；大不列颠及由其组建的国家另可卖爱尔兰人。
 nesnd_west_triangle_seller_pop = {
 	pop_acceptance < acceptance_status_4
+	OR = {
+		culture = {
+			OR = {
+				has_discrimination_trait_group = heritage_group_african
+				has_discrimination_trait_group = heritage_group_middle_eastern
+			}
+			NOT = { has_discrimination_trait = heritage_sephardic }
+		}
+		AND = {
+			culture = cu:irish
+			owner ?= { OR = { c:GBR ?= this was_formed_from = GBR } }
+		}
+	}
 }
 
 # 国家作用域：本国能否买卖 CULT 文化的人口。卖方与买方都用这一条。
@@ -313,7 +333,8 @@ nesnd_north_triangle_has_market_role = {
 	}
 }
 
-nesnd_west_triangle_has_market_role = { nesnd_triangle_has_sellable_pop = { KEY = west } }
+# 西洋：名单上的国家都是成员；卖方有没有可卖的人口由 nesnd_west_triangle_can_sell 判定。
+nesnd_west_triangle_has_market_role = { always = yes }
 
 # AI 须暂停交易：制定废奴或遗留奴隶制法律、内战或革命中、1871 年起。只在脉冲里用，不给玩家看。
 nesnd_north_triangle_ai_must_pause = {
@@ -337,59 +358,30 @@ nesnd_north_triangle_should_end = {
 	}
 }
 
+# 西洋：找不到一对买卖方时失效——卖方此刻能卖出，买方此刻能买入、有能留住奴隶的州；两方都未研究人权思想。
 nesnd_west_triangle_should_end = {
-	NOT = {
+	NAND = {
 		any_in_global_list = {
 			variable = nesnd_west_trade_members
-			has_variable = nesnd_west_trade_member
-			NOT = { has_law_or_variant = law_type:law_slavery_banned }
+			has_variable = nesnd_west_trade_participant
 			NOT = { has_technology_researched = human_rights }
-			has_port_country = yes
+			nesnd_west_triangle_can_sell = yes
+		}
+		any_in_global_list = {
+			variable = nesnd_west_trade_members
+			has_variable = nesnd_west_trade_participant
+			NOT = { has_technology_researched = human_rights }
+			nesnd_west_triangle_can_buy = yes
+			any_scope_state = { nesnd_triangle_state_takes_slaves = yes }
 		}
 	}
 }
 
+# 西洋参与资格：在名单上、未禁止蓄奴。
 nesnd_west_triangle_can_participate = {
 	has_variable = nesnd_west_trade_member
-	NOT = {
-		has_law_or_variant = law_type:law_slavery_banned
-	}
-	nesnd_triangle_region_country = {
-		KEY = west
-	}
-	OR = {
-		has_port_country = yes
-		trigger_if = {
-			limit = {
-				has_global_variable = nesnd_west_trade_lists_ready
-			}
-			any_in_global_list = {
-				variable = nesnd_west_trade_members
-				has_variable = nesnd_west_trade_member
-				NOT = {
-					has_law_or_variant = law_type:law_slavery_banned
-				}
-				has_port_country = yes
-				is_adjacent_to_country = prev
-				NOT = {
-					has_war_with = prev
-				}
-			}
-		}
-		trigger_else = {
-			any_country = {
-				has_variable = nesnd_west_trade_member
-				NOT = {
-					has_law_or_variant = law_type:law_slavery_banned
-				}
-				has_port_country = yes
-				is_adjacent_to_country = prev
-				NOT = {
-					has_war_with = prev
-				}
-			}
-		}
-	}
+	NOT = { has_law_or_variant = law_type:law_slavery_banned }
+	nesnd_west_triangle_region_country = yes
 }
 
 # 国家作用域：可作为这一单的买方。SELLER 为卖方。
