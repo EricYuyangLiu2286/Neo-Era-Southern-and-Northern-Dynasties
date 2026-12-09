@@ -46,6 +46,35 @@ nesnd_america_relations_at_least = {
 	c:HUS ?= { "relations(c:USA)" >= $VALUE$ }
 }
 
+# 两国之间只用原版外交三项：关系、恶名、AI 态度（作者 2026-12-09）。态度只有 AI 国家有，玩家一方读到的是「人类」，不受态度一项限制。
+# 双方的 AI 都不对对方持敌视或好战态度。
+nesnd_america_no_hostile_attitude = {
+	c:HUS ?= {
+		NOT = { has_attitude = { who = c:USA attitude = antagonistic } }
+		NOT = { has_attitude = { who = c:USA attitude = belligerent } }
+	}
+	c:USA ?= {
+		NOT = { has_attitude = { who = c:HUS attitude = antagonistic } }
+		NOT = { has_attitude = { who = c:HUS attitude = belligerent } }
+	}
+}
+
+# 两国和睦：关系不低于善意（20），两国恶名都低于臭名昭著（25），且双方 AI 都不敌视或好战。睦邻每月 +1、修好事件。
+nesnd_america_pair_amicable = {
+	nesnd_america_relations_at_least = { VALUE = relations_threshold:cordial }
+	c:HUS ?= { infamy < infamy_threshold:infamous }
+	c:USA ?= { infamy < infamy_threshold:infamous }
+	nesnd_america_no_hostile_attitude = yes
+}
+
+# 两国交恶：关系低于较差（−20），或任一方 AI 对对方敌视或好战。睦邻每月 −1、争执事件。
+nesnd_america_pair_hostile = {
+	OR = {
+		c:HUS ?= { "relations(c:USA)" < relations_threshold:poor }
+		nesnd_america_no_hostile_attitude = no
+	}
+}
+
 # 北美睦邻、两国互资（设计稿四.5「开局一组三」「两国互资」）。
 nesnd_america_good_neighbour_running = {
 	has_global_variable = nesnd_america_good_neighbour_active
@@ -148,7 +177,7 @@ nesnd_nwc_merger_conditions = {
 	}
 	custom_tooltip = {
 		text = nesnd_nwc_merger_tension_tt
-		nesnd_america_tension < 25
+		nesnd_america_no_hostile_attitude = yes
 	}
 	custom_tooltip = {
 		text = nesnd_america_not_at_war_tt
@@ -285,7 +314,7 @@ nesnd_settlement_race_boundary_conditions = {
 	nesnd_settlement_race_is_active = yes
 	nesnd_settlement_race_participants_exist = yes
 	c:HUS ?= { NOT = { has_war_with = c:USA } }
-	nesnd_america_tension < 50
+	c:HUS ?= { "relations(c:USA)" > relations_threshold:cold }
 }
 
 nesnd_settlement_race_boundary_live = {

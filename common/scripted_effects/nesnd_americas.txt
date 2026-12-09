@@ -2,7 +2,7 @@
 
 # ==== 北美：nesnd_north_america ====
 # 北美往来与新大陆之争、加拿大的疆界（美洲第 12 批，设计稿四.5、四.10.6–10.7）。
-# 紧张度一律经第 1 批 nesnd_america_change_tension（东洲对美国一个方向）读写。
+# 两国之间只用原版外交三项：关系经 nesnd_america_change_relations 改写，判定读关系、恶名与 AI 态度（作者 2026-12-09）。
 
 # ---------- 北美睦邻 ----------
 
@@ -20,40 +20,16 @@ nesnd_america_good_neighbour_open = {
 	set_global_variable = { name = nesnd_america_good_neighbour_score value = 30 }
 }
 
-# 每月：紧张度的推动（设计稿四.5「紧张度」），睦邻条，读入别处记下的 pending，再给两国各掷一次事件。
+# 每月：睦邻条按两国关系、恶名与 AI 态度升降（作者 2026-12-09 改用原版外交三项），读入别处记下的 pending，再给两国各掷一次事件。
 nesnd_america_good_neighbour_monthly = {
 	if = {
 		limit = { nesnd_america_pair_exists = yes }
 		if = {
-			limit = { c:HUS = { "relations(c:USA)" <= relations_threshold:poor } }
-			nesnd_america_change_tension = { AMOUNT = 0.5 }
-		}
-		else_if = {
-			limit = { nesnd_america_relations_at_least = { VALUE = relations_threshold:cordial } }
-			nesnd_america_change_tension = { AMOUNT = -0.3 }
-		}
-		if = {
-			limit = { c:USA = { any_scope_state = { has_claim_by = c:HUS } } }
-			nesnd_america_change_tension = { AMOUNT = 0.3 }
-		}
-		if = {
-			limit = { c:HUS = { any_scope_state = { has_claim_by = c:USA } } }
-			nesnd_america_change_tension = { AMOUNT = 0.3 }
-		}
-		if = {
-			limit = { nesnd_america_pair_at_war = yes }
-			nesnd_america_change_tension = { AMOUNT = 2 }
-		}
-
-		if = {
-			limit = {
-				nesnd_america_tension < 25
-				nesnd_america_relations_at_least = { VALUE = relations_threshold:cordial }
-			}
+			limit = { nesnd_america_pair_amicable = yes }
 			nesnd_america_good_neighbour_shift = { AMOUNT = 1 }
 		}
 		else_if = {
-			limit = { nesnd_america_tension >= 50 }
+			limit = { nesnd_america_pair_hostile = yes }
 			nesnd_america_good_neighbour_shift = { AMOUNT = -1 }
 		}
 	}
@@ -73,12 +49,12 @@ nesnd_america_good_neighbour_monthly = {
 	}
 }
 
-# 每国每月 1/12（设计稿第五节）。紧张度低于 25 发修好事件，50 以上发争执事件，其间不发。作用域：东洲或美国。
+# 每国每月 1/12（设计稿第五节）。两国和睦（同睦邻 +1 的条件）发修好事件，交恶（同睦邻 −1 的条件）发争执事件，其间不发。作用域：东洲或美国。
 nesnd_america_good_neighbour_roll = {
 	random_list = {
 		1 = {
 			if = {
-				limit = { nesnd_america_tension < 25 }
+				limit = { nesnd_america_pair_amicable = yes }
 				random_list = {
 					1 = { trigger_event = { id = nesnd_north_america.1 popup = yes } }
 					1 = { trigger_event = { id = nesnd_north_america.2 popup = yes } }
@@ -86,7 +62,7 @@ nesnd_america_good_neighbour_roll = {
 				}
 			}
 			else_if = {
-				limit = { nesnd_america_tension >= 50 }
+				limit = { nesnd_america_pair_hostile = yes }
 				random_list = {
 					1 = { trigger_event = { id = nesnd_north_america.4 popup = yes } }
 					1 = { trigger_event = { id = nesnd_north_america.5 popup = yes } }
@@ -159,7 +135,7 @@ nesnd_america_good_neighbour_fail = {
 			state_region = { add_claim = c:USA }
 		}
 	}
-	nesnd_america_change_tension = { AMOUNT = 20 }
+	nesnd_america_change_relations = { AMOUNT = -20 }
 	c:HUS = { nesnd_settlement_race_record_contest_result = { AMOUNT = 5 } }
 	c:USA = { nesnd_settlement_race_record_contest_result = { AMOUNT = 5 } }
 	set_global_variable = nesnd_america_good_neighbour_failed
@@ -175,14 +151,12 @@ nesnd_america_withdraw_claims = {
 		}
 	}
 	change_relations = { country = $PARTNER$ value = 15 }
-	nesnd_america_change_tension = { AMOUNT = -10 }
 	nesnd_america_good_neighbour_shift = { AMOUNT = 10 }
 	set_variable = { name = nesnd_america_withdraw_cooldown months = 24 }
 }
 
 nesnd_america_border_talks = {
 	change_relations = { country = $PARTNER$ value = 10 }
-	nesnd_america_change_tension = { AMOUNT = -5 }
 	set_variable = { name = nesnd_america_talks_cooldown months = 12 }
 }
 
@@ -197,7 +171,7 @@ nesnd_america_press_claim = {
 			state_region = { add_claim = root }
 		}
 	}
-	nesnd_america_change_tension = { AMOUNT = 5 }
+	nesnd_america_change_relations = { AMOUNT = -5 }
 }
 
 # ---------- 北美石油战争 ----------
@@ -256,7 +230,7 @@ nesnd_oil_war_intervene = {
 		set_global_variable = nesnd_oil_war_running
 		set_global_variable = { name = nesnd_oil_war_score value = 0 }
 		nesnd_oil_war_record_regions = yes
-		nesnd_america_change_tension = { AMOUNT = 25 }
+		nesnd_america_change_relations = { AMOUNT = -25 }
 		add_contextless_journal_entry = nesnd_america_oil_war
 	}
 }
@@ -348,7 +322,7 @@ nesnd_oil_war_omaha_try_resolve = {
 			c:USA = { trigger_event = { id = nesnd_north_america.12 popup = yes } }
 		}
 		else = {
-			nesnd_america_change_tension = { AMOUNT = 10 }
+			nesnd_america_change_relations = { AMOUNT = -10 }
 			c:HUS ?= { trigger_event = { id = nesnd_north_america.13 popup = yes } }
 			c:USA ?= { trigger_event = { id = nesnd_north_america.13 popup = yes } }
 		}
@@ -373,7 +347,7 @@ nesnd_oil_war_omaha_peace = {
 		}
 		create_bidirectional_truce = { country = c:USA months = 240 }
 	}
-	nesnd_america_change_tension = { AMOUNT = -20 }
+	nesnd_america_change_relations = { AMOUNT = 20 }
 	if = {
 		limit = { nesnd_america_good_neighbour_running = yes }
 		nesnd_america_good_neighbour_shift = { AMOUNT = 20 }
@@ -810,7 +784,7 @@ nesnd_settlement_race_accept_boundary = {
 	c:HUS = {
 		create_bidirectional_truce = { country = c:USA months = 120 }
 	}
-	nesnd_america_change_tension = { AMOUNT = -15 }
+	nesnd_america_change_relations = { AMOUNT = 15 }
 	# Batch 12 owns the active flag and applies this pending credit once.
 	if = {
 		limit = { has_global_variable = nesnd_america_good_neighbour_active }
