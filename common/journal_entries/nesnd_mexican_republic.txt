@@ -362,3 +362,135 @@ nesnd_mex_descendant_equality = {
 		}
 	}
 }
+
+# 君主派的复辟运动（作者 2026-12-09）。开局已有立宪君主派运动；写法照原版 06_spanish_anarchism.txt：
+# 运动支持度到 5% 开日志，连续 60 个月压到 5% 以下算共和国压服，运动起兵则交给「君主派之乱」。
+nesnd_mex_restoration_movement = {
+	group = je_group_nesnd_society_people
+	icon = "gfx/interface/icons/ideology_icons/royalist.dds"
+	activation_description = { always = yes }
+	can_revolution_inherit = no
+	transferable = no
+	should_be_pinned_by_default_uninvolved_or_context = yes
+	weight = 100
+
+	is_shown_when_inactive = {
+		OR = { c:MEX ?= this was_formed_from = MEX }
+		nesnd_mex_crossborder_republic = yes
+		NOT = { has_variable = nesnd_mex_restoration_resolved }
+	}
+	possible = {
+		nesnd_mex_crossborder_republic = yes
+		any_political_movement = {
+			nesnd_mex_royalist_movement = yes
+			political_movement_support >= define:NPolitics|SUPPORT_RELEVANT_THRESHOLD
+		}
+	}
+
+	immediate = {
+		set_variable = { name = nesnd_mex_royalists_marginal_months value = 0 }
+	}
+
+	on_monthly_pulse = {
+		effect = {
+			if = {
+				limit = {
+					NOT = {
+						any_political_movement = {
+							nesnd_mex_royalist_movement = yes
+							political_movement_support >= define:NPolitics|SUPPORT_RELEVANT_THRESHOLD
+						}
+					}
+				}
+				change_variable = { name = nesnd_mex_royalists_marginal_months add = 1 }
+			}
+			else = {
+				set_variable = { name = nesnd_mex_royalists_marginal_months value = 0 }
+			}
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = { NOT = { OR = { c:MEX ?= this was_formed_from = MEX } } }
+		effect = { set_variable = nesnd_mex_restoration_resolved }
+	}
+
+	# 共和国压服君主派
+	outcome = {
+		header = nesnd_mex_restoration_suppressed_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_mex_restoration_suppressed_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_mex_restoration_marginal_tt
+				NOT = {
+					any_political_movement = {
+						nesnd_mex_royalist_movement = yes
+						political_movement_support >= define:NPolitics|SUPPORT_RELEVANT_THRESHOLD
+					}
+				}
+			}
+			custom_tooltip = {
+				text = nesnd_mex_restoration_marginal_5_years_tt
+				has_variable = nesnd_mex_royalists_marginal_months
+				var:nesnd_mex_royalists_marginal_months >= 60
+			}
+		}
+		effect = {
+			set_variable = nesnd_mex_restoration_resolved
+			add_loyalists = { culture = cu:nahua value = medium_radicals }
+		}
+	}
+
+	# 君主派起兵：内战由「君主派之乱」接手
+	outcome = {
+		header = nesnd_mex_restoration_uprising_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_mex_restoration_uprising_conclusion
+		trigger = {
+			OR = {
+				has_civil_war_from_movement_type = movement_type:movement_royalist_constitutional
+				has_civil_war_from_movement_type = movement_type:movement_royalist_absolutist
+			}
+		}
+		effect = {
+			set_variable = nesnd_mex_restoration_resolved
+			custom_tooltip = nesnd_mex_restoration_uprising_tt
+		}
+	}
+
+	# 依法改行君主制：蒙特苏马王族的继承人登位
+	outcome = {
+		header = nesnd_mex_restoration_crowned_header
+		effect_header = je_standard_on_completion_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_mex_restoration_crowned_conclusion
+		trigger = { has_law_or_variant = law_type:law_monarchy }
+		effect = {
+			set_variable = nesnd_mex_restoration_resolved
+			if = {
+				limit = { any_scope_character = { has_template = nesnd_a2_itzcoatl is_character_alive = yes } }
+				random_scope_character = {
+					limit = { has_template = nesnd_a2_itzcoatl is_character_alive = yes }
+					set_character_as_ruler = yes
+				}
+			}
+			else = { create_character = { template = nesnd_a2_itzcoatl } }
+		}
+	}
+
+	# 改成君主制以外的政体（例如委员会共和国）
+	outcome = {
+		flags = { hidden invalid_outcome }
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			nesnd_mex_crossborder_republic = no
+			NOT = { has_law_or_variant = law_type:law_monarchy }
+		}
+		effect = { set_variable = nesnd_mex_restoration_resolved }
+	}
+}
