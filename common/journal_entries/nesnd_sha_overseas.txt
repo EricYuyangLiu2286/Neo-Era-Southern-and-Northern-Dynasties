@@ -59,26 +59,55 @@ nesnd_sha_settlement = {
         set_variable = { name = nesnd_sha_capacity value = 5000 }
         set_variable = { name = nesnd_sha_recruit_level value = 1 }
         set_variable = { name = nesnd_sha_people value = 1 }
+        every_state_region_in_east_africa = {
+            limit = {
+                NOT = {
+                    any_scope_state = {
+                        OR = {
+                            has_claim_by = root
+                            AND = {
+                                owner ?= root
+                                is_split_state = no
+                            }
+                        }
+                    }
+                }
+            }
+            add_claim = root
+        }
         nesnd_sha_next_destination = yes
         add_modifier = { name = nesnd_sha_settlement_office }
     }
     on_weekly_pulse = {
         effect = {
             if = {
-                limit = { var:nesnd_sha_misses < 3 }
+                limit = { nesnd_sha_has_full_east_african_state = yes }
                 if = {
-                    limit = { var:nesnd_sha_sailing_level > 0 }
-                    add_treasury = { value = gdp multiply = -0.00025 multiply = var:nesnd_sha_sailing_level }
+                    limit = {
+                        OR = {
+                            NOT = { exists = var:nesnd_sha_destination }
+                            NOT = { var:nesnd_sha_destination ?= { nesnd_sha_valid_destination = yes } }
+                        }
+                    }
+                    nesnd_sha_next_destination = yes
                 }
                 if = {
-                    limit = { scope:journal_entry = { "scripted_bar_progress(nesnd_sha_sailings)" >= 100 } }
-                    nesnd_sha_ship_migrants = yes
+                    limit = { var:nesnd_sha_misses < 3 }
+                    if = {
+                        limit = { var:nesnd_sha_sailing_level > 0 }
+                        add_treasury = { value = gdp multiply = -0.00025 multiply = var:nesnd_sha_sailing_level }
+                    }
+                    if = {
+                        limit = { scope:journal_entry = { "scripted_bar_progress(nesnd_sha_sailings)" >= 100 } }
+                        nesnd_sha_ship_migrants = yes
+                    }
                 }
             }
         }
     }
     status_desc = {
         first_valid = {
+            triggered_desc = { trigger = { nesnd_sha_has_full_east_african_state = no } desc = nesnd_sha_settlement_need_state }
             triggered_desc = { trigger = { var:nesnd_sha_misses >= 3 } desc = nesnd_sha_settlement_paused }
             desc = nesnd_sha_settlement_status
         }
