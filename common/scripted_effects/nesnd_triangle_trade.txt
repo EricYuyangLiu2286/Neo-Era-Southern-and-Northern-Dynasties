@@ -44,6 +44,7 @@ nesnd_triangle_clear_mode = {
 }
 
 # AI 每年比较买卖意愿。方向未变或未通过转向抽签时保留原选择。
+# HOLD = yes（北洋）：AI 改选后两年内不再改（nesnd_<KEY>_trade_ai_hold）。须停的 AI 不选，月结时已暂停。
 nesnd_triangle_ai = {
 	nesnd_triangle_seed_old_lists = {
 		KEY = $KEY$
@@ -58,6 +59,8 @@ nesnd_triangle_ai = {
 			NOT = {
 				has_modifier = nesnd_$KEY$_trade_mode_lock
 			}
+			NOT = { has_variable = nesnd_$KEY$_trade_ai_hold }
+			nesnd_$KEY$_triangle_ai_must_pause = no
 		}
 		set_local_variable = {
 			name = nesnd_ta_buy
@@ -102,6 +105,7 @@ nesnd_triangle_ai = {
 						KEY = $KEY$
 						MODE = buying
 					}
+					nesnd_triangle_ai_hold = { KEY = $KEY$ HOLD = $HOLD$ }
 				}
 			}
 		}
@@ -121,14 +125,45 @@ nesnd_triangle_ai = {
 						KEY = $KEY$
 						MODE = selling
 					}
+					nesnd_triangle_ai_hold = { KEY = $KEY$ HOLD = $HOLD$ }
 				}
 			}
 		}
-		else = {
+		else_if = {
+			limit = {
+				OR = {
+					has_variable = nesnd_$KEY$_trade_buying
+					has_variable = nesnd_$KEY$_trade_selling
+				}
+			}
 			nesnd_triangle_clear_mode = {
 				KEY = $KEY$
 			}
+			nesnd_triangle_ai_hold = { KEY = $KEY$ HOLD = $HOLD$ }
 		}
+	}
+}
+
+nesnd_triangle_ai_hold = {
+	if = {
+		limit = { always = $HOLD$ }
+		set_variable = { name = nesnd_$KEY$_trade_ai_hold days = 730 }
+	}
+}
+
+# 月结：须停的 AI 一律暂停（北洋：制定废奴法律、内战、革命、1871 年起）。
+nesnd_triangle_ai_force_pause = {
+	every_in_global_list = {
+		variable = nesnd_$KEY$_trade_members
+		limit = {
+			is_ai = yes
+			OR = {
+				has_variable = nesnd_$KEY$_trade_buying
+				has_variable = nesnd_$KEY$_trade_selling
+			}
+			nesnd_$KEY$_triangle_ai_must_pause = yes
+		}
+		nesnd_triangle_clear_mode = { KEY = $KEY$ }
 	}
 }
 
@@ -1152,6 +1187,7 @@ nesnd_triangle_settle = {
 
 nesnd_triangle_month = {
 	nesnd_triangle_mark = { KEY = $KEY$ }
+	nesnd_triangle_ai_force_pause = { KEY = $KEY$ }
 	every_scope_je_involved = {
 		limit = { NOT = { has_variable = nesnd_$KEY$_trade_participant } }
 		scope:journal_entry = { remove_involved_country = prev }
@@ -1173,7 +1209,7 @@ nesnd_triangle_month = {
 		if = {
 			limit = { NOT = { has_global_variable = nesnd_$KEY$_trade_ai_seeded } }
 			set_global_variable = nesnd_$KEY$_trade_ai_seeded
-			nesnd_triangle_ai = { KEY = $KEY$ }
+			nesnd_triangle_ai = { KEY = $KEY$ HOLD = $HOLD$ }
 		}
 		nesnd_$KEY$_triangle_update_orders = yes
 	}
