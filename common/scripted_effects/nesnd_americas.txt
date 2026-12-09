@@ -1846,9 +1846,14 @@ nesnd_khanate_adopt_existing_play = {
 }
 
 # 8.3 原住民迁徙 ---------------------------------------------------------------
-# One batch, written like the Yin diaspora (nesnd_diaspora.txt:47-130), country scope (East Continent or USA).
-nesnd_native_migration_batch = {
-	save_temporary_scope_as = nesnd_migration_country
+# 下一批的人口与目的州在满额前选好、存进本国变量，日志 status 照三角贸易的订单那样显示（作者 2026-12-09）。
+# 国家作用域（东洲或美国）。调用前先 save_temporary_scope_as = nesnd_migration_country。
+nesnd_native_migration_plan = {
+	remove_variable = nesnd_migration_next_pop
+	remove_variable = nesnd_migration_next_source
+	remove_variable = nesnd_migration_next_dest
+	remove_variable = nesnd_migration_next_culture
+	remove_variable = nesnd_migration_next_amount
 	random_scope_state = {
 		limit = { nesnd_native_migration_source_state = yes }
 		random_scope_pop = {
@@ -1879,22 +1884,61 @@ nesnd_native_migration_batch = {
 			exists = scope:nesnd_migration_pop
 			exists = scope:nesnd_migration_destination
 		}
-		scope:nesnd_migration_pop = {
+		set_variable = { name = nesnd_migration_next_pop value = scope:nesnd_migration_pop }
+		set_variable = { name = nesnd_migration_next_source value = scope:nesnd_migration_pop.state }
+		set_variable = { name = nesnd_migration_next_dest value = scope:nesnd_migration_destination }
+		set_variable = { name = nesnd_migration_next_culture value = scope:nesnd_migration_pop.culture }
+		set_variable = {
+			name = nesnd_migration_next_amount
+			value = { value = scope:nesnd_migration_pop.total_size multiply = 0.1 floor = yes max = 20000 }
+		}
+	}
+}
+
+# 每月和切换「就地安置」后：计划失效（人走了、州易主、目的地不再可去）就重选。
+nesnd_native_migration_refresh_plan = {
+	save_temporary_scope_as = nesnd_migration_country
+	if = {
+		limit = { nesnd_native_migration_plan_valid = no }
+		nesnd_native_migration_plan = yes
+	}
+	else = {
+		set_variable = {
+			name = nesnd_migration_next_amount
+			value = { value = var:nesnd_migration_next_pop.total_size multiply = 0.1 floor = yes max = 20000 }
+		}
+	}
+}
+
+# One batch, written like the Yin diaspora (nesnd_diaspora.txt:47-130), country scope (East Continent or USA).
+# 迁的是计划里那一批；迁完记下上一批，再选下一批。
+nesnd_native_migration_batch = {
+	nesnd_native_migration_refresh_plan = yes
+	if = {
+		limit = { nesnd_native_migration_plan_valid = yes }
+		var:nesnd_migration_next_dest = { save_temporary_scope_as = nesnd_migration_destination }
+		var:nesnd_migration_next_pop = {
 			set_local_variable = {
 				name = nesnd_migration_amount
 				value = { value = total_size multiply = 0.1 floor = yes max = 20000 }
 			}
 			if = {
 				limit = { local_var:nesnd_migration_amount < 1 }
+				set_local_variable = { name = nesnd_migration_amount value = total_size }
 				move_pop = scope:nesnd_migration_destination
 			}
 			else = {
 				move_partial_pop = { state = scope:nesnd_migration_destination population = local_var:nesnd_migration_amount }
 			}
 		}
+		set_variable = { name = nesnd_migration_last_amount value = local_var:nesnd_migration_amount }
+		set_variable = { name = nesnd_migration_last_source value = var:nesnd_migration_next_source }
+		set_variable = { name = nesnd_migration_last_dest value = var:nesnd_migration_next_dest }
+		set_variable = { name = nesnd_migration_last_culture value = var:nesnd_migration_next_culture }
 		scope:nesnd_migration_destination = { add_radicals_in_state = { value = 0.01 } }
 		nesnd_native_migration_claims = yes
 	}
+	nesnd_native_migration_plan = yes
 }
 
 # While Lakota or the khanate stands, it claims plains state regions where the target
@@ -1928,6 +1972,15 @@ nesnd_native_migration_claims = {
 
 nesnd_native_migration_close = {
 	set_variable = nesnd_native_migration_closed
+	remove_variable = nesnd_migration_next_pop
+	remove_variable = nesnd_migration_next_source
+	remove_variable = nesnd_migration_next_dest
+	remove_variable = nesnd_migration_next_culture
+	remove_variable = nesnd_migration_next_amount
+	remove_variable = nesnd_migration_last_amount
+	remove_variable = nesnd_migration_last_source
+	remove_variable = nesnd_migration_last_dest
+	remove_variable = nesnd_migration_last_culture
 	remove_variable = nesnd_native_migration_funded
 	remove_variable = nesnd_native_migration_local
 	if = {
