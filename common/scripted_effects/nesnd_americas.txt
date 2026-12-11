@@ -2787,24 +2787,29 @@ nesnd_feb_yearly = {
 			1 = { change_global_variable = { name = nesnd_feb_growth add = 0 } }
 			1 = { change_global_variable = { name = nesnd_feb_growth add = 0.15 } }
 		}
-		# 2. 总金额、本金与各国持股同乘 (1 + r)。
+		# 2. 分红：有增长才分，数目是持股比例 × 增长的数量，按核算前的持股算；与银行主人交战或互为宿敌的这年不分红。
+		every_country = {
+			limit = { has_variable = nesnd_feb_stake }
+			set_variable = { name = nesnd_feb_dividend_last value = 0 }
+			if = {
+				limit = {
+					global_var:nesnd_feb_growth > 0
+					var:nesnd_feb_stake > 0
+					nesnd_feb_not_hostile_to_owner = yes
+				}
+				set_variable = { name = nesnd_feb_dividend_last value = nesnd_feb_dividend_value }
+				add_treasury = nesnd_feb_dividend_value
+			}
+		}
+		# 3. 总金额、本金与各国持股同乘 (1 + r)。
 		change_global_variable = { name = nesnd_feb_total multiply = nesnd_feb_growth_factor }
 		change_global_variable = { name = nesnd_feb_capital multiply = nesnd_feb_growth_factor }
 		every_country = {
 			limit = { has_variable = nesnd_feb_stake }
 			change_variable = { name = nesnd_feb_stake multiply = nesnd_feb_growth_factor }
 		}
-		# 3. 重新记下今年的 GDP。
+		# 4. 重新记下今年的 GDP。
 		nesnd_feb_record_gdp = yes
-		# 4. 分红：持股的 0.5%；与银行主人交战或互为宿敌的这年不分红。
-		every_country = {
-			limit = {
-				has_variable = nesnd_feb_stake
-				var:nesnd_feb_stake > 0
-				nesnd_feb_not_hostile_to_owner = yes
-			}
-			add_treasury = nesnd_feb_dividend_value
-		}
 		# 5. 总金额不高于 0：资金归零。
 		if = {
 			limit = { global_var:nesnd_feb_total <= 0 }
@@ -2940,6 +2945,7 @@ nesnd_feb_collapse = {
 			}
 		}
 		remove_variable = nesnd_feb_stake
+		remove_variable = nesnd_feb_dividend_last
 		remove_variable = nesnd_feb_gdp_last
 		remove_variable = nesnd_feb_contacted
 	}
