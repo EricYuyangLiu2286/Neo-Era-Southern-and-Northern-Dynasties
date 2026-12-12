@@ -39,27 +39,26 @@ nesnd_nwc_na_states_total = {
 	min = 1
 }
 
-# scope:nesnd_nwc_side 及其附属国拥有的北美州数占全部北美州数的比例。
+# 本国及其附属国拥有的北美州数占全部北美州数的比例。作用域：国家。
 nesnd_nwc_na_state_share = {
 	value = 0
-	every_state = {
-		limit = {
-			is_in_geographic_region = geographic_region_nesnd_north_america
-			owner ?= {
-				OR = {
-					this = scope:nesnd_nwc_side
-					is_subject_of = scope:nesnd_nwc_side
-				}
-			}
-		}
+	every_scope_state = {
+		limit = { is_in_geographic_region = geographic_region_nesnd_north_america }
 		add = 1
+	}
+	every_subject_or_below = {
+		every_scope_state = {
+			limit = { is_in_geographic_region = geographic_region_nesnd_north_america }
+			add = 1
+		}
 	}
 	divide = nesnd_nwc_na_states_total
 }
 
-# 与 scope:nesnd_nwc_side 结盟或是其附属的北美国家（不算新大陆之争的各方）。
+# 与本国结盟或是本国附属的北美国家数（不算新大陆之争的各方）。作用域：国家。
 nesnd_nwc_na_partners = {
 	value = 0
+	save_temporary_scope_as = nesnd_nwc_side
 	every_country = {
 		limit = {
 			capital ?= { is_in_geographic_region = geographic_region_nesnd_north_america }
@@ -72,6 +71,80 @@ nesnd_nwc_na_partners = {
 		}
 		add = 1
 	}
+}
+
+# 新大陆之争每月加分：五项分开写，进度条的逐项说明与每月结算（nesnd_nwc_score_side）读同一组数。不参争时为 0。作用域：国家。
+nesnd_nwc_points_states = {
+	value = 0
+	if = {
+		limit = { nesnd_nwc_in_contest = yes nesnd_nwc_na_state_share >= 0.333 }
+		value = 0.3
+	}
+	else_if = {
+		limit = { nesnd_nwc_in_contest = yes nesnd_nwc_na_state_share >= 0.2 }
+		value = 0.15
+	}
+}
+
+nesnd_nwc_points_gdp = {
+	value = 0
+	save_temporary_scope_as = nesnd_nwc_side
+	if = {
+		limit = {
+			nesnd_nwc_in_contest = yes
+			NOT = {
+				any_in_global_list = {
+					variable = nesnd_nwc_sides
+					NOT = { this = scope:nesnd_nwc_side }
+					gdp > scope:nesnd_nwc_side.gdp
+				}
+			}
+		}
+		value = 0.2
+	}
+}
+
+nesnd_nwc_points_army = {
+	value = 0
+	save_temporary_scope_as = nesnd_nwc_side
+	if = {
+		limit = {
+			nesnd_nwc_in_contest = yes
+			NOT = {
+				any_in_global_list = {
+					variable = nesnd_nwc_sides
+					NOT = { this = scope:nesnd_nwc_side }
+					army_power_projection > scope:nesnd_nwc_side.army_power_projection
+				}
+			}
+		}
+		value = 0.2
+	}
+}
+
+nesnd_nwc_points_oil = {
+	value = 0
+	if = {
+		limit = { nesnd_nwc_in_contest = yes leading_producer_of = g:oil }
+		value = 0.2
+	}
+}
+
+nesnd_nwc_points_partners = {
+	value = 0
+	if = {
+		limit = { nesnd_nwc_in_contest = yes }
+		value = nesnd_nwc_na_partners
+		multiply = 0.05
+	}
+}
+
+nesnd_nwc_monthly_points = {
+	value = nesnd_nwc_points_states
+	add = nesnd_nwc_points_gdp
+	add = nesnd_nwc_points_army
+	add = nesnd_nwc_points_oil
+	add = nesnd_nwc_points_partners
 }
 
 # 本国完整拥有的北美地域数（共 96 个）。附属国的不算，与成立国家界面一致。作用域：国家。
