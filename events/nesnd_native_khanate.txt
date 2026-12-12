@@ -6,31 +6,48 @@ nesnd_native_khanate.1 = {
 	trigger = { nesnd_is_current_khanate = yes }
 	immediate = {
 		add_journal_entry = { type = nesnd_khanate_survival }
-		# A new NKH faces both countries. Lakota faces the country whose pressure filled (8.1 table).
-		c:USA ?= {
-			if = {
-				limit = {
-					is_country_alive = yes
-					OR = {
-						root = { nesnd_is_lakota = no }
-						global_var:nesnd_khanate_origin_country ?= this
-					}
+		# A new NKH is independent and faces both countries.
+		if = {
+			limit = { nesnd_is_lakota = no }
+			c:USA ?= {
+				if = {
+					limit = { is_country_alive = yes }
+					save_temporary_scope_as = nesnd_khanate_faced
+					root = { nesnd_khanate_face_opponent = yes }
 				}
-				root = { set_variable = { name = nesnd_khanate_original_usa value = c:USA } }
-				nesnd_khanate_open_intervention = yes
+			}
+			c:HUS ?= {
+				if = {
+					limit = { nesnd_hus_original_country = yes }
+					save_temporary_scope_as = nesnd_khanate_faced
+					root = { nesnd_khanate_face_opponent = yes }
+				}
 			}
 		}
-		c:HUS ?= {
+		# Lakota faces the country whose pressure filled (8.1 table). As another power's subject it
+		# needs land to claim there; with none left it turns on its own overlord. With neither,
+		# no war opens and the monthly check voids the survival journal (作者 2026-12-12).
+		else = {
+			save_temporary_scope_as = nesnd_khanate_target
+			global_var:nesnd_khanate_origin_country ?= {
+				if = {
+					limit = {
+						is_country_alive = yes
+						nesnd_khanate_has_war_case = yes
+					}
+					save_temporary_scope_as = nesnd_khanate_faced
+				}
+			}
 			if = {
 				limit = {
-					nesnd_hus_original_country = yes
-					OR = {
-						root = { nesnd_is_lakota = no }
-						global_var:nesnd_khanate_origin_country ?= this
-					}
+					NOT = { exists = scope:nesnd_khanate_faced }
+					is_subject = yes
 				}
-				root = { set_variable = { name = nesnd_khanate_original_hus value = c:HUS } }
-				nesnd_khanate_open_intervention = yes
+				overlord = { save_temporary_scope_as = nesnd_khanate_faced }
+			}
+			if = {
+				limit = { exists = scope:nesnd_khanate_faced }
+				nesnd_khanate_face_opponent = yes
 			}
 		}
 		set_variable = nesnd_khanate_interventions_opened

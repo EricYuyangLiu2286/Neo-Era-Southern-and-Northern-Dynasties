@@ -1665,6 +1665,20 @@ nesnd_native_primary_cultures_only = {
 	}
 }
 
+# Khanate scope, with the opponent saved as scope:nesnd_khanate_faced.
+nesnd_khanate_face_opponent = {
+	if = {
+		limit = { scope:nesnd_khanate_faced = { nesnd_hus_original_country = yes } }
+		set_variable = { name = nesnd_khanate_original_hus value = scope:nesnd_khanate_faced }
+	}
+	else_if = {
+		limit = { scope:nesnd_khanate_faced = { nesnd_native_khanate_host_country = yes } }
+		set_variable = { name = nesnd_khanate_original_usa value = scope:nesnd_khanate_faced }
+	}
+	else = { set_variable = { name = nesnd_khanate_original_overlord value = scope:nesnd_khanate_faced } }
+	scope:nesnd_khanate_faced = { nesnd_khanate_open_intervention = yes }
+}
+
 nesnd_khanate_open_intervention = {
 	set_variable = nesnd_khanate_intervention_committed
 	set_variable = { name = nesnd_khanate_case value = global_var:nesnd_khanate_current_country }
@@ -1673,8 +1687,10 @@ nesnd_khanate_open_intervention = {
 }
 
 # Opponent scope (East Continent or the United States).
-# 8.1 table: against an independent khanate, or Lakota under another overlord, the opponent
-# opens the mutual-annexation play; when Lakota is this opponent's own subject, the opponent
+# 8.1 table: against an independent khanate the opponent opens the mutual-annexation play;
+# when the khanate has another overlord, it claims the opponent's states inside
+# nesnd_khanate_claim_state and asks only for those (as vanilla balkan_wars.12: one
+# return_state goal per claimed state); when Lakota is this opponent's own subject, the opponent
 # opens the play the way vanilla Austria answers Hungary (hungary_events.6 option a),
 # Lakota holding the independence goal.
 nesnd_khanate_start_war = {
@@ -1683,8 +1699,9 @@ nesnd_khanate_start_war = {
 	if = {
 		limit = {
 			exists = scope:nesnd_khanate_target
+			nesnd_khanate_has_war_case = yes
 			NOT = { has_war_with = scope:nesnd_khanate_target }
-			NOT = { any_diplomatic_play = { nesnd_khanate_play_type = yes initiator ?= scope:nesnd_khanate_dispatch_opponent target ?= scope:nesnd_khanate_target } }
+			NOT = { any_diplomatic_play = { nesnd_khanate_play_type = yes initiator ?= scope:nesnd_khanate_dispatch_opponent } }
 		}
 		end_truce = scope:nesnd_khanate_target
 		every_scope_treaty = {
@@ -1719,6 +1736,15 @@ nesnd_khanate_start_war = {
 				}
 			}
 		}
+		else_if = {
+			limit = { scope:nesnd_khanate_target = { is_subject = yes } }
+			create_diplomatic_play = {
+				name = nesnd_khanate_war
+				type = dp_nesnd_khanate_reclamation
+				target_country = scope:nesnd_khanate_target
+				war = yes
+			}
+		}
 		else = {
 			create_diplomatic_play = {
 				name = nesnd_khanate_war
@@ -1732,12 +1758,44 @@ nesnd_khanate_start_war = {
 		limit = {
 			nesnd_khanate_play_type = yes
 			initiator ?= scope:nesnd_khanate_dispatch_opponent
-			target ?= scope:nesnd_khanate_target
+		}
+		save_temporary_scope_as = nesnd_khanate_dispatched_play
+		if = {
+			limit = { is_diplomatic_play_type = dp_nesnd_khanate_reclamation }
+			scope:nesnd_khanate_dispatch_opponent = {
+				# return_state 只对持有方有宣称的州有效，先给宣称再加目标。
+				every_scope_state = {
+					limit = { nesnd_khanate_claim_state = yes }
+					state_region = { add_claim = scope:nesnd_khanate_target }
+				}
+				every_scope_state = {
+					limit = {
+						nesnd_khanate_claim_state = yes
+						has_claim_by = scope:nesnd_khanate_target
+					}
+					scope:nesnd_khanate_dispatched_play = {
+						add_war_goal = {
+							holder = scope:nesnd_khanate_target
+							type = return_state
+							target_state = prev
+							primary_demand = yes
+						}
+					}
+				}
+			}
 		}
 		add_diplomatic_play_war_support = { target = scope:nesnd_khanate_target value = 50 }
 		nesnd_khanate_record_play = yes
 	}
 	if = {
+		limit = {
+			NOT = { has_variable = nesnd_khanate_war_dispatched }
+			exists = scope:nesnd_khanate_target
+			nesnd_khanate_has_war_case = no
+		}
+		set_variable = { name = nesnd_khanate_war_outcome value = 4 }
+	}
+	else_if = {
 		limit = { NOT = { has_variable = nesnd_khanate_war_dispatched } }
 		if = {
 			limit = { NOT = { has_variable = nesnd_khanate_war_attempts } }
@@ -1753,7 +1811,7 @@ nesnd_khanate_start_war = {
 
 nesnd_khanate_record_play = {
 	save_temporary_scope_as = nesnd_khanate_current_play
-	target ?= { save_temporary_scope_as = nesnd_khanate_recorded_case }
+	global_var:nesnd_khanate_current_country ?= { save_temporary_scope_as = nesnd_khanate_recorded_case }
 	initiator ?= {
 		set_variable = nesnd_khanate_intervention_committed
 		set_variable = nesnd_khanate_war_dispatched
@@ -1811,6 +1869,7 @@ nesnd_khanate_check_survival = {
 				has_variable = nesnd_khanate_no_intervention
 				var:nesnd_khanate_original_hus ?= { is_country_alive = yes NOT = { has_variable = nesnd_khanate_war_outcome } }
 				var:nesnd_khanate_original_usa ?= { is_country_alive = yes NOT = { has_variable = nesnd_khanate_war_outcome } }
+				var:nesnd_khanate_original_overlord ?= { is_country_alive = yes NOT = { has_variable = nesnd_khanate_war_outcome } }
 			}
 		}
 		if = {
@@ -1818,6 +1877,7 @@ nesnd_khanate_check_survival = {
 				OR = {
 					var:nesnd_khanate_original_hus ?= { has_variable = nesnd_khanate_war_outcome var:nesnd_khanate_war_outcome = 3 }
 					var:nesnd_khanate_original_usa ?= { has_variable = nesnd_khanate_war_outcome var:nesnd_khanate_war_outcome = 3 }
+					var:nesnd_khanate_original_overlord ?= { has_variable = nesnd_khanate_war_outcome var:nesnd_khanate_war_outcome = 3 }
 					has_variable = nesnd_khanate_overcame_opponent
 				}
 			}
@@ -1840,7 +1900,7 @@ nesnd_khanate_check_survival = {
 nesnd_khanate_conclude_play = {
 	if = {
 		limit = {
-			target ?= { NOT = { is_country_alive = yes } }
+			NOT = { global_var:nesnd_khanate_current_country ?= { is_country_alive = yes } }
 			has_global_variable = nesnd_khanate_center_province
 			global_var:nesnd_khanate_center_province.owner ?= scope:nesnd_khanate_ending_opponent
 			initiator ?= {
@@ -1853,14 +1913,14 @@ nesnd_khanate_conclude_play = {
 	}
 	else_if = {
 		limit = {
-			target ?= { nesnd_is_current_khanate = yes is_country_alive = yes }
+			global_var:nesnd_khanate_current_country ?= { is_country_alive = yes }
 			initiator ?= {
 				NOT = { is_country_alive = yes }
 				has_variable = nesnd_khanate_opponent_seat
 				var:nesnd_khanate_opponent_seat ?= { any_scope_state = { owner = { nesnd_is_current_khanate = yes } } }
 			}
 		}
-		target ?= { set_variable = nesnd_khanate_overcame_opponent }
+		global_var:nesnd_khanate_current_country ?= { set_variable = nesnd_khanate_overcame_opponent }
 	}
 	initiator ?= { trigger_event = { id = nesnd_native_khanate.90 days = 1 } }
 }
@@ -1871,7 +1931,7 @@ nesnd_khanate_record_annexation = {
 			scope:target ?= global_var:nesnd_khanate_current_country
 			scope:actor ?= {
 				is_country_alive = yes
-				OR = { c:USA ?= this was_formed_from = USA nesnd_hus_original_country = yes }
+				has_variable = nesnd_khanate_case
 				NOT = { has_variable = nesnd_khanate_war_outcome }
 				NOT = { has_global_variable = nesnd_khanate_failed }
 			}
@@ -1890,7 +1950,6 @@ nesnd_khanate_adopt_existing_play = {
 	every_diplomatic_play = {
 		limit = {
 			nesnd_khanate_play_type = yes
-			target ?= global_var:nesnd_khanate_current_country
 			initiator ?= {
 				OR = { c:USA ?= this was_formed_from = USA nesnd_hus_original_country = yes }
 				NOT = { has_variable = nesnd_khanate_war_dispatched }
