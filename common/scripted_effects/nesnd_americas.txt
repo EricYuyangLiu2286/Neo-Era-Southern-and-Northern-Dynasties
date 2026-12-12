@@ -1,7 +1,7 @@
 ﻿# 美洲项目（2026-12-07 起）的脚本效果，照原版同一文件夹按内容包归一个文件；各段标原主题。
 
 # ==== 北美：nesnd_north_america ====
-# 北美往来与新大陆之争、加拿大的疆界（美洲第 12 批，设计稿四.5、四.10.6–10.7）。
+# 北美往来与北美的统一、加拿大的疆界（美洲第 12 批，设计稿四.5、四.10.6–10.7）。
 # 两国之间只用原版外交三项：关系经 nesnd_america_change_relations 改写，判定读关系、恶名与 AI 态度（作者 2026-12-09）。
 
 # ---------- 北美睦邻 ----------
@@ -136,8 +136,6 @@ nesnd_america_good_neighbour_fail = {
 		}
 	}
 	nesnd_america_change_relations = { AMOUNT = -50 }
-	c:HUS = { nesnd_settlement_race_record_contest_result = { AMOUNT = 5 } }
-	c:USA = { nesnd_settlement_race_record_contest_result = { AMOUNT = 5 } }
 	set_global_variable = nesnd_america_good_neighbour_failed
 	nesnd_america_good_neighbour_close = yes
 }
@@ -354,237 +352,6 @@ nesnd_oil_war_omaha_peace = {
 	}
 }
 
-# ---------- 新大陆之争 ----------
-
-nesnd_nwc_open_contest = {
-	set_global_variable = nesnd_nwc_open
-	nesnd_nwc_update_sides = yes
-	nesnd_nwc_collect_credits = yes
-	nesnd_nwc_check_sole_power = yes
-}
-
-# 准霸主：合格列强中控制北美地域最多的。现任仍合格时，别国地域严格更多才换人，换人后条归零。反对方：其余在北美有地域的独立列强。
-nesnd_nwc_update_sides = {
-	if = {
-		limit = { NOT = { global_var:nesnd_nwc_front_runner ?= { nesnd_nwc_qualified = yes } } }
-		remove_global_variable = nesnd_nwc_front_runner
-	}
-	ordered_country = {
-		limit = { nesnd_nwc_qualified = yes }
-		order_by = nesnd_nwc_power_regions
-		max = 1
-		check_range_bounds = no
-		if = {
-			limit = {
-				OR = {
-					NOT = { has_global_variable = nesnd_nwc_front_runner }
-					nesnd_nwc_power_regions > nesnd_nwc_front_regions
-				}
-			}
-			set_global_variable = { name = nesnd_nwc_front_runner value = this }
-			scope:journal_entry ?= { set_bar_progress = { name = nesnd_nwc_bar value = 0 } }
-		}
-	}
-	clear_global_variable_list = nesnd_nwc_opponents
-	every_country = {
-		limit = {
-			nesnd_nwc_has_foothold = yes
-			NOT = { global_var:nesnd_nwc_front_runner ?= this }
-		}
-		add_to_global_variable_list = { name = nesnd_nwc_opponents target = this }
-	}
-}
-
-# 首都在北美的列强只有准霸主一个，并且它直辖 48 个北美地域（96 个的一半）：直接判它胜（作者 2026-12-12）。
-nesnd_nwc_check_sole_power = {
-	if = {
-		limit = {
-			NOT = { has_global_variable = nesnd_nwc_winner }
-			global_var:nesnd_nwc_front_runner ?= {
-				nesnd_nwc_american_power = yes
-				nesnd_nwc_na_regions_owned >= 48
-			}
-			any_country = {
-				count = 1
-				nesnd_nwc_american_power = yes
-			}
-		}
-		set_global_variable = { name = nesnd_nwc_winner value = global_var:nesnd_nwc_front_runner }
-	}
-}
-
-# 各国在别的日志里积累的进展，读入一次就清掉或记下已读：准霸主的推向右侧，反对方的推向左侧，不在争局里的国家先留着。
-nesnd_nwc_collect_credits = {
-	set_global_variable = { name = nesnd_nwc_shift value = 0 }
-	global_var:nesnd_nwc_front_runner ?= { nesnd_nwc_take_credits = { SIGN = 1 } }
-	every_in_global_list = {
-		variable = nesnd_nwc_opponents
-		nesnd_nwc_take_credits = { SIGN = -1 }
-	}
-	scope:journal_entry ?= { add_progress = { name = nesnd_nwc_bar value = global_var:nesnd_nwc_shift } }
-	remove_global_variable = nesnd_nwc_shift
-}
-
-# 作用域：国家。
-nesnd_nwc_take_credits = {
-	if = {
-		limit = { has_variable = nesnd_america_contest_start_bonus }
-		change_global_variable = { name = nesnd_nwc_shift add = { value = var:nesnd_america_contest_start_bonus multiply = $SIGN$ } }
-		remove_variable = nesnd_america_contest_start_bonus
-	}
-	if = {
-		limit = { has_variable = nesnd_british_na_progress_credit }
-		change_global_variable = { name = nesnd_nwc_shift add = { value = var:nesnd_british_na_progress_credit multiply = $SIGN$ } }
-		remove_variable = nesnd_british_na_progress_credit
-	}
-	if = {
-		limit = { has_variable = nesnd_hus_west_victory NOT = { has_global_variable = nesnd_nwc_credit_west } }
-		change_global_variable = { name = nesnd_nwc_shift add = { value = 10 multiply = $SIGN$ } }
-		set_global_variable = nesnd_nwc_credit_west
-	}
-	if = {
-		limit = { has_variable = nesnd_hus_economic_miracle_done NOT = { has_global_variable = nesnd_nwc_credit_miracle } }
-		change_global_variable = { name = nesnd_nwc_shift add = { value = 10 multiply = $SIGN$ } }
-		set_global_variable = nesnd_nwc_credit_miracle
-	}
-	if = {
-		limit = { has_variable = nesnd_hus_manufacturing_done NOT = { has_global_variable = nesnd_nwc_credit_manufacturing } }
-		change_global_variable = { name = nesnd_nwc_shift add = { value = 10 multiply = $SIGN$ } }
-		set_global_variable = nesnd_nwc_credit_manufacturing
-	}
-	if = {
-		limit = { has_variable = nesnd_usa_continental_completed NOT = { has_global_variable = nesnd_nwc_credit_continental } }
-		change_global_variable = { name = nesnd_nwc_shift add = { value = 10 multiply = $SIGN$ } }
-		set_global_variable = nesnd_nwc_credit_continental
-	}
-}
-
-# 条的每月增减由 nesnd_nwc_bar 的 monthly_progress 先算，随后这里重排双方。
-nesnd_nwc_monthly = {
-	nesnd_nwc_update_sides = yes
-	nesnd_nwc_collect_credits = yes
-	nesnd_nwc_check_sole_power = yes
-}
-
-# 英国一方的一次性加分（加拿大成立）：记在英国名下，新大陆之争每月读入。
-nesnd_nwc_brit_progress = {
-	if = {
-		limit = { exists = c:GBR }
-		c:GBR = { nesnd_british_na_add_credit = { AMOUNT = $AMOUNT$ } }
-	}
-	else = {
-		c:CAN ?= { nesnd_british_na_add_credit = { AMOUNT = $AMOUNT$ } }
-	}
-}
-
-# 胜者成为北美联邦的统一候选者（nesnd_na_unification_candidate），要不要发起统一博弈由它自己定（作者 2026-12-12，照原版）。首都不在美洲的胜者（如英国）交给它首都在北美、拥有北美地域最多的附属国，没有这样的附属国就归自己。
-# 用 scope:nesnd_nwc_victor。
-nesnd_nwc_open_unification = {
-	scope:nesnd_nwc_victor = {
-		save_scope_as = nesnd_nwc_unifier
-		if = {
-			limit = { NOT = { capital ?= { is_in_geographic_region = geographic_region_americas } } }
-			ordered_direct_subject = {
-				limit = { capital ?= { is_in_geographic_region = geographic_region_nesnd_north_america } }
-				order_by = nesnd_nwc_na_regions_owned
-				max = 1
-				check_range_bounds = no
-				save_scope_as = nesnd_nwc_unifier
-				set_variable = nesnd_na_unification_heir
-			}
-		}
-	}
-	scope:nesnd_nwc_unifier ?= {
-		set_global_variable = { name = nesnd_nwc_unifier value = this }
-	}
-}
-
-# 条到 +100，或准霸主直接胜出。nesnd_nwc_winner 由 nesnd_nwc_close 清除，此后只看统一候选者。
-nesnd_nwc_conclude_winner = {
-	if = {
-		limit = { NOT = { has_global_variable = nesnd_nwc_winner } }
-		set_global_variable = { name = nesnd_nwc_winner value = global_var:nesnd_nwc_front_runner }
-	}
-	global_var:nesnd_nwc_winner ?= {
-		save_scope_as = nesnd_nwc_victor
-		add_modifier = { name = nesnd_nwc_hegemon years = 20 is_decaying = yes }
-	}
-	every_in_global_list = {
-		variable = nesnd_nwc_opponents
-		add_modifier = { name = nesnd_nwc_defensive years = 20 is_decaying = yes }
-	}
-	if = {
-		limit = { exists = scope:nesnd_nwc_victor }
-		nesnd_nwc_open_unification = yes
-	}
-	nesnd_nwc_close = yes
-}
-
-# 条到 −100：准霸主受挫。任一国还带着这两个修正时不再开争（作者 2026-12-12）。
-nesnd_nwc_conclude_suppressed = {
-	global_var:nesnd_nwc_front_runner ?= {
-		add_modifier = { name = nesnd_nwc_suppressed_unifier years = 10 }
-	}
-	every_in_global_list = {
-		variable = nesnd_nwc_opponents
-		add_modifier = { name = nesnd_nwc_crisis_averted years = 10 is_decaying = yes }
-	}
-	nesnd_nwc_close = yes
-}
-
-nesnd_nwc_conclude_merger = {
-	global_var:nesnd_nwc_winner ?= { save_scope_as = nesnd_nwc_victor }
-	if = {
-		limit = { exists = scope:nesnd_nwc_victor }
-		nesnd_nwc_open_unification = yes
-	}
-	nesnd_nwc_close = yes
-}
-
-nesnd_nwc_close = {
-	remove_global_variable = nesnd_nwc_open
-	remove_global_variable = nesnd_nwc_front_runner
-	remove_global_variable = nesnd_nwc_merger_pending
-	remove_global_variable = nesnd_nwc_winner
-	remove_global_variable = nesnd_nwc_merged
-	clear_global_variable_list = nesnd_nwc_opponents
-}
-
-# 清掉统一候选者留下的变量：候选者失格（灭亡、跌出列强、附属国脱离或宗主国跌出列强）时每月由 nesnd_north_america_monthly 调用，北美联邦成立时也调用（作者 2026-12-12）。
-nesnd_na_clear_unifier = {
-	global_var:nesnd_nwc_unifier ?= {
-		if = {
-			limit = { has_variable = nesnd_na_unification_heir }
-			remove_variable = nesnd_na_unification_heir
-		}
-	}
-	remove_global_variable = nesnd_nwc_unifier
-}
-
-# 和解合并：控制北美地域多的一方吞并另一方，并把对方的主体文化加为本国主体文化（相同时东洲为主）。
-nesnd_nwc_merge = {
-	if = {
-		limit = { nesnd_nwc_merger_conditions = yes }
-		if = {
-			limit = { c:HUS = { nesnd_nwc_power_regions >= c:USA.nesnd_nwc_power_regions } }
-			c:HUS = { save_scope_as = nesnd_nwc_victor }
-			c:USA = { save_scope_as = nesnd_nwc_absorbed }
-		}
-		else = {
-			c:USA = { save_scope_as = nesnd_nwc_victor }
-			c:HUS = { save_scope_as = nesnd_nwc_absorbed }
-		}
-		scope:nesnd_nwc_absorbed = {
-			every_primary_culture = {
-				scope:nesnd_nwc_victor = { add_primary_culture = prev }
-			}
-		}
-		scope:nesnd_nwc_victor = { annex = scope:nesnd_nwc_absorbed }
-		set_global_variable = { name = nesnd_nwc_winner value = scope:nesnd_nwc_victor }
-		set_global_variable = nesnd_nwc_merged
-	}
-}
-
 # ---------- 加拿大的疆界 ----------
 
 # 开启时给宣称（设计稿四.10.6）：英国给它在加拿大联邦地区拥有州最多的附属国，独立的给自己。作用域：日志所属国。
@@ -593,7 +360,7 @@ nesnd_canada_borders_open = {
 		limit = { OR = { c:GBR ?= this was_formed_from = GBR } }
 		ordered_direct_subject = {
 			limit = { nesnd_gbr_na_subject = yes }
-			order_by = nesnd_nwc_canada_state_count
+			order_by = nesnd_canada_borders_state_count
 			max = 1
 			check_range_bounds = no
 			save_scope_as = nesnd_canada_borders_holder
@@ -645,14 +412,6 @@ nesnd_settlement_race_reward = {
 		multiplier = $SCALE$
 		is_decaying = yes
 	}
-}
-
-nesnd_settlement_race_record_contest_result = {
-	if = {
-		limit = { NOT = { has_variable = nesnd_america_contest_start_bonus } }
-		set_variable = { name = nesnd_america_contest_start_bonus value = 0 }
-	}
-	change_variable = { name = nesnd_america_contest_start_bonus add = $AMOUNT$ }
 }
 
 nesnd_settlement_race_close = {
