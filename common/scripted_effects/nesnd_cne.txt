@@ -1058,6 +1058,9 @@ nesnd_cne_republic_setup = {
         nesnd_rising_raise_conscripts = { NAME = nesnd_cne_republic_levy_army HQ = scope:nesnd_cne_new_republic.capital.region STATE = scope:nesnd_cne_new_republic.capital.state_region COUNT = 10 }
     }
     add_modifier = { name = nesnd_cne_republic_rising months = 36 is_decaying = yes }
+    # As vanilla Taiping: new battalions start unmanned, this fills the barracks.
+    # The caller has already transferred every reserved state.
+    every_scope_state = { add_modifier = { name = modifier_taiping_hiring_bonus months = 6 } }
     if = { limit = { NOT = { has_journal_entry = nesnd_cne_republic_journal } } add_journal_entry = { type = nesnd_cne_republic_journal } }
     trigger_event = { id = nesnd_cne_confidence.2 popup = yes }
 }
@@ -1230,10 +1233,8 @@ nesnd_rising_staff_army = {
             set_commander_rank = 2
             transfer_to_formation = scope:nesnd_rising_army
         }
-        scope:nesnd_rising_army = {
-            add_organization = 100
-            fully_mobilize_army = yes
-        }
+        scope:nesnd_rising_army = { add_organization = 100 }
+        nesnd_rising_queue_mobilization = { FORMATION = scope:nesnd_rising_army }
     }
     clear_saved_scope = nesnd_rising_army
     clear_saved_scope = nesnd_rising_general
@@ -1274,11 +1275,24 @@ nesnd_rising_raise_levies = {
         combat_unit = { type = unit_type:combat_unit_type_skirmish_infantry service_type = conscript state_region = $STATE$ count = $COUNT$ }
         save_scope_as = nesnd_rising_levy
     }
-    scope:nesnd_rising_levy ?= {
-        add_organization = 100
-        fully_mobilize_army = yes
+    if = {
+        limit = { exists = scope:nesnd_rising_levy }
+        scope:nesnd_rising_levy = { add_organization = 100 }
+        nesnd_rising_queue_mobilization = { FORMATION = scope:nesnd_rising_levy }
     }
     clear_saved_scope = nesnd_rising_levy
+}
+
+# Rising country scope. A new formation has no soldiers until its barracks train them, and
+# fully_mobilize_army fails on it ("Scope formation cannot be mobilized"). nesnd_rising.10
+# checks weekly for six months and mobilises each listed army once a battalion has men.
+nesnd_rising_queue_mobilization = {
+    add_to_variable_list = { name = nesnd_rising_unmobilized target = $FORMATION$ }
+    if = {
+        limit = { NOT = { has_variable = nesnd_rising_mobilize_window } }
+        set_variable = { name = nesnd_rising_mobilize_window months = 6 }
+        trigger_event = { id = nesnd_rising.10 days = 7 }
+    }
 }
 
 
