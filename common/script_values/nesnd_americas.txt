@@ -3,148 +3,95 @@
 # ==== 北美：nesnd_north_america ====
 # 北美往来与新大陆之争、加拿大的疆界（美洲第 12 批）。
 
-# 新大陆之争：某一方当前的条值。作用域：国家。
-nesnd_nwc_side_score = {
+# 新大陆之争（作者 2026-12-12）：准霸主与反对方平均数相比。反对方名单 nesnd_nwc_opponents 至多几个列强，每月由 nesnd_nwc_update_sides 重排，这里只读名单。作用域任意。
+nesnd_nwc_opponent_count = {
 	value = 0
+	every_in_global_list = { variable = nesnd_nwc_opponents add = 1 }
+}
+
+nesnd_nwc_front_gdp = {
+	value = 0
+	global_var:nesnd_nwc_front_runner ?= { add = this.gdp }
+}
+nesnd_nwc_front_army = {
+	value = 0
+	global_var:nesnd_nwc_front_runner ?= { add = army_power_projection }
+}
+nesnd_nwc_front_navy = {
+	value = 0
+	global_var:nesnd_nwc_front_runner ?= { add = naval_power_projection }
+}
+nesnd_nwc_front_sol = {
+	value = 0
+	global_var:nesnd_nwc_front_runner ?= { add = average_sol }
+}
+nesnd_nwc_front_regions = {
+	value = 0
+	global_var:nesnd_nwc_front_runner ?= { add = nesnd_nwc_power_regions }
+}
+
+nesnd_nwc_rival_gdp = {
+	value = 0
+	every_in_global_list = { variable = nesnd_nwc_opponents add = this.gdp }
+	divide = { value = nesnd_nwc_opponent_count min = 1 }
+}
+nesnd_nwc_rival_army = {
+	value = 0
+	every_in_global_list = { variable = nesnd_nwc_opponents add = army_power_projection }
+	divide = { value = nesnd_nwc_opponent_count min = 1 }
+}
+nesnd_nwc_rival_navy = {
+	value = 0
+	every_in_global_list = { variable = nesnd_nwc_opponents add = naval_power_projection }
+	divide = { value = nesnd_nwc_opponent_count min = 1 }
+}
+nesnd_nwc_rival_sol = {
+	value = 0
+	every_in_global_list = { variable = nesnd_nwc_opponents add = average_sol }
+	divide = { value = nesnd_nwc_opponent_count min = 1 }
+}
+
+# 每月推动：(准霸主 − 反对方平均) ÷ 两者之和 × 2，±1 封顶。一方是另一方 3 倍即到顶，2 倍约 0.67，1.5 倍为 0.4。
+nesnd_nwc_gdp_push = {
+	value = nesnd_nwc_front_gdp
+	subtract = nesnd_nwc_rival_gdp
+	divide = { value = nesnd_nwc_front_gdp add = nesnd_nwc_rival_gdp min = 1 }
+	multiply = 2
+	min = -1
+	max = 1
+}
+nesnd_nwc_army_push = {
+	value = nesnd_nwc_front_army
+	subtract = nesnd_nwc_rival_army
+	divide = { value = nesnd_nwc_front_army add = nesnd_nwc_rival_army min = 1 }
+	multiply = 2
+	min = -1
+	max = 1
+}
+nesnd_nwc_navy_push = {
+	value = nesnd_nwc_front_navy
+	subtract = nesnd_nwc_rival_navy
+	divide = { value = nesnd_nwc_front_navy add = nesnd_nwc_rival_navy min = 1 }
+	multiply = 2
+	min = -1
+	max = 1
+}
+# 生活水平：每差 1 点 0.2，±1 封顶。
+nesnd_nwc_sol_push = {
+	value = nesnd_nwc_front_sol
+	subtract = nesnd_nwc_rival_sol
+	multiply = 0.2
+	min = -1
+	max = 1
+}
+
+# 列强控制的北美地域数：首都在美洲的只算自己，首都不在美洲的连同附属国（作者 2026-12-12）。作用域：国家。
+nesnd_nwc_power_regions = {
+	value = nesnd_nwc_na_regions_owned
 	if = {
-		limit = { OR = { c:HUS ?= this was_formed_from = HUS } has_global_variable = nesnd_nwc_hus_score }
-		value = global_var:nesnd_nwc_hus_score
+		limit = { NOT = { capital ?= { is_in_geographic_region = geographic_region_americas } } }
+		every_subject_or_below = { add = nesnd_nwc_na_regions_owned }
 	}
-	else_if = {
-		limit = { OR = { c:USA ?= this was_formed_from = USA } has_global_variable = nesnd_nwc_usa_score }
-		value = global_var:nesnd_nwc_usa_score
-	}
-	else_if = {
-		limit = { OR = { c:MEX ?= this was_formed_from = MEX } has_global_variable = nesnd_nwc_mex_score }
-		value = global_var:nesnd_nwc_mex_score
-	}
-	else_if = {
-		limit = { nesnd_is_lakota = yes has_global_variable = nesnd_nwc_lkt_score }
-		value = global_var:nesnd_nwc_lkt_score
-	}
-	else_if = {
-		limit = { global_var:nesnd_nwc_brit_holder ?= this has_global_variable = nesnd_nwc_brit_score }
-		value = global_var:nesnd_nwc_brit_score
-	}
-}
-
-# 北美（加拿大、大西洋沿岸、太平洋沿岸、大平原、中美洲五个战略区）的州数。作用域任意。
-# 脚本数值里不能用 every_state_in_<地区>、every_country_in_<地区>，结果恒为 0（原版 ip5_je_values.txt:1460 的注释；存档 1860-06-27 核对），改用 is_in_geographic_region 筛。
-nesnd_nwc_na_states_total = {
-	value = 0
-	every_state = {
-		limit = { is_in_geographic_region = geographic_region_nesnd_north_america }
-		add = 1
-	}
-	min = 1
-}
-
-# 本国及其附属国拥有的北美州数占全部北美州数的比例。作用域：国家。
-nesnd_nwc_na_state_share = {
-	value = 0
-	every_scope_state = {
-		limit = { is_in_geographic_region = geographic_region_nesnd_north_america }
-		add = 1
-	}
-	every_subject_or_below = {
-		every_scope_state = {
-			limit = { is_in_geographic_region = geographic_region_nesnd_north_america }
-			add = 1
-		}
-	}
-	divide = nesnd_nwc_na_states_total
-}
-
-# 与本国结盟或是本国附属的北美国家数（不算新大陆之争的各方）。作用域：国家。
-nesnd_nwc_na_partners = {
-	value = 0
-	save_temporary_scope_as = nesnd_nwc_side
-	every_country = {
-		limit = {
-			capital ?= { is_in_geographic_region = geographic_region_nesnd_north_america }
-			NOT = { this = scope:nesnd_nwc_side }
-			NOT = { is_target_in_global_variable_list = { name = nesnd_nwc_sides target = this } }
-			OR = {
-				is_subject_of = scope:nesnd_nwc_side
-				has_treaty_alliance_with = { TARGET = scope:nesnd_nwc_side }
-			}
-		}
-		add = 1
-	}
-}
-
-# 新大陆之争每月加分：五项分开写，进度条的逐项说明与每月结算（nesnd_nwc_score_side）读同一组数。不参争时为 0。作用域：国家。
-nesnd_nwc_points_states = {
-	value = 0
-	if = {
-		limit = { nesnd_nwc_in_contest = yes nesnd_nwc_na_state_share >= 0.333 }
-		value = 0.3
-	}
-	else_if = {
-		limit = { nesnd_nwc_in_contest = yes nesnd_nwc_na_state_share >= 0.2 }
-		value = 0.15
-	}
-}
-
-nesnd_nwc_points_gdp = {
-	value = 0
-	save_temporary_scope_as = nesnd_nwc_side
-	if = {
-		limit = {
-			nesnd_nwc_in_contest = yes
-			NOT = {
-				any_in_global_list = {
-					variable = nesnd_nwc_sides
-					NOT = { this = scope:nesnd_nwc_side }
-					gdp > scope:nesnd_nwc_side.gdp
-				}
-			}
-		}
-		value = 0.2
-	}
-}
-
-nesnd_nwc_points_army = {
-	value = 0
-	save_temporary_scope_as = nesnd_nwc_side
-	if = {
-		limit = {
-			nesnd_nwc_in_contest = yes
-			NOT = {
-				any_in_global_list = {
-					variable = nesnd_nwc_sides
-					NOT = { this = scope:nesnd_nwc_side }
-					army_power_projection > scope:nesnd_nwc_side.army_power_projection
-				}
-			}
-		}
-		value = 0.2
-	}
-}
-
-nesnd_nwc_points_oil = {
-	value = 0
-	if = {
-		limit = { nesnd_nwc_in_contest = yes leading_producer_of = g:oil }
-		value = 0.2
-	}
-}
-
-nesnd_nwc_points_partners = {
-	value = 0
-	if = {
-		limit = { nesnd_nwc_in_contest = yes }
-		value = nesnd_nwc_na_partners
-		multiply = 0.05
-	}
-}
-
-nesnd_nwc_monthly_points = {
-	value = nesnd_nwc_points_states
-	add = nesnd_nwc_points_gdp
-	add = nesnd_nwc_points_army
-	add = nesnd_nwc_points_oil
-	add = nesnd_nwc_points_partners
 }
 
 # 本国完整拥有的北美地域数（共 96 个）。附属国的不算，与成立国家界面一致。作用域：国家。

@@ -357,219 +357,118 @@ nesnd_oil_war_omaha_peace = {
 # ---------- 新大陆之争 ----------
 
 nesnd_nwc_open_contest = {
-	set_global_variable = nesnd_nwc_started
 	set_global_variable = nesnd_nwc_open
-	set_global_variable = { name = nesnd_nwc_hus_score value = 0 }
-	set_global_variable = { name = nesnd_nwc_usa_score value = 0 }
-	set_global_variable = { name = nesnd_nwc_brit_score value = 0 }
-	set_global_variable = { name = nesnd_nwc_mex_score value = 0 }
-	set_global_variable = { name = nesnd_nwc_lkt_score value = 0 }
-	set_global_variable = { name = nesnd_nwc_months value = 0 }
 	nesnd_nwc_update_sides = yes
 	nesnd_nwc_collect_credits = yes
-	nesnd_nwc_sync_bars = yes
 	nesnd_nwc_check_sole_power = yes
 }
 
-# 首都在北美的列强只有一个，并且它完整拥有 48 个北美地域（96 个的一半，与成立国家界面同一算法）：直接判它胜（作者 2026-12-12）。
+# 准霸主：合格列强中控制北美地域最多的。现任仍合格时，别国地域严格更多才换人，换人后条归零。反对方：其余在北美有地域的独立列强。
+nesnd_nwc_update_sides = {
+	if = {
+		limit = { NOT = { global_var:nesnd_nwc_front_runner ?= { nesnd_nwc_qualified = yes } } }
+		remove_global_variable = nesnd_nwc_front_runner
+	}
+	ordered_country = {
+		limit = { nesnd_nwc_qualified = yes }
+		order_by = nesnd_nwc_power_regions
+		max = 1
+		check_range_bounds = no
+		if = {
+			limit = {
+				OR = {
+					NOT = { has_global_variable = nesnd_nwc_front_runner }
+					nesnd_nwc_power_regions > nesnd_nwc_front_regions
+				}
+			}
+			set_global_variable = { name = nesnd_nwc_front_runner value = this }
+			scope:journal_entry ?= { set_bar_progress = { name = nesnd_nwc_bar value = 0 } }
+		}
+	}
+	clear_global_variable_list = nesnd_nwc_opponents
+	every_country = {
+		limit = {
+			nesnd_nwc_has_foothold = yes
+			NOT = { global_var:nesnd_nwc_front_runner ?= this }
+		}
+		add_to_global_variable_list = { name = nesnd_nwc_opponents target = this }
+	}
+}
+
+# 首都在北美的列强只有准霸主一个，并且它直辖 48 个北美地域（96 个的一半）：直接判它胜（作者 2026-12-12）。
 nesnd_nwc_check_sole_power = {
 	if = {
 		limit = {
 			NOT = { has_global_variable = nesnd_nwc_winner }
+			global_var:nesnd_nwc_front_runner ?= {
+				nesnd_nwc_american_power = yes
+				nesnd_nwc_na_regions_owned >= 48
+			}
 			any_country = {
 				count = 1
 				nesnd_nwc_american_power = yes
 			}
 		}
-		random_country = {
-			limit = {
-				nesnd_nwc_american_power = yes
-				nesnd_nwc_na_regions_owned >= 48
-			}
-			set_global_variable = { name = nesnd_nwc_winner value = this }
-		}
+		set_global_variable = { name = nesnd_nwc_winner value = global_var:nesnd_nwc_front_runner }
 	}
 }
 
-# 英国一方的持条者：英国在加拿大联邦地区有附属国时是英国，否则是本地区拥有州最多的独立国。
-nesnd_nwc_update_brit_holder = {
-	remove_global_variable = nesnd_nwc_brit_holder
-	if = {
-		limit = { c:GBR ?= { nesnd_gbr_na_identity = yes } }
-		set_global_variable = { name = nesnd_nwc_brit_holder value = c:GBR }
-	}
-	else = {
-		ordered_country = {
-			limit = { nesnd_nwc_canada_independent = yes }
-			order_by = nesnd_nwc_canada_state_count
-			max = 1
-			check_range_bounds = no
-			set_global_variable = { name = nesnd_nwc_brit_holder value = this }
-		}
-	}
-}
-
-# 当前合格的各方，放进全局列表 nesnd_nwc_sides。
-nesnd_nwc_update_sides = {
-	nesnd_nwc_update_brit_holder = yes
-	clear_global_variable_list = nesnd_nwc_sides
-	c:HUS ?= {
-		if = {
-			limit = { nesnd_nwc_side_eligible = yes }
-			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
-		}
-	}
-	c:USA ?= {
-		if = {
-			limit = { nesnd_nwc_side_eligible = yes }
-			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
-		}
-	}
-	c:MEX ?= {
-		if = {
-			limit = { nesnd_nwc_side_eligible = yes }
-			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
-		}
-	}
-	# 拉科塔是列强时加入。
-	c:LKT ?= {
-		if = {
-			limit = { nesnd_nwc_side_eligible = yes }
-			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
-		}
-	}
-	global_var:nesnd_nwc_brit_holder ?= {
-		if = {
-			limit = { nesnd_nwc_side_eligible = yes }
-			add_to_global_variable_list = { name = nesnd_nwc_sides target = this }
-		}
-	}
-}
-
-# 前批与英国各本留下的起点：读入一次就清掉或记下已读，不重复兑现。
+# 各国在别的日志里积累的进展，读入一次就清掉或记下已读：准霸主的推向右侧，反对方的推向左侧，不在争局里的国家先留着。
 nesnd_nwc_collect_credits = {
-	c:HUS ?= {
-		if = {
-			limit = { has_variable = nesnd_america_contest_start_bonus }
-			change_global_variable = { name = nesnd_nwc_hus_score add = var:nesnd_america_contest_start_bonus }
-			remove_variable = nesnd_america_contest_start_bonus
-		}
-		if = {
-			limit = { has_variable = nesnd_hus_west_victory NOT = { has_global_variable = nesnd_nwc_credit_west } }
-			change_global_variable = { name = nesnd_nwc_hus_score add = 10 }
-			set_global_variable = nesnd_nwc_credit_west
-		}
-		if = {
-			limit = { has_variable = nesnd_hus_economic_miracle_done NOT = { has_global_variable = nesnd_nwc_credit_miracle } }
-			change_global_variable = { name = nesnd_nwc_hus_score add = 10 }
-			set_global_variable = nesnd_nwc_credit_miracle
-		}
-		if = {
-			limit = { has_variable = nesnd_hus_manufacturing_done NOT = { has_global_variable = nesnd_nwc_credit_manufacturing } }
-			change_global_variable = { name = nesnd_nwc_hus_score add = 10 }
-			set_global_variable = nesnd_nwc_credit_manufacturing
-		}
+	set_global_variable = { name = nesnd_nwc_shift value = 0 }
+	global_var:nesnd_nwc_front_runner ?= { nesnd_nwc_take_credits = { SIGN = 1 } }
+	every_in_global_list = {
+		variable = nesnd_nwc_opponents
+		nesnd_nwc_take_credits = { SIGN = -1 }
 	}
-	c:USA ?= {
-		if = {
-			limit = { has_variable = nesnd_america_contest_start_bonus }
-			change_global_variable = { name = nesnd_nwc_usa_score add = var:nesnd_america_contest_start_bonus }
-			remove_variable = nesnd_america_contest_start_bonus
-		}
-		if = {
-			limit = { has_variable = nesnd_usa_continental_completed NOT = { has_global_variable = nesnd_nwc_credit_continental } }
-			change_global_variable = { name = nesnd_nwc_usa_score add = 10 }
-			set_global_variable = nesnd_nwc_credit_continental
-		}
-	}
-	c:GBR ?= {
-		if = {
-			limit = { has_variable = nesnd_british_na_progress_credit }
-			change_global_variable = { name = nesnd_nwc_brit_score add = var:nesnd_british_na_progress_credit }
-			remove_variable = nesnd_british_na_progress_credit
-		}
-	}
-	c:CAN ?= {
-		if = {
-			limit = { has_variable = nesnd_british_na_progress_credit }
-			change_global_variable = { name = nesnd_nwc_brit_score add = var:nesnd_british_na_progress_credit }
-			remove_variable = nesnd_british_na_progress_credit
-		}
-	}
-	clamp_global_variable = { name = nesnd_nwc_hus_score min = 0 max = 100 }
-	clamp_global_variable = { name = nesnd_nwc_usa_score min = 0 max = 100 }
-	clamp_global_variable = { name = nesnd_nwc_brit_score min = 0 max = 100 }
+	scope:journal_entry ?= { add_progress = { name = nesnd_nwc_bar value = global_var:nesnd_nwc_shift } }
+	remove_global_variable = nesnd_nwc_shift
 }
 
-# 一方的每月来源（设计稿四.5「每根条只算本方」）。作用域：该方国家；SCORE 是它的全局条值。
-nesnd_nwc_score_side = {
-	change_global_variable = { name = $SCORE$ add = nesnd_nwc_monthly_points }
-	clamp_global_variable = { name = $SCORE$ min = 0 max = 100 }
-}
-
-nesnd_nwc_sync_bars = {
-	scope:journal_entry ?= {
-		set_bar_progress = { name = nesnd_nwc_hus_bar value = global_var:nesnd_nwc_hus_score }
-		set_bar_progress = { name = nesnd_nwc_usa_bar value = global_var:nesnd_nwc_usa_score }
-		set_bar_progress = { name = nesnd_nwc_brit_bar value = global_var:nesnd_nwc_brit_score }
-		set_bar_progress = { name = nesnd_nwc_mex_bar value = global_var:nesnd_nwc_mex_score }
-		set_bar_progress = { name = nesnd_nwc_lkt_bar value = global_var:nesnd_nwc_lkt_score }
-	}
-}
-
-nesnd_nwc_monthly = {
-	# 第 13 批加的拉科塔条：本批之前已开争的存档没有这个变量，先补上。
+# 作用域：国家。
+nesnd_nwc_take_credits = {
 	if = {
-		limit = { NOT = { has_global_variable = nesnd_nwc_lkt_score } }
-		set_global_variable = { name = nesnd_nwc_lkt_score value = 0 }
+		limit = { has_variable = nesnd_america_contest_start_bonus }
+		change_global_variable = { name = nesnd_nwc_shift add = { value = var:nesnd_america_contest_start_bonus multiply = $SIGN$ } }
+		remove_variable = nesnd_america_contest_start_bonus
 	}
+	if = {
+		limit = { has_variable = nesnd_british_na_progress_credit }
+		change_global_variable = { name = nesnd_nwc_shift add = { value = var:nesnd_british_na_progress_credit multiply = $SIGN$ } }
+		remove_variable = nesnd_british_na_progress_credit
+	}
+	if = {
+		limit = { has_variable = nesnd_hus_west_victory NOT = { has_global_variable = nesnd_nwc_credit_west } }
+		change_global_variable = { name = nesnd_nwc_shift add = { value = 10 multiply = $SIGN$ } }
+		set_global_variable = nesnd_nwc_credit_west
+	}
+	if = {
+		limit = { has_variable = nesnd_hus_economic_miracle_done NOT = { has_global_variable = nesnd_nwc_credit_miracle } }
+		change_global_variable = { name = nesnd_nwc_shift add = { value = 10 multiply = $SIGN$ } }
+		set_global_variable = nesnd_nwc_credit_miracle
+	}
+	if = {
+		limit = { has_variable = nesnd_hus_manufacturing_done NOT = { has_global_variable = nesnd_nwc_credit_manufacturing } }
+		change_global_variable = { name = nesnd_nwc_shift add = { value = 10 multiply = $SIGN$ } }
+		set_global_variable = nesnd_nwc_credit_manufacturing
+	}
+	if = {
+		limit = { has_variable = nesnd_usa_continental_completed NOT = { has_global_variable = nesnd_nwc_credit_continental } }
+		change_global_variable = { name = nesnd_nwc_shift add = { value = 10 multiply = $SIGN$ } }
+		set_global_variable = nesnd_nwc_credit_continental
+	}
+}
+
+# 条的每月增减由 nesnd_nwc_bar 的 monthly_progress 先算，随后这里重排双方。
+nesnd_nwc_monthly = {
 	nesnd_nwc_update_sides = yes
 	nesnd_nwc_collect_credits = yes
-	c:HUS ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_hus_score } }
-	c:USA ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_usa_score } }
-	c:MEX ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_mex_score } }
-	c:LKT ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_lkt_score } }
-	global_var:nesnd_nwc_brit_holder ?= { nesnd_nwc_score_side = { SCORE = nesnd_nwc_brit_score } }
-	nesnd_nwc_sync_bars = yes
-
 	nesnd_nwc_check_sole_power = yes
-
-	# 先满 100 的一方胜；满 30 年（360 个月）时条最高的一方胜。
-	change_global_variable = { name = nesnd_nwc_months add = 1 }
-	if = {
-		limit = {
-			NOT = { has_global_variable = nesnd_nwc_winner }
-			has_global_variable_list = nesnd_nwc_sides
-		}
-		ordered_in_global_list = {
-			variable = nesnd_nwc_sides
-			order_by = nesnd_nwc_side_score
-			max = 1
-			check_range_bounds = no
-			save_scope_as = nesnd_nwc_leader
-		}
-		if = {
-			limit = {
-				exists = scope:nesnd_nwc_leader
-				OR = {
-					scope:nesnd_nwc_leader = { nesnd_nwc_side_score >= 100 }
-					global_var:nesnd_nwc_months >= 360
-				}
-			}
-			set_global_variable = { name = nesnd_nwc_winner value = scope:nesnd_nwc_leader }
-		}
-		clear_saved_scope = nesnd_nwc_leader
-	}
 }
 
-# 英国一方的一次性加分（加拿大成立）：新大陆之争进行中直接加条，否则记成英国一方的信用，开争时读入。
+# 英国一方的一次性加分（加拿大成立）：记在英国名下，新大陆之争每月读入。
 nesnd_nwc_brit_progress = {
 	if = {
-		limit = { nesnd_nwc_open = yes }
-		change_global_variable = { name = nesnd_nwc_brit_score add = $AMOUNT$ }
-		clamp_global_variable = { name = nesnd_nwc_brit_score min = 0 max = 100 }
-	}
-	else_if = {
 		limit = { exists = c:GBR }
 		c:GBR = { nesnd_british_na_add_credit = { AMOUNT = $AMOUNT$ } }
 	}
@@ -578,23 +477,21 @@ nesnd_nwc_brit_progress = {
 	}
 }
 
-# 胜者开「北美的统一」。英国胜时交给英国在加拿大联邦地区拥有州最多的附属国（设计稿四.5「北美的统一」）。
+# 胜者开「北美的统一」。首都不在美洲的胜者（如英国）交给它首都在北美、拥有北美地域最多的附属国，没有这样的附属国就由自己开。
 # 用 scope:nesnd_nwc_victor。
 nesnd_nwc_open_unification = {
-	if = {
-		limit = { scope:nesnd_nwc_victor = { OR = { c:GBR ?= this was_formed_from = GBR } } }
-		scope:nesnd_nwc_victor = {
+	scope:nesnd_nwc_victor = {
+		save_scope_as = nesnd_nwc_unifier
+		if = {
+			limit = { NOT = { capital ?= { is_in_geographic_region = geographic_region_americas } } }
 			ordered_direct_subject = {
-				limit = { nesnd_gbr_na_subject = yes }
-				order_by = nesnd_nwc_canada_state_count
+				limit = { capital ?= { is_in_geographic_region = geographic_region_nesnd_north_america } }
+				order_by = nesnd_nwc_na_regions_owned
 				max = 1
 				check_range_bounds = no
 				save_scope_as = nesnd_nwc_unifier
 			}
 		}
-	}
-	else = {
-		scope:nesnd_nwc_victor = { save_scope_as = nesnd_nwc_unifier }
 	}
 	scope:nesnd_nwc_unifier ?= {
 		if = {
@@ -604,19 +501,35 @@ nesnd_nwc_open_unification = {
 	}
 }
 
+# 条到 +100，或准霸主直接胜出。nesnd_nwc_winner 留着，此后不再开争。
 nesnd_nwc_conclude_winner = {
+	if = {
+		limit = { NOT = { has_global_variable = nesnd_nwc_winner } }
+		set_global_variable = { name = nesnd_nwc_winner value = global_var:nesnd_nwc_front_runner }
+	}
 	global_var:nesnd_nwc_winner ?= {
 		save_scope_as = nesnd_nwc_victor
 		add_modifier = { name = nesnd_nwc_hegemon years = 20 is_decaying = yes }
 	}
+	every_in_global_list = {
+		variable = nesnd_nwc_opponents
+		add_modifier = { name = nesnd_nwc_defensive years = 20 is_decaying = yes }
+	}
 	if = {
 		limit = { exists = scope:nesnd_nwc_victor }
-		every_in_global_list = {
-			variable = nesnd_nwc_sides
-			limit = { NOT = { this = scope:nesnd_nwc_victor } }
-			add_modifier = { name = nesnd_nwc_defensive years = 20 is_decaying = yes }
-		}
 		nesnd_nwc_open_unification = yes
+	}
+	nesnd_nwc_close = yes
+}
+
+# 条到 −100：准霸主受挫。任一国还带着这两个修正时不再开争（作者 2026-12-12）。
+nesnd_nwc_conclude_suppressed = {
+	global_var:nesnd_nwc_front_runner ?= {
+		add_modifier = { name = nesnd_nwc_suppressed_unifier years = 10 }
+	}
+	every_in_global_list = {
+		variable = nesnd_nwc_opponents
+		add_modifier = { name = nesnd_nwc_crisis_averted years = 10 is_decaying = yes }
 	}
 	nesnd_nwc_close = yes
 }
@@ -632,17 +545,17 @@ nesnd_nwc_conclude_merger = {
 
 nesnd_nwc_close = {
 	remove_global_variable = nesnd_nwc_open
-	remove_global_variable = nesnd_nwc_months
+	remove_global_variable = nesnd_nwc_front_runner
 	remove_global_variable = nesnd_nwc_merger_pending
-	clear_global_variable_list = nesnd_nwc_sides
+	clear_global_variable_list = nesnd_nwc_opponents
 }
 
-# 和解合并：条高的一方吞并另一方，并把对方的主体文化加为本国主体文化（同分时东洲为主）。
+# 和解合并：控制北美地域多的一方吞并另一方，并把对方的主体文化加为本国主体文化（相同时东洲为主）。
 nesnd_nwc_merge = {
 	if = {
 		limit = { nesnd_nwc_merger_conditions = yes }
 		if = {
-			limit = { global_var:nesnd_nwc_hus_score >= global_var:nesnd_nwc_usa_score }
+			limit = { c:HUS = { nesnd_nwc_power_regions >= c:USA.nesnd_nwc_power_regions } }
 			c:HUS = { save_scope_as = nesnd_nwc_victor }
 			c:USA = { save_scope_as = nesnd_nwc_absorbed }
 		}
