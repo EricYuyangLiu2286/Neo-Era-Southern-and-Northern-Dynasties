@@ -14,8 +14,48 @@ nesnd_per_aid_live = {
     is_subject_of = c:QE1
     NOT = { has_war_with = c:QE1 }
 }
-nesnd_per_west_eligible = { hidden_trigger = { nesnd_per_country = yes } custom_tooltip = { text = nesnd_ui_per_future_done_tt has_variable = nesnd_per_future_done } custom_tooltip = { text = nesnd_ui_per_route_aid_tt has_variable = nesnd_per_route_aid } custom_tooltip = { text = nesnd_ui_not_per_west_realized_tt NOT = { has_variable = nesnd_per_west_realized } } }
-nesnd_per_east_eligible = { nesnd_per_country = yes custom_tooltip = { text = nesnd_ui_per_future_done_tt has_variable = nesnd_per_future_done } custom_tooltip = { text = nesnd_ui_per_route_covert_tt has_variable = nesnd_per_route_covert } custom_tooltip = { text = nesnd_ui_not_per_route_aid_tt NOT = { has_variable = nesnd_per_route_aid } } }
+# 伊朗人起义分裂出的伊朗、阿拉伯人另立的伊拉克，以及由两国成立的国家。
+nesnd_per_iran = { OR = { c:IRN ?= this was_formed_from = IRN } }
+nesnd_per_iraq = { OR = { c:IRQ ?= this was_formed_from = IRQ } }
+# 可开四本建设日志的国家。
+nesnd_per_builder = { OR = { nesnd_per_country = yes nesnd_per_iran = yes nesnd_per_iraq = yes } }
+# 统治者属于中华文化圈。
+nesnd_per_ruler_sinosphere = { ruler ?= { culture = { has_discrimination_trait = tradition_sinosphere } } }
+# 远西战争：定方略为西向的波斯、阿拉伯人执政的波斯（不论方略）、伊拉克。
+nesnd_per_west_eligible = {
+    hidden_trigger = { OR = { nesnd_per_country = yes nesnd_per_iraq = yes } }
+    trigger_if = {
+        limit = { nesnd_per_country = yes NOT = { nesnd_per_west_ruler_arab = yes } }
+        custom_tooltip = { text = nesnd_ui_per_future_done_tt has_variable = nesnd_per_future_done }
+        custom_tooltip = { text = nesnd_ui_per_route_aid_tt has_variable = nesnd_per_route_aid }
+    }
+    custom_tooltip = { text = nesnd_ui_not_per_west_realized_tt NOT = { has_variable = nesnd_per_west_realized } }
+}
+# 近西战争：定方略为东向的波斯，或分裂出的伊朗。
+nesnd_per_east_eligible = {
+    hidden_trigger = { OR = { nesnd_per_country = yes nesnd_per_iran = yes } }
+    trigger_if = {
+        limit = { nesnd_per_country = yes }
+        custom_tooltip = { text = nesnd_ui_per_future_done_tt has_variable = nesnd_per_future_done }
+        custom_tooltip = { text = nesnd_ui_per_route_covert_tt has_variable = nesnd_per_route_covert }
+        custom_tooltip = { text = nesnd_ui_not_per_route_aid_tt NOT = { has_variable = nesnd_per_route_aid } }
+    }
+    custom_tooltip = { text = nesnd_ui_not_per_east_realized_tt NOT = { has_variable = nesnd_per_east_realized } }
+}
+# 经略东土：可成立华夏的文化（同 country_definitions 中 CHI 的文化名单）。
+nesnd_per_has_china_culture = {
+    any_primary_culture = {
+        OR = {
+            this = cu:manchu this = cu:hakka this = cu:miao this = cu:min this = cu:zhuang this = cu:yi this = cu:yue
+            this = cu:ce_liaodong this = cu:ce_laoqin this = cu:ce_xiyu this = cu:ce_sichuan this = cu:ce_chu this = cu:ce_wuu this = cu:ce_xinan this = cu:ce_yuannan
+            this = cu:tibetan this = cu:mongol this = cu:tuvan this = cu:uighur this = cu:kazak this = cu:uzbek this = cu:yakut
+            this = cu:korean this = cu:japanese this = cu:nesnd_jp_ou this = cu:nesnd_jp_togoku this = cu:nesnd_jp_saigoku this = cu:ryukyuan
+            this = cu:tajik this = cu:yuanzhumin this = cu:han
+        }
+    }
+}
+# State scope. 经略东土：尚未归本国、也未宣称的州。
+nesnd_per_recovery_state = { NOT = { owner = root } NOT = { has_claim_by = root } }
 nesnd_per_claim_obstructor = {
     trigger_if = { limit = { exists = scope:nesnd_per_claim_state exists = scope:nesnd_per_claim_region exists = scope:nesnd_per_potential_obstructor }
         NOT = { this = root }
@@ -53,7 +93,7 @@ nesnd_per_faith_live = {
 nesnd_per_faith_regime = {
     OR = {
         nesnd_per_tang_regime = yes
-        AND = { nesnd_per_country = yes nesnd_per_persian_stage = yes }
+        AND = { nesnd_per_country = yes nesnd_per_after_tang = yes }
     }
 }
 # Country scope. 两版「三教消长」任一在册（佛门版或天命说版）。
@@ -75,8 +115,12 @@ nesnd_per_qin_ties = {
 nesnd_per_preach_open = {
     nesnd_per_faith_live = yes
     nesnd_per_third_is_mandate = yes
-    has_variable = nesnd_per_unity
-    var:nesnd_per_unity >= 60
+    # 近西告成后「唐人同心」已关闭，不再看团结度。
+    trigger_if = {
+        limit = { NOT = { has_variable = nesnd_per_east_realized } }
+        has_variable = nesnd_per_unity
+        var:nesnd_per_unity >= 60
+    }
     nesnd_per_qin_ties = yes
 }
 # Pop scope. 传道对象：唐人中的佛门、什叶、逊尼信众。
@@ -223,7 +267,19 @@ nesnd_per_unity_plan_valid = {
 nesnd_per_mines_regime = {
     OR = {
         nesnd_per_tang_regime = yes
+        nesnd_per_after_tang = yes
+    }
+}
+# Country scope. 阿拉伯人执政：改立阿拉伯君主的 PER，或伊拉克。
+nesnd_per_arab_stage = {
+    OR = { nesnd_per_country = yes nesnd_per_iraq = yes }
+    nesnd_per_west_ruler_arab = yes
+}
+# Country scope. 唐人失位之后：波斯人或阿拉伯人执政，唐人成为反对方。
+nesnd_per_after_tang = {
+    OR = {
         nesnd_per_persian_stage = yes
+        nesnd_per_arab_stage = yes
     }
 }
 
@@ -245,24 +301,58 @@ nesnd_per_mines_3_goal = {
     country_has_building_type_levels = { target = bt:building_automotive_industry value >= 10 }
 }
 
-# Country scope. 奖励减半：唐人执政且「波斯之忧」不低于 70。
+# Country scope. 奖励减半：唐人执政看「波斯之忧」，唐人失位后看「旧唐人心」，不低于 70。
 nesnd_per_mines_reward_halved = {
-    nesnd_per_tang_regime = yes
-    has_variable = nesnd_per_tension
-    var:nesnd_per_tension >= 70
+    OR = {
+        AND = { nesnd_per_tang_regime = yes has_variable = nesnd_per_tension var:nesnd_per_tension >= 70 }
+        AND = { nesnd_per_after_tang = yes has_journal_entry = nesnd_per_old_tang_journal has_variable = nesnd_per_old_tang_v var:nesnd_per_old_tang_v >= 70 }
+    }
 }
 
-# Country scope. 本阶段尚可选利权：唐人执政，本阶段还没选。
+# Country scope. 本阶段尚可选利权。
 nesnd_per_concession_open = {
-    nesnd_per_tang_regime = yes
+    nesnd_per_mines_regime = yes
     NOT = { has_variable = nesnd_per_concession }
 }
 
-# Country scope. 罢工与破坏事件的前提：唐人执政、「波斯之忧」不低于 60。
+# Country scope. 罢工与破坏事件的前提：唐人执政看「波斯之忧」，唐人失位后看「旧唐人心」，不低于 60；
+# 没有「旧唐人心」日志时，看西域汉羌中激进派是否达到两成。
 nesnd_per_mines_unrest = {
-    nesnd_per_tension_live = yes
-    has_variable = nesnd_per_tension
-    var:nesnd_per_tension >= 60
+    OR = {
+        AND = { nesnd_per_tension_live = yes has_variable = nesnd_per_tension var:nesnd_per_tension >= 60 }
+        AND = { nesnd_per_after_tang = yes has_journal_entry = nesnd_per_old_tang_journal has_variable = nesnd_per_old_tang_v var:nesnd_per_old_tang_v >= 60 }
+        AND = {
+            nesnd_per_after_tang = yes
+            NOT = { has_journal_entry = nesnd_per_old_tang_journal }
+            radical_fraction = { value >= 0.2 culture = cu:ce_xiyu }
+        }
+    }
+}
+# State scope. 罢工与破坏的发生地：唐人执政时为伊朗诸州，唐人失位后为有西域汉羌的州。
+nesnd_per_mines_unrest_state = {
+    trigger_if = {
+        limit = { owner = { nesnd_per_after_tang = yes } }
+        any_scope_pop = { has_pop_culture = ce_xiyu }
+    }
+    trigger_else = { nesnd_per_iranian_state = yes }
+}
+
+# nesnd_per_builder：四本建设日志。
+# State scope. 美索不达米亚四州。
+nesnd_per_mesopotamia_state = {
+    state_region = { OR = { this = s:STATE_MOSUL this = s:STATE_DEIR_EZ_ZOR this = s:STATE_BAGHDAD this = s:STATE_BASRA } }
+}
+# State scope. 海湾日志须有港口的地区（巴格达不临海，不算）。
+nesnd_per_gulf_port_state = {
+    is_split_state = no
+    state_region = { OR = { this = s:STATE_FARS this = s:STATE_LARISTAN this = s:STATE_BASRA this = s:STATE_ABU_DHABI this = s:STATE_OMAN this = s:STATE_YEMEN } }
+}
+# Country scope. 国内有逊尼派或什叶派人口。
+nesnd_per_has_muslims = {
+    OR = {
+        religion_percent_country = { target = rel:sunni value > 0 }
+        religion_percent_country = { target = rel:shiite value > 0 }
+    }
 }
 
 # nesnd_per_rising.txt
@@ -330,6 +420,19 @@ nesnd_per_rising_civil_war = {
 nesnd_per_split_state = {
     is_capital = no
     nesnd_per_state_iran_share > 0.5
+}
+
+# State scope. 起义时归伊拉克的州：两河与胡齐斯坦中阿拉伯人过半，且不是首都。
+nesnd_per_arab_split_state = {
+    is_capital = no
+    OR = { nesnd_per_mesopotamia_state = yes state_region = s:STATE_KHUZESTAN }
+    nesnd_per_state_arab_share > 0.5
+}
+# Country scope. 平叛时阿拉伯人也另立伊拉克：两河有州动荡不低于 25%，且有阿拉伯人过半的州。
+nesnd_per_rising_iraq = {
+    NOT = { exists = c:IRQ }
+    any_scope_state = { nesnd_per_mesopotamia_state = yes turmoil >= 0.25 }
+    any_scope_state = { nesnd_per_arab_split_state = yes }
 }
 
 # Country scope. 「沙阿的新朝」可开：国内还有非君主的唐人人物。

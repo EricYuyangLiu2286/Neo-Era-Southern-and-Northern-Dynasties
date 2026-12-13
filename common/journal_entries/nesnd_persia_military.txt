@@ -6,6 +6,7 @@ nesnd_per_west_journal = {
     status_desc = {
         first_valid = {
             triggered_desc = { trigger = { exists = c:QE1 is_subject_of = c:QE1 } desc = nesnd_per_west_status_vassal }
+            triggered_desc = { trigger = { nesnd_per_iraq = yes } desc = nesnd_per_west_status_iraq }
             desc = nesnd_per_west_status_independent
         }
     }
@@ -13,7 +14,13 @@ nesnd_per_west_journal = {
     group = je_group_great_game
     activation_description = { always = yes }
     can_revolution_inherit = yes
-    # 开启条件只写在 possible。开启后与西秦断盟、不再是西秦属国都保留，只在本国不再是波斯时终止。
+    # 开启条件只写在 possible。开启后与西秦断盟、不再是西秦属国都保留，只在本国不再是波斯或伊拉克时终止。
+    reason = {
+        first_valid = {
+            triggered_desc = { trigger = { nesnd_per_iraq = yes } desc = nesnd_per_west_journal_reason_iraq }
+            desc = nesnd_per_west_journal_reason
+        }
+    }
     is_shown_when_inactive = { nesnd_per_west_eligible = yes }
     possible = { nesnd_per_west_eligible = yes }
     should_be_pinned_by_default_uninvolved_or_context = yes
@@ -78,17 +85,24 @@ nesnd_per_west_journal = {
         effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
         color = "blue_negative"
         conclusion_desc = nesnd_journal_closures_persia_west_conclusion
-        trigger = { custom_tooltip = { text = nesnd_journal_closures_persia_west_tt NOT = { nesnd_per_country = yes } } }
+        trigger = { custom_tooltip = { text = nesnd_journal_closures_persia_west_tt NOR = { nesnd_per_country = yes nesnd_per_iraq = yes } } }
     }
 }
 nesnd_per_east_journal = {
     immediate = { nesnd_per_resources_initialize = yes scope:journal_entry ?= { set_bar_progress = { name = nesnd_per_claim_resource_bar value = owner.nesnd_per_claim_points } } }
     scripted_progress_bar = nesnd_per_claim_resource_bar
-    on_monthly_pulse = { effect = { if = { limit = { nesnd_per_east_eligible = yes } nesnd_per_claim_monthly = yes } } }
+    # 阿拉伯人执政的波斯可同时开东、西两本，热情只由西本推进一次。
+    on_monthly_pulse = { effect = { if = { limit = { nesnd_per_east_eligible = yes NOT = { has_journal_entry = nesnd_per_west_journal } } nesnd_per_claim_monthly = yes } } }
     icon = "gfx/interface/icons/event_icons/nesnd_per_east_pass.dds"
     group = je_group_great_game
     activation_description = { always = yes }
     can_revolution_inherit = yes
+    reason = {
+        first_valid = {
+            triggered_desc = { trigger = { nesnd_per_iran = yes } desc = nesnd_per_east_journal_reason_iran }
+            desc = nesnd_per_east_journal_reason
+        }
+    }
     is_shown_when_inactive = { nesnd_per_east_eligible = yes }
     possible = { nesnd_per_east_eligible = yes }
     should_be_pinned_by_default_uninvolved_or_context = yes
@@ -111,7 +125,44 @@ nesnd_per_east_journal = {
     scripted_button = nesnd_per_claim_delhi_button
     scripted_button = nesnd_per_claim_agra_button
     scripted_button = nesnd_per_claim_rajputana_button
-    scripted_button = nesnd_per_claim_gujarat_button
+    scripted_button = nesnd_per_claim_gujarat_button
+    # 完成：各按钮对应的 19 个近西地区全部归本国。国号由 nesnd_per_east_realized 切换，「波斯之忧」「唐人同心」随之关闭。
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_per_east_complete_conclusion
+        trigger = {
+            owns_entire_state_region = STATE_HERAT
+            owns_entire_state_region = STATE_KABUL
+            owns_entire_state_region = STATE_KANDAHAR
+            owns_entire_state_region = STATE_BALKH
+            owns_entire_state_region = STATE_CENTRAL_HIGHLANDS
+            owns_entire_state_region = STATE_MERZ
+            owns_entire_state_region = STATE_NORTHERN_BALUCHISTAN
+            owns_entire_state_region = STATE_TURKMENIA
+            owns_entire_state_region = STATE_KHIVA
+            owns_entire_state_region = STATE_FERGANA
+            owns_entire_state_region = STATE_TAJIKISTAN
+            owns_entire_state_region = STATE_UZBEKIA
+            owns_entire_state_region = STATE_SINDH
+            owns_entire_state_region = STATE_PUNJAB
+            owns_entire_state_region = STATE_HILL_PUNJAB
+            owns_entire_state_region = STATE_DELHI
+            owns_entire_state_region = STATE_AGRA
+            owns_entire_state_region = STATE_RAJPUTANA
+            owns_entire_state_region = STATE_GUJARAT
+        }
+        effect = {
+            set_variable = nesnd_per_east_realized
+            if = { limit = { nesnd_per_ruler_sinosphere = yes } custom_tooltip = nesnd_per_east_name_tang_tt }
+            else = { custom_tooltip = nesnd_per_east_name_tabgach_tt }
+            if = { limit = { has_journal_entry = nesnd_per_tension_journal } custom_tooltip = nesnd_per_east_close_tension_tt }
+            if = { limit = { has_journal_entry = nesnd_per_unity_journal } custom_tooltip = nesnd_per_east_close_unity_tt }
+            add_modifier = { name = nesnd_per_tang_robed_rule months = 360 is_decaying = yes }
+            custom_tooltip = nesnd_per_east_next_tt
+        }
+    }
     outcome = {
         header = nesnd_journal_closures_header
         effect_header = nesnd_journal_closures_effect_header
@@ -121,7 +172,86 @@ nesnd_per_east_journal = {
         trigger = { custom_tooltip = { text = nesnd_journal_closures_persia_east_tt NOT = { nesnd_per_east_eligible = yes } } }
     }
 }
-# 来源：nesnd_per_shah.txt
+# 「经略东土」：近西告成后继续东进，参照西秦「恢复故土」。在册期间不参与天下一统之争（nesnd_uni_qualified）。
+nesnd_per_recovery_journal = {
+    icon = "gfx/interface/icons/event_icons/nesnd_qe1_pass_gate.dds"
+    group = je_group_great_game
+    activation_description = { always = yes }
+    can_revolution_inherit = yes
+    is_shown_when_inactive = { has_variable = nesnd_per_east_realized NOT = { has_variable = nesnd_per_recovery_done } }
+    possible = {
+        custom_tooltip = { text = nesnd_per_east_realized_tt has_variable = nesnd_per_east_realized }
+        custom_tooltip = { text = nesnd_ui_not_per_build_done_tt NOT = { has_variable = nesnd_per_recovery_done } }
+    }
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    weight = 1050
+    immediate = { nesnd_per_resources_initialize = yes scope:journal_entry ?= { set_bar_progress = { name = nesnd_per_claim_resource_bar value = owner.nesnd_per_claim_points } } }
+    scripted_progress_bar = nesnd_per_claim_resource_bar
+    on_monthly_pulse = { effect = { if = { limit = { NOT = { has_journal_entry = nesnd_per_west_journal } } nesnd_per_claim_monthly = yes } } }
+    scripted_button = nesnd_per_recovery_syrdarya_button
+    scripted_button = nesnd_per_recovery_semireche_button
+    scripted_button = nesnd_per_recovery_jetisy_button
+    scripted_button = nesnd_per_recovery_kirghizia_button
+    scripted_button = nesnd_per_recovery_ili_button
+    scripted_button = nesnd_per_recovery_western_tianshan_button
+    scripted_button = nesnd_per_recovery_tianshan_button
+    scripted_button = nesnd_per_recovery_dzungaria_button
+    scripted_button = nesnd_per_recovery_altai_button
+    scripted_button = nesnd_per_recovery_tuva_button
+    scripted_button = nesnd_per_recovery_uliastai_button
+    scripted_button = nesnd_per_recovery_kashmir_button
+    scripted_button = nesnd_per_recovery_ngari_button
+    scripted_button = nesnd_per_recovery_lhasa_button
+    scripted_button = nesnd_per_recovery_himalayas_button
+    scripted_button = nesnd_per_recovery_eastern_himalayas_button
+    scripted_button = nesnd_per_recovery_qinghai_button
+    scripted_button = nesnd_per_recovery_hexi_button
+    scripted_button = nesnd_per_recovery_alxa_button
+    scripted_button = nesnd_per_recovery_gansu_button
+    scripted_button = nesnd_per_recovery_ningxia_button
+    scripted_button = nesnd_per_recovery_hinggan_button
+    scripted_button = nesnd_per_recovery_gongchang_button
+    scripted_button = nesnd_per_recovery_xian_button
+    scripted_button = nesnd_per_recovery_shaanbei_button
+    scripted_button = nesnd_per_recovery_hanzhong_button
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_per_recovery_conclusion
+        trigger = {
+            country_or_subject_owns_entire_state_region = STATE_HEXI
+            country_or_subject_owns_entire_state_region = STATE_GANSU
+            country_or_subject_owns_entire_state_region = STATE_XIAN
+            country_or_subject_owns_entire_state_region = STATE_SHAANBEI
+        }
+        effect = {
+            set_variable = nesnd_per_recovery_done
+            if = { limit = { nesnd_per_ruler_sinosphere = yes } add_modifier = { name = nesnd_per_great_tang_memory months = 360 } custom_tooltip = nesnd_per_recovery_name_tang_tt }
+            else = { add_modifier = { name = nesnd_per_western_liao_story months = 360 } custom_tooltip = nesnd_per_recovery_name_khitan_tt }
+            # 成立华夏须有其名单中的主体文化：没有时补一个。取塔吉克或乌兹别克，不取唐人文化，以免被当成唐人执政。
+            if = {
+                limit = { NOT = { nesnd_per_has_china_culture = yes } }
+                if = { limit = { any_primary_culture = { has_discrimination_trait = heritage_iranian } } add_primary_culture = cu:tajik }
+                else = { add_primary_culture = cu:uzbek }
+            }
+            if = {
+                limit = {
+                    NOR = {
+                        country_has_state_religion = rel:old_confucianism
+                        country_has_state_religion = rel:kaimeng_confucianism
+                        country_has_state_religion = rel:mahayana
+                        country_has_state_religion = rel:gelugpa
+                        country_has_state_religion = rel:theravada
+                        country_has_state_religion = rel:oriental_orthodox
+                    }
+                }
+                trigger_event = { id = nesnd_per.12 popup = yes }
+            }
+        }
+    }
+}
+# 来源：nesnd_per_shah.txt
 
 # 「沙阿的道路」：北伐雪耻（取西秦一州）或西进（取两河与海湾的六个石油地区），择一而行。
 nesnd_per_shah_road_journal = {

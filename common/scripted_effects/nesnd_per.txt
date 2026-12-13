@@ -6,7 +6,7 @@ nesnd_per_initialize = {
 }
 
 nesnd_per_attempt_claim = {
-    if = { limit = { nesnd_per_country = yes nesnd_per_claim_points >= 25 NOT = { has_variable = nesnd_per_claim_cooldown }
+    if = { limit = { OR = { has_journal_entry = nesnd_per_west_journal has_journal_entry = nesnd_per_east_journal has_journal_entry = nesnd_per_recovery_journal } nesnd_per_claim_points >= 25 NOT = { has_variable = nesnd_per_claim_cooldown }
             trigger_if = { limit = { exists = scope:nesnd_per_claim_state exists = scope:nesnd_per_claim_region }
                 scope:nesnd_per_claim_state = { nesnd_per_border_claim_state = yes }
             } trigger_else = { always = no }
@@ -532,29 +532,63 @@ nesnd_per_unity_clear_plan = {
 # 阶段结束：本阶段的利权选择作废（下一阶段重新选）。
 nesnd_per_mines_stage_end = {
     if = { limit = { has_variable = nesnd_per_concession } remove_variable = nesnd_per_concession }
-    if = { limit = { has_modifier = nesnd_per_concession_tang } remove_modifier = nesnd_per_concession_tang }
+    if = { limit = { has_modifier = nesnd_per_concession_tang } remove_modifier = nesnd_per_concession_tang }
+    if = { limit = { has_modifier = nesnd_per_concession_native } remove_modifier = nesnd_per_concession_native }
+}
+# 唐人失位后的本族专营：没有「旧唐人心」日志时，直接激怒西域汉羌下层。
+nesnd_per_concession_native_take = {
+    custom_tooltip = nesnd_per_concession_native_tt
+    show_as_tooltip = { add_modifier = { name = nesnd_per_concession_native } }
+    if = { limit = { has_journal_entry = nesnd_per_old_tang_journal } custom_tooltip = nesnd_per_concession_native_old_tang_tt }
+    else = { add_radicals = { value = 0.01 culture = cu:ce_xiyu strata = lower } }
+    hidden_effect = {
+        set_variable = { name = nesnd_per_concession value = flag:native }
+        add_modifier = { name = nesnd_per_concession_native }
+    }
+}
+# 罢工与破坏的余波。EV = ev7／ev8。唐人失位又没有「旧唐人心」日志时，直接增减西域汉羌下层的激进派与效忠派。
+nesnd_per_mines_aftermath_harsh = {
+    if = {
+        limit = { nesnd_per_after_tang = yes NOT = { has_journal_entry = nesnd_per_old_tang_journal } }
+        add_radicals = { value = 0.01 culture = cu:ce_xiyu strata = lower }
+    }
+    else = {
+        scope:nesnd_per_mines_state ?= { add_radicals_in_state = { value = 0.1 } }
+        if = { limit = { nesnd_per_after_tang = yes } custom_tooltip = nesnd_per_mines_harsh_old_tang_tt }
+        else = { custom_tooltip = nesnd_per_mines.1.a.tt }
+    }
+    hidden_effect = { set_variable = { name = nesnd_per_tension_$EV$ value = 0.04 months = 36 } }
+}
+nesnd_per_mines_aftermath_soft = {
+    if = {
+        limit = { nesnd_per_after_tang = yes NOT = { has_journal_entry = nesnd_per_old_tang_journal } }
+        add_loyalists = { value = 0.01 culture = cu:ce_xiyu strata = lower }
+    }
+    else_if = { limit = { nesnd_per_after_tang = yes } custom_tooltip = nesnd_per_mines_soft_old_tang_tt }
+    else = { custom_tooltip = nesnd_per_mines.1.b.tt }
+    hidden_effect = { set_variable = { name = nesnd_per_tension_$EV$ value = -0.04 months = 36 } }
 }
 
-# 阶段奖励 10 年；「波斯之忧」≥ 70 时减半。MOD = nesnd_per_mines_boom / nesnd_per_steel_belt / nesnd_per_gulf_oil。
+# 阶段奖励 10 年；「波斯之忧」（唐人失位后为「旧唐人心」）≥ 70 时减半。MOD = nesnd_per_mines_boom / nesnd_per_steel_belt / nesnd_per_gulf_oil。
 nesnd_per_mines_reward = {
     if = { limit = { nesnd_per_mines_reward_halved = yes } add_modifier = { name = $MOD$_half months = 120 is_decaying = yes } }
     else = { add_modifier = { name = $MOD$ months = 120 is_decaying = yes } }
 }
 
-# 罢工事件的目标州：伊朗诸州中有矿场者，取人口最多。
+# 罢工事件的目标州（nesnd_per_mines_unrest_state）中有矿场者，取人口最多。
 nesnd_per_mines_pick_mine_state = {
     ordered_scope_state = {
-        limit = { nesnd_per_iranian_state = yes any_scope_building = { is_building_group = bg_mining } }
+        limit = { nesnd_per_mines_unrest_state = yes any_scope_building = { is_building_group = bg_mining } }
         order_by = state_population
         max = 1
         save_scope_as = nesnd_per_mines_state
     }
 }
-# 破坏事件的目标州：伊朗诸州中有铁路或油井者，取人口最多。
+# 破坏事件的目标州（nesnd_per_mines_unrest_state）中有铁路或油井者，取人口最多。
 nesnd_per_mines_pick_rail_state = {
     ordered_scope_state = {
         limit = {
-            nesnd_per_iranian_state = yes
+            nesnd_per_mines_unrest_state = yes
             any_scope_building = { OR = { is_building_type = building_railway is_building_type = building_oil_rig } }
         }
         order_by = state_population
@@ -569,15 +603,37 @@ nesnd_per_resources_initialize = {
 }
 nesnd_per_claim_sync = {
     if = { limit = { has_journal_entry = nesnd_per_west_journal } je:nesnd_per_west_journal = { set_bar_progress = { name = nesnd_per_claim_resource_bar value = owner.nesnd_per_claim_points } } }
-    if = { limit = { has_journal_entry = nesnd_per_east_journal } je:nesnd_per_east_journal = { set_bar_progress = { name = nesnd_per_claim_resource_bar value = owner.nesnd_per_claim_points } } }
+    if = { limit = { has_journal_entry = nesnd_per_east_journal } je:nesnd_per_east_journal = { set_bar_progress = { name = nesnd_per_claim_resource_bar value = owner.nesnd_per_claim_points } } }
+    if = { limit = { has_journal_entry = nesnd_per_recovery_journal } je:nesnd_per_recovery_journal = { set_bar_progress = { name = nesnd_per_claim_resource_bar value = owner.nesnd_per_claim_points } } }
 }
 nesnd_per_claim_monthly = {
-    if = { limit = { nesnd_per_country = yes OR = { nesnd_per_west_eligible = yes nesnd_per_east_eligible = yes } }
-        nesnd_per_resources_initialize = yes
-        change_variable = { name = nesnd_per_claim_points add = nesnd_per_claim_delta }
-        clamp_variable = { name = nesnd_per_claim_points min = 0 max = 100 }
-        nesnd_per_claim_sync = yes
-    }
+    nesnd_per_resources_initialize = yes
+    change_variable = { name = nesnd_per_claim_points add = nesnd_per_claim_delta }
+    clamp_variable = { name = nesnd_per_claim_points min = 0 max = 100 }
+    nesnd_per_claim_sync = yes
+}
+# 经略东土：对 STATE 中与本国接壤、人口最多的一州提出宣称。
+nesnd_per_recovery_claim = {
+    clear_saved_scope = nesnd_per_claim_state
+    clear_saved_scope = nesnd_per_claim_region
+    s:$STATE$ = {
+        ordered_scope_state = {
+            limit = { nesnd_per_border_claim_state = yes }
+            order_by = state_population
+            position = 0
+            check_range_bounds = no
+            save_scope_as = nesnd_per_claim_state
+            state_region = { save_scope_as = nesnd_per_claim_region }
+        }
+    }
+    if = { limit = { exists = scope:nesnd_per_claim_state exists = scope:nesnd_per_claim_region } nesnd_per_attempt_claim = yes }
+}
+# 入主中原？：改立国教 REL。行国教法的改为信仰自由，教士集团举足轻重时招其怨恨。
+nesnd_per_adopt_eastern_faith = {
+    if = { limit = { ig:ig_devout ?= { is_powerful = yes } } ig:ig_devout = { add_modifier = { name = nesnd_per_faith_turmoil months = 60 is_decaying = yes } } }
+    set_state_religion = rel:$REL$
+    if = { limit = { has_law = law_type:law_state_religion } activate_law = law_type:law_freedom_of_conscience }
+    hidden_effect = { nesnd_per_sync_clergy_leader_faith = yes }
 }
 
 # nesnd_per_rising.txt
@@ -662,8 +718,8 @@ nesnd_per_split = {
     if = { limit = { NOT = { exists = scope:nesnd_per_split_seed } }
         ordered_scope_state = { limit = { nesnd_per_iranian_state = yes is_capital = no } order_by = state_population max = 1 save_scope_as = nesnd_per_split_seed }
     }
-    if = { limit = { exists = scope:nesnd_per_split_seed NOT = { exists = c:IRN } }
-        create_country = {
+    if = { limit = { exists = scope:nesnd_per_split_seed NOT = { exists = c:IRN } }
+        create_country = {
             tag = IRN
             origin = root
             state = scope:nesnd_per_split_seed
@@ -673,14 +729,84 @@ nesnd_per_split = {
             every_scope_state = { limit = { nesnd_per_split_state = yes } set_state_owner = c:IRN }
             c:IRN = {
                 if = { limit = { root = { nesnd_per_rising_civil_war = yes } } set_variable = nesnd_per_irn_civil }
-                trigger_event = { id = nesnd_per_rising.90 days = 1 popup = no }
-            }
+                trigger_event = { id = nesnd_per_rising.90 days = 1 popup = no }
+            }
+            nesnd_per_split_iraq = yes
             nesnd_per_tension_clear = yes
         }
     }
     else = { nesnd_per_shah_takeover = yes }
 }
 
+# 两河动荡时，阿拉伯人过半的州另立伊拉克（IRQ），随伊朗一同起事。
+nesnd_per_split_iraq = {
+    if = { limit = { nesnd_per_rising_iraq = yes }
+        ordered_scope_state = { limit = { nesnd_per_arab_split_state = yes } order_by = state_population max = 1 save_scope_as = nesnd_per_iraq_seed }
+        create_country = {
+            tag = IRQ
+            origin = root
+            state = scope:nesnd_per_iraq_seed
+            on_created = { nesnd_per_irq_setup = yes }
+        }
+        if = { limit = { exists = c:IRQ }
+            every_scope_state = { limit = { nesnd_per_arab_split_state = yes } set_state_owner = c:IRQ }
+            c:IRQ = { trigger_event = { id = nesnd_per_rising.91 days = 1 popup = no } }
+        }
+    }
+}
+# 主体文化改为阿拉伯。
+nesnd_per_adopt_arab_culture = {
+    if = { limit = { NOT = { country_has_primary_culture = cu:mashriqi } } add_primary_culture = cu:mashriqi }
+    nesnd_per_drop_tang_cultures = yes
+    if = { limit = { country_has_primary_culture = cu:persian } remove_primary_culture = cu:persian }
+}
+# 新伊拉克国的开局设置。国教承自本朝的逊尼或什叶，否则立什叶。
+nesnd_per_irq_setup = {
+    nesnd_per_adopt_arab_culture = yes
+    if = { limit = { NOR = { country_has_state_religion = rel:sunni country_has_state_religion = rel:shiite } } set_state_religion = rel:shiite }
+    if = { limit = { NOT = { has_social_hierarchy = default_social_hierarchy } } set_social_hierarchy = default_social_hierarchy }
+    activate_law = law_type:law_monarchy
+    activate_law = law_type:law_autocracy
+    set_ruling_interest_groups = { ig_devout ig_landowners }
+    if = { limit = { country_has_state_religion = rel:sunni }
+        create_character = { culture = cu:mashriqi religion = rel:sunni ruler = yes interest_group = ig_landowners ideology = ideology_royalist age = 35 }
+    }
+    else = { create_character = { culture = cu:mashriqi religion = rel:shiite ruler = yes interest_group = ig_landowners ideology = ideology_royalist age = 35 } }
+    add_modifier = { name = nesnd_per_rebel_zeal months = 60 is_decaying = yes }
+    add_technology_researched = line_infantry
+    add_technology_researched = artillery
+    save_scope_as = nesnd_per_irq_scope
+    create_military_formation = {
+        name = nesnd_per_irq_army
+        type = army
+        hq_region = scope:nesnd_per_irq_scope.capital.region
+        combat_unit = { type = unit_type:combat_unit_type_line_infantry state_region = scope:nesnd_per_irq_scope.capital.state_region count = 8 }
+        combat_unit = { type = unit_type:combat_unit_type_cannon_artillery state_region = scope:nesnd_per_irq_scope.capital.state_region count = 2 }
+    }
+    create_character = { culture = cu:mashriqi religion = rel:sunni is_general = yes interest_group = ig_armed_forces ideology = ideology_jingoist_leader }
+}
+
+# 迎立阿拉伯君主：PER 改朝换代，国教不变。
+nesnd_per_arab_takeover = {
+    clear_saved_scope = nesnd_per_new_caliph
+    if = { limit = { country_has_state_religion = rel:sunni }
+        create_character = { culture = cu:mashriqi religion = rel:sunni interest_group = ig_landowners ideology = ideology_royalist age = 40 save_scope_as = nesnd_per_new_caliph }
+    }
+    else = { create_character = { culture = cu:mashriqi religion = rel:shiite interest_group = ig_landowners ideology = ideology_royalist age = 40 save_scope_as = nesnd_per_new_caliph } }
+    scope:nesnd_per_new_caliph = { set_character_as_ruler = yes }
+    if = { limit = { exists = heir heir = { NOT = { culture = { has_discrimination_trait = heritage_arab } } } }
+        if = { limit = { country_has_state_religion = rel:sunni } create_character = { heir = yes culture = cu:mashriqi religion = rel:sunni age = 18 } }
+        else = { create_character = { heir = yes culture = cu:mashriqi religion = rel:shiite age = 18 } }
+    }
+    if = { limit = { nesnd_per_tang_regime = yes } ig:ig_armed_forces ?= { add_modifier = { name = nesnd_per_tang_slighted months = 60 is_decaying = yes } } }
+    nesnd_per_adopt_arab_culture = yes
+    nesnd_per_sync_clergy_leader_faith = yes
+    if = { limit = { NOT = { has_social_hierarchy = default_social_hierarchy } } set_social_hierarchy = default_social_hierarchy }
+    add_modifier = { name = nesnd_per_new_dynasty months = 60 is_decaying = yes }
+    ig:ig_devout ?= { add_modifier = { name = nesnd_per_ulama_pleased months = 36 is_decaying = yes } }
+    nesnd_per_end_tang_stage = yes
+}
+
 # 新伊朗国的开局设置（create_country 的 on_created）。
 nesnd_per_irn_setup = {
     nesnd_per_drop_tang_cultures = yes
@@ -704,7 +830,7 @@ nesnd_per_irn_setup = {
     create_character = { culture = cu:persian religion = rel:shiite is_general = yes interest_group = ig_armed_forces ideology = ideology_jingoist_leader }
 }
 
-# 起义战争（由伊朗的隐藏事件 nesnd_per_rising.90 在建国次日发起）。
+# 起义战争（由伊朗、伊拉克的隐藏事件 nesnd_per_rising.90、.91 在建国次日发起）。
 nesnd_per_rising_start_war = {
     if = { limit = { exists = c:PER c:PER = { is_country_alive = yes } NOT = { has_war_with = c:PER } }
         if = { limit = { has_variable = nesnd_per_irn_civil }

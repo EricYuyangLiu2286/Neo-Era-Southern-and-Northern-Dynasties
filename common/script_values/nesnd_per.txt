@@ -198,6 +198,76 @@ nesnd_per_state_iran_share = {
     every_scope_pop = { limit = { nesnd_per_iranian_pop = yes } add = total_size }
     divide = { value = state_population min = 1 }
 }
+# State scope. 本州阿拉伯人所占比例（起义时判定是否归伊拉克）。
+nesnd_per_state_arab_share = {
+    value = 0
+    every_scope_pop = { limit = { culture = { has_discrimination_trait = heritage_arab } } add = total_size }
+    divide = { value = state_population min = 1 }
+}
+# Country scope. 阿拉伯人占全国人口的比例（百分数）。
+nesnd_per_arab_share_pct = {
+    value = 0
+    every_scope_state = { every_scope_pop = { limit = { culture = { has_discrimination_trait = heritage_arab } } add = total_size } }
+    divide = { value = 0 every_scope_state = { add = state_population } min = 1 }
+    multiply = 100
+}
+
+# 四本建设日志的当前数。
+nesnd_per_mesopotamia_farms = {
+    value = 0
+    every_scope_state = {
+        limit = { nesnd_per_mesopotamia_state = yes }
+        every_scope_building = {
+            limit = { OR = { is_building_type = building_tobacco_plantation is_building_type = building_wheat_farm } }
+            add = level
+        }
+    }
+}
+nesnd_per_chemical_levels = {
+    value = "country_has_building_type_levels(bt:building_chemical_plant)"
+    add = "country_has_building_type_levels(bt:building_explosives_factory)"
+}
+nesnd_per_gulf_ports = {
+    value = 0
+    every_scope_state = {
+        limit = { nesnd_per_gulf_port_state = yes }
+        every_scope_building = { limit = { is_building_type = building_port } add = level }
+    }
+}
+nesnd_per_holy_offices = {
+    value = 0
+    every_scope_state = {
+        limit = { state_region = s:STATE_HEDJAZ }
+        every_scope_building = { limit = { is_building_type = building_government_administration } add = level }
+    }
+}
+# 建设圣地的每月进度。行政机构每级 +0.08，30 级封顶（+2.4）；激进派最多 −1，生活水平最多 ±0.6，30 级时必为正。
+nesnd_per_holy_gain_offices = { value = nesnd_per_holy_offices multiply = 0.08 max = 2.4 }
+# 逊尼、什叶激进派：各派信众中激进派的比例分三档，再乘该派占全国人口的比例。
+nesnd_per_holy_gain_radicals = {
+    value = 0
+    if = { limit = { radical_fraction = { value >= 0.3 religion = rel:sunni } } add = { value = "religion_percent_country(rel:sunni)" multiply = -1 } }
+    else_if = { limit = { radical_fraction = { value >= 0.2 religion = rel:sunni } } add = { value = "religion_percent_country(rel:sunni)" multiply = -0.6 } }
+    else_if = { limit = { radical_fraction = { value >= 0.1 religion = rel:sunni } } add = { value = "religion_percent_country(rel:sunni)" multiply = -0.3 } }
+    if = { limit = { radical_fraction = { value >= 0.3 religion = rel:shiite } } add = { value = "religion_percent_country(rel:shiite)" multiply = -1 } }
+    else_if = { limit = { radical_fraction = { value >= 0.2 religion = rel:shiite } } add = { value = "religion_percent_country(rel:shiite)" multiply = -0.6 } }
+    else_if = { limit = { radical_fraction = { value >= 0.1 religion = rel:shiite } } add = { value = "religion_percent_country(rel:shiite)" multiply = -0.3 } }
+    min = -1
+}
+# 逊尼、什叶信众的平均生活水平与 11 之差，每点 0.1，按两派占全国人口的比例计。
+nesnd_per_holy_gain_sol = {
+    value = 0
+    if = {
+        limit = { religion_percent_country = { target = rel:sunni value > 0 } }
+        add = { value = "average_sol_for_religion(rel:sunni)" subtract = 11 multiply = 0.1 multiply = "religion_percent_country(rel:sunni)" }
+    }
+    if = {
+        limit = { religion_percent_country = { target = rel:shiite value > 0 } }
+        add = { value = "average_sol_for_religion(rel:shiite)" subtract = 11 multiply = 0.1 multiply = "religion_percent_country(rel:shiite)" }
+    }
+    min = -0.6
+    max = 0.6
+}
 # 抚慰旧贵的花费：国内生产总值的 1%。
 nesnd_per_old_tang_cost = {
     value = gdp
