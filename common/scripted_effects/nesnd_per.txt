@@ -537,14 +537,10 @@ nesnd_per_mines_stage_end = {
 }
 # 唐人失位后的本族专营：没有「旧唐人心」日志时，直接激怒西域汉羌下层。
 nesnd_per_concession_native_take = {
-    custom_tooltip = nesnd_per_concession_native_tt
-    show_as_tooltip = { add_modifier = { name = nesnd_per_concession_native } }
+    add_modifier = { name = nesnd_per_concession_native }
     if = { limit = { has_journal_entry = nesnd_per_old_tang_journal } custom_tooltip = nesnd_per_concession_native_old_tang_tt }
     else = { add_radicals = { value = 0.01 culture = cu:ce_xiyu strata = lower } }
-    hidden_effect = {
-        set_variable = { name = nesnd_per_concession value = flag:native }
-        add_modifier = { name = nesnd_per_concession_native }
-    }
+    set_variable = { name = nesnd_per_concession value = flag:native }
 }
 # 罢工与破坏的余波。EV = ev7／ev8。唐人失位又没有「旧唐人心」日志时，直接增减西域汉羌下层的激进派与效忠派。
 nesnd_per_mines_aftermath_harsh = {
@@ -557,7 +553,7 @@ nesnd_per_mines_aftermath_harsh = {
         if = { limit = { nesnd_per_after_tang = yes } custom_tooltip = nesnd_per_mines_harsh_old_tang_tt }
         else = { custom_tooltip = nesnd_per_mines.1.a.tt }
     }
-    hidden_effect = { set_variable = { name = nesnd_per_tension_$EV$ value = 0.04 months = 36 } }
+    set_variable = { name = nesnd_per_tension_$EV$ value = 0.04 months = 36 }
 }
 nesnd_per_mines_aftermath_soft = {
     if = {
@@ -566,7 +562,7 @@ nesnd_per_mines_aftermath_soft = {
     }
     else_if = { limit = { nesnd_per_after_tang = yes } custom_tooltip = nesnd_per_mines_soft_old_tang_tt }
     else = { custom_tooltip = nesnd_per_mines.1.b.tt }
-    hidden_effect = { set_variable = { name = nesnd_per_tension_$EV$ value = -0.04 months = 36 } }
+    set_variable = { name = nesnd_per_tension_$EV$ value = -0.04 months = 36 }
 }
 
 # 阶段奖励 10 年；「波斯之忧」（唐人失位后为「旧唐人心」）≥ 70 时减半。MOD = nesnd_per_mines_boom / nesnd_per_steel_belt / nesnd_per_gulf_oil。
@@ -646,7 +642,7 @@ nesnd_per_provoke_mark = {
 }
 
 # 主体文化去掉唐人名单中的全部文化。
-nesnd_per_drop_tang_cultures = {
+nesnd_per_remove_tang_cultures = {
     if = { limit = { country_has_primary_culture = cu:ce_xiyu } remove_primary_culture = cu:ce_xiyu }
     if = { limit = { country_has_primary_culture = cu:ce_sichuan } remove_primary_culture = cu:ce_sichuan }
     if = { limit = { country_has_primary_culture = cu:ce_chu } remove_primary_culture = cu:ce_chu }
@@ -663,8 +659,11 @@ nesnd_per_drop_tang_cultures = {
     if = { limit = { country_has_primary_culture = cu:miao } remove_primary_culture = cu:miao }
     if = { limit = { country_has_primary_culture = cu:han } remove_primary_culture = cu:han }
     if = { limit = { country_has_primary_culture = cu:ce_zhonghua } remove_primary_culture = cu:ce_zhonghua }
-    if = { limit = { country_has_primary_culture = cu:manchu } remove_primary_culture = cu:manchu }
-    if = { limit = { NOT = { country_has_primary_culture = cu:persian } } add_primary_culture = cu:persian }
+    if = { limit = { country_has_primary_culture = cu:manchu } remove_primary_culture = cu:manchu }
+}
+nesnd_per_drop_tang_cultures = {
+    nesnd_per_remove_tang_cultures = yes
+    if = { limit = { NOT = { country_has_primary_culture = cu:persian } } add_primary_culture = cu:persian }
 }
 
 # 唐人统治阶段结束：讲堂与天命说代表人物作废，矛盾条清零，记下波斯人统治。
@@ -757,7 +756,7 @@ nesnd_per_split_iraq = {
 # 主体文化改为阿拉伯。
 nesnd_per_adopt_arab_culture = {
     if = { limit = { NOT = { country_has_primary_culture = cu:mashriqi } } add_primary_culture = cu:mashriqi }
-    nesnd_per_drop_tang_cultures = yes
+    nesnd_per_remove_tang_cultures = yes
     if = { limit = { country_has_primary_culture = cu:persian } remove_primary_culture = cu:persian }
 }
 # 新伊拉克国的开局设置。国教承自本朝的逊尼或什叶，否则立什叶。
@@ -788,22 +787,27 @@ nesnd_per_irq_setup = {
 
 # 迎立阿拉伯君主：PER 改朝换代，国教不变。
 nesnd_per_arab_takeover = {
-    clear_saved_scope = nesnd_per_new_caliph
-    if = { limit = { country_has_state_religion = rel:sunni }
-        create_character = { culture = cu:mashriqi religion = rel:sunni interest_group = ig_landowners ideology = ideology_royalist age = 40 save_scope_as = nesnd_per_new_caliph }
-    }
-    else = { create_character = { culture = cu:mashriqi religion = rel:shiite interest_group = ig_landowners ideology = ideology_royalist age = 40 save_scope_as = nesnd_per_new_caliph } }
-    scope:nesnd_per_new_caliph = { set_character_as_ruler = yes }
-    if = { limit = { exists = heir heir = { NOT = { culture = { has_discrimination_trait = heritage_arab } } } }
-        if = { limit = { country_has_state_religion = rel:sunni } create_character = { heir = yes culture = cu:mashriqi religion = rel:sunni age = 18 } }
-        else = { create_character = { heir = yes culture = cu:mashriqi religion = rel:shiite age = 18 } }
-    }
+    # 人物要先造出来才能引用，预览时不存在，故这一段用一句提示代替；其余照常展示。
+    custom_tooltip = nesnd_per_caliph_enthrone_tt
+    # 须在改主体文化之前判定是否唐人执政。
     if = { limit = { nesnd_per_tang_regime = yes } ig:ig_armed_forces ?= { add_modifier = { name = nesnd_per_tang_slighted months = 60 is_decaying = yes } } }
     nesnd_per_adopt_arab_culture = yes
-    nesnd_per_sync_clergy_leader_faith = yes
     if = { limit = { NOT = { has_social_hierarchy = default_social_hierarchy } } set_social_hierarchy = default_social_hierarchy }
     add_modifier = { name = nesnd_per_new_dynasty months = 60 is_decaying = yes }
     ig:ig_devout ?= { add_modifier = { name = nesnd_per_ulama_pleased months = 36 is_decaying = yes } }
+    hidden_effect = {
+        clear_saved_scope = nesnd_per_new_caliph
+        if = { limit = { country_has_state_religion = rel:sunni }
+            create_character = { culture = cu:mashriqi religion = rel:sunni interest_group = ig_landowners ideology = ideology_royalist age = 40 save_scope_as = nesnd_per_new_caliph }
+        }
+        else = { create_character = { culture = cu:mashriqi religion = rel:shiite interest_group = ig_landowners ideology = ideology_royalist age = 40 save_scope_as = nesnd_per_new_caliph } }
+        scope:nesnd_per_new_caliph = { set_character_as_ruler = yes }
+        if = { limit = { exists = heir heir = { NOT = { culture = { has_discrimination_trait = heritage_arab } } } }
+            if = { limit = { country_has_state_religion = rel:sunni } create_character = { heir = yes culture = cu:mashriqi religion = rel:sunni age = 18 } }
+            else = { create_character = { heir = yes culture = cu:mashriqi religion = rel:shiite age = 18 } }
+        }
+        nesnd_per_sync_clergy_leader_faith = yes
+    }
     nesnd_per_end_tang_stage = yes
 }
 
