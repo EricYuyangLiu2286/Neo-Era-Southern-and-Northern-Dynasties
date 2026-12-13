@@ -304,9 +304,11 @@ nesnd_hus_manufacturing = {
 		}
 	}
 
-	# 开启时完成条件已满足的日志，引擎直接删除，不执行结局。完成条件读开启时才设的变量，日志便先开启，再正常完成。
+	# 开启时完成条件已满足的日志，引擎直接删除，不执行结局。目标须比开启时增长，开启前读不到基数，不会被删。
 	immediate = {
-		scope:journal_entry = { set_variable = nesnd_hus_manufacturing_opened }
+		scope:journal_entry = {
+			set_variable = { name = nesnd_hus_manufacturing_gdp_base value = root.gdp }
+		}
 	}
 
 	outcome = {
@@ -325,7 +327,6 @@ nesnd_hus_manufacturing = {
 		trigger = {
 			custom_tooltip = {
 				text = nesnd_hus_manufacturing_producer_tt
-				scope:journal_entry ?= { has_variable = nesnd_hus_manufacturing_opened }
 				market ?= {
 					any_market_goods = {
 						count >= 2
@@ -334,6 +335,14 @@ nesnd_hus_manufacturing = {
 				}
 			}
 			any_company = { is_producing_prestige_goods = yes }
+			custom_tooltip = {
+				text = nesnd_hus_manufacturing_gdp_growth_tt
+				trigger_if = {
+					limit = { scope:journal_entry ?= { has_variable = nesnd_hus_manufacturing_gdp_base } }
+					gdp >= { value = scope:journal_entry.var:nesnd_hus_manufacturing_gdp_base multiply = 1.5 }
+				}
+				trigger_else = { always = no }
+			}
 		}
 		effect = {
 			add_modifier = { name = nesnd_hus_manufacturing_reward years = 15 is_decaying = yes }
@@ -432,9 +441,11 @@ nesnd_hus_naval_mission = {
 	can_revolution_inherit = no
 	should_be_pinned_by_default_uninvolved_or_context = yes
 
-	# 写法与「东洲制造」相同：开启时舰船数已居前五的，也先开启，再正常完成。
+	# 写法与「东洲制造」相同：开启时舰船数已居前五的，也不会被引擎删掉。
 	immediate = {
-		scope:journal_entry = { set_variable = nesnd_hus_naval_mission_opened }
+		scope:journal_entry = {
+			set_variable = { name = nesnd_hus_naval_power_base value = root.naval_power_projection }
+		}
 	}
 
 	outcome = {
@@ -445,13 +456,20 @@ nesnd_hus_naval_mission = {
 		trigger = {
 			custom_tooltip = {
 				text = nesnd_hus_naval_top_five_tt
-				scope:journal_entry ?= { has_variable = nesnd_hus_naval_mission_opened }
 				NOT = {
 					any_country = {
 						num_ships > root.num_ships
 						count > 4
 					}
 				}
+			}
+			custom_tooltip = {
+				text = nesnd_hus_naval_power_growth_tt
+				trigger_if = {
+					limit = { scope:journal_entry ?= { has_variable = nesnd_hus_naval_power_base } }
+					naval_power_projection >= { value = scope:journal_entry.var:nesnd_hus_naval_power_base multiply = 1.3 }
+				}
+				trigger_else = { always = no }
 			}
 		}
 		effect = {
