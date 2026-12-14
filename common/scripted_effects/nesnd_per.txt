@@ -190,29 +190,49 @@ nesnd_per_faith_rank_penalty = {
     else_if = { limit = { nesnd_per_faith_is_bottom = { FAITH = $FAITH$ } } set_variable = { name = nesnd_per_faith_penalty_v value = 2 } }
     else = { set_variable = { name = nesnd_per_faith_penalty_v value = 1 } }
 }
-# 转化：影响力最高的宗教，在另几教信众最多的州里改宗其 5%（佛门、天命说两教的信众都算在内）。
-nesnd_per_faith_convert = {
-    if = { limit = { nesnd_per_faith_is_top = { FAITH = shia } } nesnd_per_faith_convert_to = { FAITH = shia REL = shiite } }
-    else_if = { limit = { nesnd_per_faith_is_top = { FAITH = sunni } } nesnd_per_faith_convert_to = { FAITH = sunni REL = sunni } }
-    else_if = { limit = { nesnd_per_faith_is_top = { FAITH = buddhist } } nesnd_per_faith_convert_to = { FAITH = buddhist REL = mahayana } }
-    else_if = { limit = { nesnd_per_faith_is_top = { FAITH = mandate } } nesnd_per_faith_convert_to = { FAITH = mandate REL = kaimeng_confucianism } }
-    if = { limit = { exists = scope:nesnd_per_faith_conv_state } trigger_event = { id = nesnd_per_faith.1 } }
-}
-nesnd_per_faith_convert_to = {
-    if = { limit = { any_scope_state = { any_scope_pop = { nesnd_per_faith_pop = yes NOT = { has_pop_religion = $REL$ } } } }
-        ordered_scope_state = {
-            limit = { any_scope_pop = { nesnd_per_faith_pop = yes NOT = { has_pop_religion = $REL$ } } }
-            order_by = state_population
-            max = 1
-            every_scope_pop = {
-                limit = { nesnd_per_faith_pop = yes NOT = { has_pop_religion = $REL$ } }
-                change_pop_religion = { target = rel:$REL$ value = 0.05 }
-            }
-            save_scope_as = nesnd_per_faith_conv_state
-        }
-        set_variable = { name = nesnd_per_faith_last_faith value = flag:$FAITH$ }
-    }
-}
+# 改宗（作者 2026-12-14）：选有其余各派信众、人口最多的一州，其 5% 归向国教。国教不是什叶派时，同州再有同样人数归向什叶派。
+# 归向什叶派的人只从国教、什叶派以外的各派中取，免得把刚入国教的人又转走。人数不足时取尽。两个人数存入变量，供通知事件显示。
+nesnd_per_faith_convert = {
+    clear_saved_scope = nesnd_per_faith_conv_state
+    ordered_scope_state = {
+        limit = { any_scope_pop = { nesnd_per_conv_source_pop = yes } }
+        order_by = state_population
+        max = 1
+        save_scope_as = nesnd_per_faith_conv_state
+    }
+    if = { limit = { exists = scope:nesnd_per_faith_conv_state }
+        set_variable = { name = nesnd_per_conv_state_n value = { value = scope:nesnd_per_faith_conv_state.nesnd_per_conv_state_pool multiply = 0.05 } }
+        set_variable = { name = nesnd_per_conv_shia_n value = 0 }
+        scope:nesnd_per_faith_conv_state = {
+            every_scope_pop = {
+                limit = { nesnd_per_conv_source_pop = yes }
+                change_pop_religion = { target = root.religion value = 0.05 }
+            }
+        }
+        if = {
+            limit = {
+                NOT = { country_has_state_religion = rel:shiite }
+                scope:nesnd_per_faith_conv_state = { any_scope_pop = { nesnd_per_conv_shia_source_pop = yes } }
+            }
+            set_local_variable = { name = nesnd_per_conv_pool value = scope:nesnd_per_faith_conv_state.nesnd_per_conv_shia_pool }
+            # script value 的 max 是上限：取“同样人数”与现有人数中较小者。
+            set_variable = { name = nesnd_per_conv_shia_n value = { value = local_var:nesnd_per_conv_pool max = var:nesnd_per_conv_state_n } }
+            set_local_variable = { name = nesnd_per_conv_ratio value = { value = var:nesnd_per_conv_shia_n divide = local_var:nesnd_per_conv_pool } }
+            scope:nesnd_per_faith_conv_state = {
+                every_scope_pop = {
+                    limit = { nesnd_per_conv_shia_source_pop = yes }
+                    change_pop_religion = { target = rel:shiite value = local_var:nesnd_per_conv_ratio }
+                }
+            }
+        }
+        set_variable = { name = nesnd_per_faith_last_faith value = flag:other }
+        if = { limit = { country_has_state_religion = rel:shiite } set_variable = { name = nesnd_per_faith_last_faith value = flag:shia } }
+        else_if = { limit = { country_has_state_religion = rel:sunni } set_variable = { name = nesnd_per_faith_last_faith value = flag:sunni } }
+        else_if = { limit = { country_has_state_religion = rel:mahayana } set_variable = { name = nesnd_per_faith_last_faith value = flag:buddhist } }
+        else_if = { limit = { country_has_state_religion = rel:kaimeng_confucianism } set_variable = { name = nesnd_per_faith_last_faith value = flag:mandate } }
+        trigger_event = { id = nesnd_per_faith.1 }
+    }
+}
 # 天命说传道：传道条满时，在传道对象最多的州改信。唐人佛门、什叶、逊尼改 25%；天命说为国教时同州非唐人什叶、逊尼另改 30%。
 nesnd_per_mandate_preach = {
     if = { limit = { any_scope_state = { any_scope_pop = { nesnd_per_preach_tang_pop = yes total_size >= 5000 } } }
