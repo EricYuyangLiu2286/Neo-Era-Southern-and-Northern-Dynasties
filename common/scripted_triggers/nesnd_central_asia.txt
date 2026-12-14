@@ -1,0 +1,216 @@
+﻿# 「中亚草原的命运」（作者 2026-12-14）的条件。
+# 地区：原版中亚战略区域 17 州，加阿富汗成立所用的 8 州，共 25 州。
+
+# State scope.
+nesnd_steppe_state = {
+	OR = {
+		nesnd_steppe_region_pashtun = yes
+		nesnd_steppe_region_kazak = yes
+		nesnd_steppe_region_turkmen = yes
+		nesnd_steppe_region_tajik = yes
+		nesnd_steppe_region_kirgiz = yes
+		nesnd_steppe_region_uzbek = yes
+		state_region = s:STATE_DZUNGARIA
+		state_region = s:STATE_TIANSHAN
+		state_region = s:STATE_JETISY
+		state_region = s:STATE_ILI
+		state_region = s:STATE_WESTERN_TIANSHAN
+	}
+}
+nesnd_steppe_region_pashtun = {
+	OR = {
+		state_region = s:STATE_KANDAHAR
+		state_region = s:STATE_KABUL
+		state_region = s:STATE_HERAT
+		state_region = s:STATE_CENTRAL_HIGHLANDS
+		state_region = s:STATE_BALKH
+		state_region = s:STATE_PASHTUNISTAN
+		state_region = s:STATE_QUETTA
+		state_region = s:STATE_NORTHERN_BALUCHISTAN
+	}
+}
+nesnd_steppe_region_kazak = {
+	OR = {
+		state_region = s:STATE_URALSK
+		state_region = s:STATE_AKTOBE
+		state_region = s:STATE_AKMOLINSK
+		state_region = s:STATE_SEMIRECHE
+		state_region = s:STATE_SYRDARYA
+	}
+}
+nesnd_steppe_region_turkmen = {
+	OR = {
+		state_region = s:STATE_TURKMENIA
+		state_region = s:STATE_MERZ
+	}
+}
+nesnd_steppe_region_tajik = {
+	OR = {
+		state_region = s:STATE_TAJIKISTAN
+	}
+}
+nesnd_steppe_region_kirgiz = {
+	OR = {
+		state_region = s:STATE_KIRGHIZIA
+		state_region = s:STATE_FERGANA
+	}
+}
+nesnd_steppe_region_uzbek = {
+	OR = {
+		state_region = s:STATE_UZBEKIA
+		state_region = s:STATE_KHIVA
+	}
+}
+
+# Culture scope. 普什图、乌兹别克等非汉中亚民族。
+nesnd_steppe_culture = {
+	OR = {
+		this = cu:pashtun
+		this = cu:uzbek
+		this = cu:tajik
+		this = cu:kazak
+		this = cu:kirgiz
+		this = cu:turkmen
+		this = cu:uighur
+		this = cu:hazara
+		this = cu:baluchi
+		this = cu:kho
+	}
+}
+
+# Country scope.
+nesnd_steppe_open = {
+	NOT = { c:QE1 ?= this }
+	NOT = { was_formed_from = QE1 }
+	NOT = { has_variable = nesnd_steppe_fate_closed }
+}
+nesnd_steppe_promised = {
+	has_variable_list = nesnd_steppe_promised_cultures
+	is_target_in_variable_list = { name = nesnd_steppe_promised_cultures target = cu:$CULTURE$ }
+}
+nesnd_steppe_suppressed = {
+	has_variable_list = nesnd_steppe_suppressed_cultures
+	is_target_in_variable_list = { name = nesnd_steppe_suppressed_cultures target = cu:$CULTURE$ }
+}
+nesnd_steppe_any_promised = {
+	OR = {
+		nesnd_steppe_promised = { CULTURE = pashtun }
+		nesnd_steppe_promised = { CULTURE = kazak }
+		nesnd_steppe_promised = { CULTURE = turkmen }
+		nesnd_steppe_promised = { CULTURE = tajik }
+		nesnd_steppe_promised = { CULTURE = kirgiz }
+		nesnd_steppe_promised = { CULTURE = uzbek }
+	}
+}
+nesnd_steppe_any_suppressed = {
+	OR = {
+		nesnd_steppe_suppressed = { CULTURE = pashtun }
+		nesnd_steppe_suppressed = { CULTURE = kazak }
+		nesnd_steppe_suppressed = { CULTURE = turkmen }
+		nesnd_steppe_suppressed = { CULTURE = tajik }
+		nesnd_steppe_suppressed = { CULTURE = kirgiz }
+		nesnd_steppe_suppressed = { CULTURE = uzbek }
+	}
+}
+# 自治区已建立，且仍为本国的附属国。
+nesnd_steppe_self_governed = {
+	c:$TAG$ ?= {
+		has_variable = nesnd_steppe_self_governance_region
+		is_subject_of = prev
+	}
+}
+# 该民族会不会提出自治：本国有一州达到人口门槛，对应的国家尚不存在，而且还没有答复过。
+nesnd_steppe_will_request = {
+	NOT = { exists = c:$TAG$ }
+	NOT = { country_has_primary_culture = cu:$CULTURE$ }
+	NOT = { nesnd_steppe_promised = { CULTURE = $CULTURE$ } }
+	NOT = { nesnd_steppe_suppressed = { CULTURE = $CULTURE$ } }
+	any_scope_state = {
+		nesnd_steppe_region_$CULTURE$ = yes
+		culture_percent_state = { target = cu:$CULTURE$ value >= $SHARE$ }
+	}
+}
+# 已承诺、州数已够。国家不存在时须有一州可作立国之地，已是本国附属国时直接并入各州。
+nesnd_steppe_can_establish = {
+	nesnd_steppe_promised = { CULTURE = $CULTURE$ }
+	NOT = { nesnd_steppe_self_governed = { TAG = $TAG$ } }
+	nesnd_steppe_count_$CULTURE$ >= $NEED$
+	trigger_if = {
+		limit = { exists = c:$TAG$ }
+		c:$TAG$ = { is_direct_subject_of = prev }
+	}
+	trigger_else = {
+		any_scope_state = { nesnd_steppe_region_$CULTURE$ = yes is_capital = no }
+	}
+}
+nesnd_steppe_any_request = {
+	OR = {
+		nesnd_steppe_will_request = { CULTURE = pashtun TAG = AFG SHARE = 0.25 }
+		nesnd_steppe_will_request = { CULTURE = kazak TAG = KAZ SHARE = 0.25 }
+		nesnd_steppe_will_request = { CULTURE = turkmen TAG = TRC SHARE = 0.25 }
+		nesnd_steppe_will_request = { CULTURE = tajik TAG = TJI SHARE = 0.25 }
+		nesnd_steppe_will_request = { CULTURE = kirgiz TAG = KYR SHARE = 0.15 }
+		nesnd_steppe_will_request = { CULTURE = uzbek TAG = UZB SHARE = 0.05 }
+	}
+}
+nesnd_steppe_any_establish = {
+	OR = {
+		nesnd_steppe_can_establish = { CULTURE = pashtun TAG = AFG NEED = 3 }
+		nesnd_steppe_can_establish = { CULTURE = kazak TAG = KAZ NEED = 3 }
+		nesnd_steppe_can_establish = { CULTURE = turkmen TAG = TRC NEED = 2 }
+		nesnd_steppe_can_establish = { CULTURE = tajik TAG = TJI NEED = 1 }
+		nesnd_steppe_can_establish = { CULTURE = kirgiz TAG = KYR NEED = 2 }
+		nesnd_steppe_can_establish = { CULTURE = uzbek TAG = UZB NEED = 2 }
+	}
+}
+nesnd_steppe_unstable = {
+	je:nesnd_steppe_fate ?= { scripted_bar_progress = { name = nesnd_steppe_stability_bar value < 75 } }
+}
+nesnd_steppe_settled = {
+	je:nesnd_steppe_fate ?= { scripted_bar_progress = { name = nesnd_steppe_stability_bar value >= 1000 } }
+}
+
+# State scope. 州内有一个会闹事的民族，占本州人口 5% 以上。
+nesnd_steppe_restless_state = {
+	nesnd_steppe_state = yes
+	OR = {
+		nesnd_steppe_restless_group = { CULTURE = pashtun }
+		nesnd_steppe_restless_group = { CULTURE = uzbek }
+		nesnd_steppe_restless_group = { CULTURE = tajik }
+		nesnd_steppe_restless_group = { CULTURE = kazak }
+		nesnd_steppe_restless_group = { CULTURE = kirgiz }
+		nesnd_steppe_restless_group = { CULTURE = turkmen }
+		nesnd_steppe_restless_minority = { CULTURE = uighur }
+		nesnd_steppe_restless_minority = { CULTURE = hazara }
+		nesnd_steppe_restless_minority = { CULTURE = baluchi }
+		nesnd_steppe_restless_minority = { CULTURE = kho }
+	}
+}
+# 可以请求自治的六族：未获承诺，且安定度低于 75，或曾遭镇压而安定度未满。
+nesnd_steppe_restless_group = {
+	culture_percent_state = { target = cu:$CULTURE$ value >= 0.05 }
+	owner = {
+		NOT = { country_has_primary_culture = cu:$CULTURE$ }
+		NOT = { nesnd_steppe_promised = { CULTURE = $CULTURE$ } }
+		OR = {
+			nesnd_steppe_unstable = yes
+			AND = {
+				nesnd_steppe_suppressed = { CULTURE = $CULTURE$ }
+				nesnd_steppe_settled = no
+			}
+		}
+	}
+}
+# 没有对应国家的四族，只看安定度。
+nesnd_steppe_restless_minority = {
+	culture_percent_state = { target = cu:$CULTURE$ value >= 0.05 }
+	owner = {
+		NOT = { country_has_primary_culture = cu:$CULTURE$ }
+		nesnd_steppe_unstable = yes
+	}
+}
+# State scope. 当地民族合计占本州人口 5% 以上。
+nesnd_steppe_content_state = {
+	nesnd_steppe_state = yes
+	nesnd_steppe_local_share >= 0.05
+}

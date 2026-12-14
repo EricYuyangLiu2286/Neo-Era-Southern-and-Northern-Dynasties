@@ -1,0 +1,164 @@
+﻿# 「中亚草原的命运」（作者 2026-12-14）：西秦以外的列强都可进入的通用日志。地区与民族见 common/scripted_triggers/nesnd_central_asia.txt。
+nesnd_steppe_fate = {
+	group = je_group_nesnd_four_quarters
+	icon = "gfx/interface/icons/event_icons/nesnd_qe1_felt_hat.dds"
+	activation_description = { always = yes }
+	can_revolution_inherit = no
+	weight = 900
+
+	is_shown_when_inactive = {
+		hidden_trigger = { nesnd_steppe_open = yes }
+		country_rank >= rank_value:great_power
+		custom_tooltip = {
+			text = nesnd_steppe_two_states_tt
+			any_scope_state = { count >= 2 nesnd_steppe_state = yes }
+		}
+	}
+	possible = {
+		custom_tooltip = {
+			text = nesnd_steppe_restive_states_tt
+			nesnd_steppe_restive_states >= 5
+		}
+	}
+
+	scripted_progress_bar = nesnd_steppe_stability_bar
+	status_desc = { desc = nesnd_steppe_fate_status }
+
+	on_monthly_pulse = { effect = { nesnd_steppe_monthly = yes } }
+
+	# 完成【内陆的安定】。排在失效之前，两者同时成立时按完成结算。
+	outcome = {
+		header = nesnd_steppe_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = nesnd_steppe_completion_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_steppe_held_regions_tt
+				nesnd_steppe_held_regions >= 25
+			}
+			custom_tooltip = {
+				text = nesnd_steppe_no_request_tt
+				nesnd_steppe_any_request = no
+			}
+			trigger_if = {
+				limit = { nesnd_steppe_promised = { CULTURE = pashtun } }
+				custom_tooltip = { text = nesnd_steppe_pashtun_kept_tt nesnd_steppe_self_governed = { TAG = AFG } }
+			}
+			trigger_if = {
+				limit = { nesnd_steppe_promised = { CULTURE = kazak } }
+				custom_tooltip = { text = nesnd_steppe_kazak_kept_tt nesnd_steppe_self_governed = { TAG = KAZ } }
+			}
+			trigger_if = {
+				limit = { nesnd_steppe_promised = { CULTURE = turkmen } }
+				custom_tooltip = { text = nesnd_steppe_turkmen_kept_tt nesnd_steppe_self_governed = { TAG = TRC } }
+			}
+			trigger_if = {
+				limit = { nesnd_steppe_promised = { CULTURE = tajik } }
+				custom_tooltip = { text = nesnd_steppe_tajik_kept_tt nesnd_steppe_self_governed = { TAG = TJI } }
+			}
+			trigger_if = {
+				limit = { nesnd_steppe_promised = { CULTURE = kirgiz } }
+				custom_tooltip = { text = nesnd_steppe_kirgiz_kept_tt nesnd_steppe_self_governed = { TAG = KYR } }
+			}
+			trigger_if = {
+				limit = { nesnd_steppe_promised = { CULTURE = uzbek } }
+				custom_tooltip = { text = nesnd_steppe_uzbek_kept_tt nesnd_steppe_self_governed = { TAG = UZB } }
+			}
+			trigger_if = {
+				limit = { nesnd_steppe_any_suppressed = yes }
+				custom_tooltip = { text = nesnd_steppe_settled_tt nesnd_steppe_settled = yes }
+			}
+		}
+		effect = {
+			add_modifier = { name = nesnd_steppe_civilization_victory years = 25 is_decaying = no }
+			custom_tooltip = {
+				text = nesnd_steppe_modernization_tt
+				every_scope_state = {
+					limit = { nesnd_steppe_state = yes }
+					add_modifier = { name = nesnd_steppe_modernization years = 25 is_decaying = no }
+				}
+				every_subject_or_below = {
+					every_scope_state = {
+						limit = { nesnd_steppe_state = yes }
+						add_modifier = { name = nesnd_steppe_modernization years = 25 is_decaying = no }
+					}
+				}
+			}
+			hidden_effect = { set_variable = nesnd_steppe_fate_closed nesnd_steppe_clear_records = yes }
+		}
+	}
+
+	# 失效：当地已经没有非汉中亚民族。许过自治的由完成结算，不走这里。
+	outcome = {
+		header = nesnd_journal_closures_header
+		effect_header = nesnd_journal_closures_effect_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_steppe_lapse_conclusion
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_steppe_five_states_tt
+				any_scope_state = { count >= 5 nesnd_steppe_state = yes }
+			}
+			custom_tooltip = {
+				text = nesnd_steppe_no_peoples_tt
+				NOT = { any_scope_state = { nesnd_steppe_state = yes nesnd_steppe_local_share >= 0.01 } }
+			}
+			custom_tooltip = {
+				text = nesnd_steppe_no_promise_tt
+				nesnd_steppe_any_promised = no
+			}
+		}
+		effect = {
+			add_modifier = { name = nesnd_steppe_new_central_asia years = 25 is_decaying = yes }
+			custom_tooltip = {
+				text = nesnd_steppe_settlement_wave_tt
+				every_scope_state = {
+					limit = { nesnd_steppe_state = yes }
+					add_modifier = { name = nesnd_steppe_settlement_wave years = 25 is_decaying = yes }
+				}
+			}
+			hidden_effect = { set_variable = nesnd_steppe_fate_closed nesnd_steppe_clear_records = yes }
+		}
+	}
+
+	# 失败：失去全部土地，或安定度为 0 时爆发内战。十年后可重来，许下的自治仍然算数。
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = nesnd_steppe_failure_conclusion
+		trigger = {
+			OR = {
+				custom_tooltip = {
+					text = nesnd_steppe_all_lost_tt
+					NOT = { any_scope_state = { nesnd_steppe_state = yes } }
+					NOT = { any_subject_or_below = { any_scope_state = { nesnd_steppe_state = yes } } }
+				}
+				custom_tooltip = {
+					text = nesnd_steppe_civil_war_tt
+					je:nesnd_steppe_fate ?= { scripted_bar_progress = { name = nesnd_steppe_stability_bar value <= 0 } }
+					OR = {
+						has_revolution = yes
+						has_any_secessionists_broken_out = yes
+					}
+				}
+			}
+		}
+		effect = {
+			add_modifier = { name = nesnd_steppe_unruly_land years = 10 is_decaying = no }
+			custom_tooltip = nesnd_steppe_reopen_tt
+			hidden_effect = {
+				set_variable = { name = nesnd_steppe_fate_closed years = 10 }
+				clear_variable_list = nesnd_steppe_suppressed_cultures
+				remove_variable = nesnd_steppe_request_wait
+			}
+		}
+	}
+
+	outcome = {
+		flags = { hidden invalid_outcome }
+		trigger = { OR = { c:QE1 ?= this was_formed_from = QE1 } }
+		effect = { nesnd_steppe_clear_records = yes }
+	}
+}
