@@ -719,22 +719,44 @@ nesnd_per_end_tang_stage = {
 }
 
 # 迎立沙阿：PER 改朝换代。恺加王子仍在国内则立他，否则另立一位波斯贵人。
-nesnd_per_shah_takeover = {
-    clear_saved_scope = nesnd_per_new_shah
-    random_scope_character = {
-        limit = { has_template = per_mohammad_shah_qajar_template is_character_alive = yes }
-        save_scope_as = nesnd_per_new_shah
-    }
-    if = { limit = { NOT = { exists = scope:nesnd_per_new_shah } }
-        create_character = {
-            culture = cu:persian
-            religion = rel:shiite
-            interest_group = ig_landowners
-            ideology = ideology_royalist
-            age = 40
-            save_scope_as = nesnd_per_new_shah
-        }
-    }
+nesnd_per_shah_takeover = {
+    save_scope_as = nesnd_per_shah_country
+    clear_saved_scope = nesnd_per_new_shah
+    # 迎回恺加沙阿，照原版巴黎公社人物的写法（create_paris_commune_characters）：本国 → 模板未用过则新造 → 别国 → 流亡池；死了才另造一位波斯沙阿。
+    random_scope_character = {
+        limit = { has_template = per_mohammad_shah_qajar_template is_character_alive = yes }
+        save_scope_as = nesnd_per_new_shah
+    }
+    if = { limit = { NOT = { exists = scope:nesnd_per_new_shah } NOT = { is_template_used = per_mohammad_shah_qajar_template } }
+        create_character = { template = per_mohammad_shah_qajar_template save_scope_as = nesnd_per_new_shah }
+    }
+    else_if = { limit = { NOT = { exists = scope:nesnd_per_new_shah } any_country = { NOT = { this = scope:nesnd_per_shah_country } any_scope_character = { has_template = per_mohammad_shah_qajar_template is_character_alive = yes NOT = { this = owner.ruler } } } }
+        random_country = {
+            limit = { NOT = { this = scope:nesnd_per_shah_country } any_scope_character = { has_template = per_mohammad_shah_qajar_template is_character_alive = yes NOT = { this = owner.ruler } } }
+            random_scope_character = {
+                limit = { has_template = per_mohammad_shah_qajar_template is_character_alive = yes NOT = { this = owner.ruler } }
+                transfer_character = scope:nesnd_per_shah_country
+                save_scope_as = nesnd_per_new_shah
+            }
+        }
+    }
+    else_if = { limit = { NOT = { exists = scope:nesnd_per_new_shah } any_character_in_exile_pool = { is_in_regional_exile_pool = no has_template = per_mohammad_shah_qajar_template } }
+        random_character_in_exile_pool = {
+            limit = { is_in_regional_exile_pool = no has_template = per_mohammad_shah_qajar_template }
+            transfer_character = scope:nesnd_per_shah_country
+            save_scope_as = nesnd_per_new_shah
+        }
+    }
+    if = { limit = { NOT = { exists = scope:nesnd_per_new_shah } }
+        create_character = {
+            culture = cu:persian
+            religion = rel:shiite
+            interest_group = ig_landowners
+            ideology = ideology_royalist
+            age = 40
+            save_scope_as = nesnd_per_new_shah
+        }
+    }
     scope:nesnd_per_new_shah = { set_character_as_ruler = yes }
     if = { limit = { exists = heir heir = { nesnd_per_tang_character = yes } }
         create_character = { heir = yes culture = cu:persian religion = rel:shiite age = 18 }
