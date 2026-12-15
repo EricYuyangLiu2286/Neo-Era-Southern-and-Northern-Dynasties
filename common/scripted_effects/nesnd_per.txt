@@ -131,8 +131,8 @@ nesnd_per_sync_clergy_ideology = {
 # 月度：三教影响力写入变量，份额写入三条进度条，算出转化速度与国教代价。须在日志 scope 内调用。
 # 第三教为佛门或天命说（nesnd_per_third_is_mandate），其影响力另存一份到 nesnd_per_inf_third_v 供比较。
 nesnd_per_faith_measure = {
-    # 三教并立：教士集团不用原版按国教起的名字（什叶派乌理玛等），改称「三教宗师」。
-    ig:ig_devout ?= { set_interest_group_name = ig_nesnd_per_clergy }
+    # 唐人统治时教士集团改称「教派宗师」；波斯人统治后按国教用原版名字。
+    nesnd_per_name_clergy = yes
     nesnd_per_sync_clergy_ideology = yes
     set_variable = { name = nesnd_per_inf_shia_v value = nesnd_per_inf_shia }
     set_variable = { name = nesnd_per_inf_sunni_v value = nesnd_per_inf_sunni }
@@ -729,13 +729,54 @@ nesnd_per_shah_takeover = {
         create_character = { heir = yes culture = cu:persian religion = rel:shiite age = 18 }
     }
     nesnd_per_drop_tang_cultures = yes
-    if = { limit = { NOT = { country_has_state_religion = rel:shiite } } set_state_religion = rel:shiite }
+    # 国教为逊尼时不变，其余改为什叶。
+    if = { limit = { NOR = { country_has_state_religion = rel:shiite country_has_state_religion = rel:sunni } } set_state_religion = rel:shiite }
     nesnd_per_sync_clergy_leader_faith = yes
     if = { limit = { NOT = { has_social_hierarchy = default_social_hierarchy } } set_social_hierarchy = default_social_hierarchy }
     add_modifier = { name = nesnd_per_new_dynasty months = 60 is_decaying = yes }
-    ig:ig_armed_forces ?= { add_modifier = { name = nesnd_per_tang_slighted months = 60 is_decaying = yes } }
-    ig:ig_devout ?= { add_modifier = { name = nesnd_per_ulama_pleased months = 36 is_decaying = yes } }
+    # 选过「团结波斯残党」：军方改组为伊朗军官团，不受冷落。
+    if = { limit = { has_variable = nesnd_per_unite_persia }
+        ig:ig_armed_forces ?= {
+            set_interest_group_name = ig_nesnd_per_iranian_officers
+            if = { limit = { has_ideology = ideology:ideology_militarist } remove_ideology = ideology_militarist }
+            if = { limit = { NOT = { has_ideology = ideology:ideology_ce_qin_royalist } } add_ideology = ideology_ce_qin_royalist }
+        }
+    }
+    else = { ig:ig_armed_forces ?= { add_modifier = { name = nesnd_per_shah_tang_ousted months = 60 is_decaying = yes } } }
+    ig:ig_devout ?= { add_modifier = { name = nesnd_per_shah_ulama_restored months = 36 is_decaying = yes } }
+    nesnd_per_replace_tang_ig_leaders = yes
     nesnd_per_end_tang_stage = yes
+    nesnd_per_name_clergy = yes
+}
+
+# 波斯人统治后，教士集团按国教用原版名字（什叶派乌理玛、逊尼派乌理玛）；唐人统治时称「教派宗师」。
+nesnd_per_name_clergy = {
+    ig:ig_devout ?= {
+        if = { limit = { owner = { has_variable = nesnd_per_persian_rule country_has_state_religion = rel:shiite } } set_interest_group_name = ig_shia_madrasahs }
+        else_if = { limit = { owner = { has_variable = nesnd_per_persian_rule country_has_state_religion = rel:sunni } } set_interest_group_name = ig_sunni_madrasahs }
+        else_if = { limit = { owner = { NOT = { has_variable = nesnd_per_persian_rule } } } set_interest_group_name = ig_nesnd_per_clergy }
+    }
+}
+
+# 伊朗建立时：西域汉羌、老秦出身的利益集团领袖流放，换上本国随机一种伊朗系文化的人物。
+nesnd_per_replace_tang_ig_leaders = {
+    every_interest_group = {
+        limit = { leader ?= { NOT = { this = owner.ruler } OR = { culture = cu:ce_xiyu culture = cu:ce_laoqin } } }
+        clear_saved_scope = nesnd_per_relead_ig
+        clear_saved_scope = nesnd_per_relead_culture
+        save_scope_as = nesnd_per_relead_ig
+        leader = { exile_character = yes }
+        owner = {
+            random_scope_state = {
+                limit = { any_scope_pop = { nesnd_per_iranian_pop = yes } }
+                random_scope_pop = { limit = { nesnd_per_iranian_pop = yes } culture = { save_scope_as = nesnd_per_relead_culture } }
+            }
+            if = { limit = { exists = scope:nesnd_per_relead_culture }
+                create_character = { ig_leader = yes interest_group = scope:nesnd_per_relead_ig culture = scope:nesnd_per_relead_culture }
+            }
+            else = { create_character = { ig_leader = yes interest_group = scope:nesnd_per_relead_ig culture = cu:persian } }
+        }
+    }
 }
 
 # 平叛：伊朗诸州另立伊朗（IRN）。内战还是独立战争，按 nesnd_per_rising_civil_war 判定。
@@ -862,6 +903,7 @@ nesnd_per_irn_setup = {
         combat_unit = { type = unit_type:combat_unit_type_cannon_artillery state_region = scope:nesnd_per_irn_scope.capital.state_region count = 3 }
     }
     create_character = { culture = cu:persian religion = rel:shiite is_general = yes interest_group = ig_armed_forces ideology = ideology_jingoist_leader }
+    nesnd_per_replace_tang_ig_leaders = yes
 }
 
 # 起义战争（由伊朗、伊拉克的隐藏事件 nesnd_per_rising.90、.91 在建国次日发起）。
