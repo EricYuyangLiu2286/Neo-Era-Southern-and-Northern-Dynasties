@@ -80,20 +80,40 @@ nesnd_per_sync_clergy_leader_faith = {
             change_character_religion = owner.religion
         }
     }
+    nesnd_per_name_clergy = yes
     nesnd_per_sync_clergy_ideology = yes
 }
 
-# 佛教（大乘佛教）或天命说为国教时，用 ideology_corporatist 临时替换 ideology_pious，避免与佛教卫道士在唐律分等上冲突；
+# 佛教（大乘佛教）为国教时，用 ideology_corporatist 临时替换 ideology_pious，避免与佛教卫道士在唐律分等上冲突；
 # 切回逊尼/什叶时（若尚未研究法团主义科技）换回 ideology_pious。
 nesnd_per_sync_clergy_ideology = {
+    # 天命说为国教：教士集团去掉虔信者、法团主义者、卫道士，改持儒林立宪派（与佛教时的法团主义者相对）；离开天命说时照记下的还原。
+    ig:ig_devout ?= {
+        if = { limit = { owner = { country_has_state_religion = rel:kaimeng_confucianism NOT = { has_variable = nesnd_per_mandate_swapped } } }
+            owner = { set_variable = nesnd_per_mandate_swapped }
+            if = { limit = { has_ideology = ideology:ideology_pious } remove_ideology = ideology_pious owner = { set_variable = nesnd_per_mandate_had_pious } }
+            if = { limit = { has_ideology = ideology:ideology_corporatist } remove_ideology = ideology_corporatist owner = { set_variable = nesnd_per_mandate_had_corporatist } }
+            if = { limit = { has_ideology = ideology:ideology_moralist } remove_ideology = ideology_moralist owner = { set_variable = nesnd_per_mandate_had_moralist } }
+            if = { limit = { NOT = { has_ideology = ideology:ideology_nesnd_confucian_constitutionalist } } add_ideology = ideology_nesnd_confucian_constitutionalist }
+        }
+        else_if = { limit = { owner = { has_variable = nesnd_per_mandate_swapped NOT = { country_has_state_religion = rel:kaimeng_confucianism } } }
+            if = { limit = { has_ideology = ideology:ideology_nesnd_confucian_constitutionalist } remove_ideology = ideology_nesnd_confucian_constitutionalist }
+            if = { limit = { owner = { has_variable = nesnd_per_mandate_had_pious } } add_ideology = ideology_pious }
+            if = { limit = { owner = { has_variable = nesnd_per_mandate_had_corporatist } } add_ideology = ideology_corporatist }
+            if = { limit = { owner = { has_variable = nesnd_per_mandate_had_moralist } } add_ideology = ideology_moralist }
+            owner = {
+                remove_variable = nesnd_per_mandate_swapped
+                if = { limit = { has_variable = nesnd_per_mandate_had_pious } remove_variable = nesnd_per_mandate_had_pious }
+                if = { limit = { has_variable = nesnd_per_mandate_had_corporatist } remove_variable = nesnd_per_mandate_had_corporatist }
+                if = { limit = { has_variable = nesnd_per_mandate_had_moralist } remove_variable = nesnd_per_mandate_had_moralist }
+            }
+        }
+    }
     ig:ig_devout ?= {
         if = {
             limit = {
                 owner = {
-                    OR = {
-                        country_has_state_religion = rel:mahayana
-                        country_has_state_religion = rel:kaimeng_confucianism
-                    }
+                    country_has_state_religion = rel:mahayana
                 }
             }
             if = {
@@ -747,6 +767,7 @@ nesnd_per_shah_takeover = {
     nesnd_per_replace_tang_ig_leaders = yes
     nesnd_per_end_tang_stage = yes
     nesnd_per_name_clergy = yes
+    nesnd_per_sync_clergy_ideology = yes
 }
 
 # 波斯人统治后，教士集团按国教用原版名字（什叶派乌理玛、逊尼派乌理玛）；唐人统治时称「教派宗师」。
@@ -754,6 +775,7 @@ nesnd_per_name_clergy = {
     ig:ig_devout ?= {
         if = { limit = { owner = { has_variable = nesnd_per_persian_rule country_has_state_religion = rel:shiite } } set_interest_group_name = ig_shia_madrasahs }
         else_if = { limit = { owner = { has_variable = nesnd_per_persian_rule country_has_state_religion = rel:sunni } } set_interest_group_name = ig_sunni_madrasahs }
+        else_if = { limit = { owner = { NOT = { has_variable = nesnd_per_persian_rule } country_has_state_religion = rel:kaimeng_confucianism } } set_interest_group_name = ig_nesnd_per_mandate_school }
         else_if = { limit = { owner = { NOT = { has_variable = nesnd_per_persian_rule } } } set_interest_group_name = ig_nesnd_per_clergy }
     }
 }
