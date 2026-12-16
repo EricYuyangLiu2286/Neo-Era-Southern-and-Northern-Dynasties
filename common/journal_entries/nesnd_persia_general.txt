@@ -519,6 +519,15 @@ nesnd_per_holy_journal = {
     weight = 1050
     timeout = 10950
     scripted_progress_bar = nesnd_per_holy_bar
+    # 开启时记下汉志的平均生活水平（照原版 00_communism 的 anarchy_starting_sol_var）；旧档里已开的日志在下一个月补记。
+    immediate = { scope:journal_entry = { set_variable = { name = nesnd_per_holy_sol_base value = root.nesnd_per_holy_sol } } }
+    on_monthly_pulse = {
+        effect = {
+            scope:journal_entry = {
+                if = { limit = { NOT = { has_variable = nesnd_per_holy_sol_base } } set_variable = { name = nesnd_per_holy_sol_base value = root.nesnd_per_holy_sol } }
+            }
+        }
+    }
     outcome = {
         header = je_standard_completion_header
         effect_header = je_standard_on_completion_header
@@ -526,7 +535,16 @@ nesnd_per_holy_journal = {
         conclusion_desc = nesnd_per_holy_done_conclusion
         trigger = {
             owns_entire_state_region = STATE_HEDJAZ
-            custom_tooltip = { text = nesnd_per_holy_offices_tt nesnd_per_holy_offices >= 30 }
+            custom_tooltip = { text = nesnd_per_holy_offices_tt nesnd_per_holy_offices >= 10 }
+            s:STATE_HEDJAZ.region_state:root ?= { is_incorporated = yes }
+            custom_tooltip = {
+                text = nesnd_per_holy_sol_tt
+                trigger_if = {
+                    limit = { scope:journal_entry ?= { has_variable = nesnd_per_holy_sol_base } }
+                    nesnd_per_holy_sol >= { value = scope:journal_entry.var:nesnd_per_holy_sol_base add = 1 }
+                }
+                trigger_else = { always = no }
+            }
             custom_tooltip = { text = nesnd_per_holy_bar_full_tt scope:journal_entry = { scripted_bar_progress = { name = nesnd_per_holy_bar value >= 100 } } }
         }
         effect = {
@@ -537,7 +555,7 @@ nesnd_per_holy_journal = {
     outcome = {
         header = je_standard_failure_header
         effect_header = je_standard_on_failure_header
-        color = "red_negative"
+        color = "blue_negative"
         conclusion_desc = nesnd_per_holy_lost_conclusion
         trigger = { NOT = { owns_entire_state_region = STATE_HEDJAZ } }
         effect = {
