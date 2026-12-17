@@ -21,6 +21,40 @@ nesnd_yn_month = {
     trigger = { c:YN1 ?= this }
     effect = {
         nesnd_yn_record_gdp = yes
+        if = {
+            limit = { has_variable = nesnd_yn_steel_district }
+            if = {
+                limit = { NOT = { var:nesnd_yn_steel_district ?= { owner = root } } }
+                remove_variable = nesnd_yn_steel_district
+            }
+            else_if = {
+                limit = {
+                    var:nesnd_yn_steel_district ?= {
+                        nesnd_yn_steelworks = yes
+                        any_scope_building = { is_building_type = building_iron_mine level >= 25 occupancy >= 0.75 }
+                        any_scope_building = { is_building_type = building_coal_mine level >= 25 occupancy >= 0.75 }
+                    }
+                }
+                var:nesnd_yn_steel_district ?= {
+                    if = {
+                        limit = { NOT = { has_modifier = nesnd_yn_coalfield } }
+                        add_modifier = { name = nesnd_yn_coalfield months = -1 }
+                    }
+                }
+                remove_variable = nesnd_yn_steel_district
+            }
+        }
+        # Reopen the leadership choices after the three commissions, including in existing saves.
+        if = {
+            limit = { var:nesnd_yn_primacy_result ?= 1 }
+            set_variable = nesnd_yn_commission_completed
+            remove_variable = nesnd_yn_primacy_result
+            remove_variable = nesnd_yn_primacy_policy
+            if = {
+                limit = { var:nesnd_yn_direction ?= 4 NOT = { has_journal_entry = nesnd_yn_primacy } }
+                add_journal_entry = { type = nesnd_yn_primacy }
+            }
+        }
         nesnd_yn_review = yes
         if = { limit = { NOT = { has_variable = nesnd_yn_first_firm } any_company = { count >= 1 } } set_variable = nesnd_yn_first_firm trigger_event = { id = nesnd_yn_assembly.49 popup = yes } }
         if = { limit = { has_variable = nesnd_yn_steel_ten NOT = { has_variable = nesnd_yn_ten_recent } NOT = { has_variable = nesnd_yn_mill_notified } }
@@ -35,7 +69,7 @@ nesnd_yn_month = {
         if = { limit = { has_variable = nesnd_yn_reviewed nesnd_yn_admission = yes NOT = { has_variable = nesnd_yn_admissions_record } } remove_variable = nesnd_yn_reviewed trigger_event = { id = nesnd_yn_assembly.44 popup = yes } }
         if = { limit = { has_variable = nesnd_yn_recorded_lord } nesnd_yn_leadership_clock = yes }
         if = {
-            limit = { is_ai = yes NOT = { has_variable = nesnd_yn_honour } }
+            limit = { is_ai = yes }
             if = { limit = { nesnd_yn_domin_basis = yes NOT = { has_variable = nesnd_yn_model_result } } set_variable = { name = nesnd_yn_direction value = 2 } }
             else_if = { limit = { nesnd_yn_succession_open = yes nesnd_yn_capital_power = yes NOT = { has_variable = nesnd_yn_primacy_result } } set_variable = { name = nesnd_yn_direction value = 4 } }
             else_if = { limit = { is_subject = no nesnd_yn_self_gov = yes NOT = { has_variable = nesnd_yn_republic_result } } set_variable = { name = nesnd_yn_direction value = 3 } }
@@ -102,7 +136,7 @@ nesnd_yn_month = {
             order_by = state_population
             max = 1
             check_range_bounds = no
-            add_modifier = { name = nesnd_yn_surplus years = 5 is_decaying = yes }
+            if = { limit = { NOT = { has_modifier = nesnd_yn_surplus } } add_modifier = { name = nesnd_yn_surplus years = 10 is_decaying = yes } }
         }
                 }
             }
