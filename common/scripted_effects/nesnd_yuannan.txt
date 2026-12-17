@@ -1,0 +1,149 @@
+﻿# Called at southern settlement, and monthly for the six-month floor and missing/zero observations.
+nesnd_yn_record_gdp = {
+    if = {
+        limit = { gdp > 0 }
+        if = {
+            limit = { game_date >= 1836.7.1 trigger_if = { limit = { has_variable = nesnd_yn_domestic_gdp } var:nesnd_yn_domestic_gdp <= 0 } }
+            set_variable = { name = nesnd_yn_domestic_gdp value = gdp }
+        }
+        if = {
+            limit = { has_global_variable = nesnd_south_settled trigger_if = { limit = { has_variable = nesnd_yn_settlement_gdp } var:nesnd_yn_settlement_gdp <= 0 } }
+            set_variable = { name = nesnd_yn_settlement_gdp value = gdp }
+        }
+    }
+}
+nesnd_yn_reset_land = {
+    remove_variable = nesnd_yn_land_plan
+    remove_variable = nesnd_yn_land_state
+    remove_variable = nesnd_yn_land_size
+    remove_variable = nesnd_yn_crop_base
+}
+nesnd_yn_reset_levy = {
+    remove_variable = nesnd_yn_levy_plan
+    remove_variable = nesnd_yn_levy_state
+    remove_variable = nesnd_yn_levy_size
+    remove_variable = nesnd_yn_sol_base
+}
+nesnd_yn_clear_commission = {
+    remove_variable = nesnd_yn_chair
+    remove_variable = nesnd_yn_extra
+    every_scope_state = {
+        limit = { has_variable = nesnd_yn_base_food }
+        remove_variable = nesnd_yn_base_food
+        remove_variable = nesnd_yn_base_size
+    }
+}
+nesnd_yn_start_commission = {
+    set_variable = nesnd_yn_chair
+    # Works that could already have passed inspection do not establish participation.
+    if = {
+        limit = { OR = { has_variable = nesnd_yn_food_result nesnd_yn_local_ready = yes nesnd_yn_port_ready = yes nesnd_yn_depot_ready = yes } }
+        set_variable = nesnd_yn_extra
+        every_scope_state = {
+            limit = { nesnd_co_yuannan_state = yes }
+            set_variable = { name = nesnd_yn_base_food value = nesnd_yn_food }
+            set_variable = { name = nesnd_yn_base_size value = num_provinces }
+        }
+    }
+}
+nesnd_yn_remove_estates = {
+    if = { limit = { has_modifier = nesnd_yn_sugar_rent } remove_modifier = nesnd_yn_sugar_rent }
+    if = { limit = { has_modifier = nesnd_yn_cotton_rent } remove_modifier = nesnd_yn_cotton_rent }
+}
+nesnd_yn_review = {
+    if = {
+        limit = { has_variable = nesnd_yn_land_plan NOT = { nesnd_yn_valid_land = yes } }
+        nesnd_yn_reset_land = yes
+        if = { limit = { has_variable = nesnd_yn_chair } nesnd_yn_clear_commission = yes }
+        remove_variable = nesnd_yn_led
+    }
+    if = {
+        limit = { has_variable = nesnd_yn_levy_plan NOT = { nesnd_yn_valid_levy = yes } }
+        nesnd_yn_reset_levy = yes
+    }
+    if = {
+        limit = { has_variable = nesnd_yn_access_size }
+        if = {
+            limit = {
+                NOT = { var:nesnd_yn_access_state ?= { owner = root num_provinces = root.var:nesnd_yn_access_size nesnd_yn_residents = yes } }
+            }
+            remove_variable = nesnd_yn_access_state
+            remove_variable = nesnd_yn_access_size
+        }
+    }
+    if = {
+        limit = { has_variable = nesnd_yn_rent_site OR = { NOT = { nesnd_yn_estate_law = yes } NOT = { var:nesnd_yn_rent_site ?= { owner = root } } } }
+        var:nesnd_yn_rent_site ?= { nesnd_yn_remove_estates = yes }
+        remove_variable = nesnd_yn_rent_site
+    }
+    if = {
+        limit = { has_variable = nesnd_yn_family_site OR = { NOT = { nesnd_yn_freehold = yes } NOT = { var:nesnd_yn_family_site ?= { owner = root } } } }
+        var:nesnd_yn_family_site ?= { if = { limit = { has_modifier = nesnd_yn_family } remove_modifier = nesnd_yn_family } }
+        remove_variable = nesnd_yn_family_site
+    }
+    if = {
+        limit = { has_variable = nesnd_yn_extra }
+        every_scope_state = {
+            limit = { nesnd_co_yuannan_state = yes trigger_if = { limit = { has_variable = nesnd_yn_base_size } NOT = { num_provinces = var:nesnd_yn_base_size } } }
+            set_variable = { name = nesnd_yn_base_food value = nesnd_yn_food }
+            set_variable = { name = nesnd_yn_base_size value = num_provinces }
+        }
+        if = {
+            limit = { has_variable = nesnd_yn_food_result nesnd_yn_new_work = yes }
+            set_variable = nesnd_yn_led
+            nesnd_yn_clear_commission = yes
+        }
+    }
+    if = {
+        limit = { NOT = { has_variable = nesnd_yn_debate } nesnd_yn_can_revise = yes }
+        set_variable = nesnd_yn_debate
+        trigger_event = { id = nesnd_yn_assembly.5 popup = yes }
+    }
+}
+nesnd_yn_sign_land = {
+    set_variable = { name = nesnd_yn_land_state value = scope:nesnd_yn_site }
+    set_variable = { name = nesnd_yn_land_size value = scope:nesnd_yn_site.num_provinces }
+    set_variable = { name = nesnd_yn_land_plan value = $PLAN$ }
+}
+nesnd_yn_sign_levy = {
+    set_variable = { name = nesnd_yn_levy_state value = scope:nesnd_yn_site }
+    set_variable = { name = nesnd_yn_levy_size value = scope:nesnd_yn_site.num_provinces }
+    set_variable = { name = nesnd_yn_levy_plan value = $PLAN$ }
+}
+nesnd_yn_finish_food = {
+    set_variable = { name = nesnd_yn_food_result value = $PLAN$ }
+    remove_variable = nesnd_yn_food_plan
+    remove_variable = nesnd_yn_alternative
+    if = {
+        limit = { has_variable = nesnd_yn_chair NOT = { has_variable = nesnd_yn_extra } }
+        set_variable = nesnd_yn_led
+        nesnd_yn_clear_commission = yes
+    }
+}
+
+nesnd_yn_supply = {
+    if = {
+        limit = { nesnd_yn_grain >= 5 nesnd_yn_grain_output = yes any_scope_building = { is_building_type = building_rice_farm level > 0 occupancy > 0 } }
+        add_modifier = { name = nesnd_yn_rice_supply years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { nesnd_yn_grain >= 5 nesnd_yn_grain_output = yes any_scope_building = { is_building_type = building_wheat_farm level > 0 occupancy > 0 } }
+        add_modifier = { name = nesnd_yn_wheat_supply years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { nesnd_yn_grain >= 5 nesnd_yn_grain_output = yes any_scope_building = { is_building_type = building_maize_farm level > 0 occupancy > 0 } }
+        add_modifier = { name = nesnd_yn_maize_supply years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { nesnd_yn_grain >= 5 nesnd_yn_grain_output = yes any_scope_building = { is_building_type = building_millet_farm level > 0 occupancy > 0 } }
+        add_modifier = { name = nesnd_yn_millet_supply years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { nesnd_yn_grain >= 5 nesnd_yn_grain_output = yes any_scope_building = { is_building_type = building_rye_farm level > 0 occupancy > 0 } }
+        add_modifier = { name = nesnd_yn_rye_supply years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { nesnd_yn_sugar >= 5 any_scope_building = { is_building_type = building_sugar_plantation level > 0 occupancy > 0 } }
+        add_modifier = { name = nesnd_yn_sugar_supply years = 5 is_decaying = yes }
+    }
+}

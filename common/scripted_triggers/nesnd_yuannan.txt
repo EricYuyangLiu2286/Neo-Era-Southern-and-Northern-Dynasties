@@ -1,0 +1,212 @@
+﻿# Country
+nesnd_yn_sponsors = { ig:ig_landowners ?= { OR = { is_in_government = yes ig_clout >= 0.15 } } }
+nesnd_yn_reform_movement = { any_political_movement = { is_political_movement_type = movement_land_reform } }
+nesnd_yn_estate_law = {
+    OR = { has_law = law_type:law_tenant_farmers has_law = law_type:law_commercialized_agriculture }
+}
+nesnd_yn_freehold = { has_law_or_variant = law_type:law_peasant_proprietorship }
+nesnd_yn_tax = {
+    OR = {
+        has_law = law_type:law_land_based_taxation
+        has_law = law_type:law_per_capita_based_taxation
+        has_law = law_type:law_proportional_taxation
+        has_law = law_type:law_graduated_taxation
+    }
+}
+# State. A working estate and a farming household are separate tests.
+nesnd_yn_households = {
+    any_scope_pop = { OR = { is_pop_type = farmers is_pop_type = peasants } }
+}
+nesnd_yn_residents = {
+    OR = {
+        population_by_culture = { target = cu:aborigine value > 0 }
+        population_by_culture = { target = cu:maori value > 0 }
+    }
+}
+nesnd_yn_crop = {
+    sg:$OUTPUT$ ?= { state_goods_production > 0 }
+    any_scope_building = { is_building_type = building_$GOOD$_plantation level > 0 occupancy > 0 }
+}
+nesnd_yn_land_site = {
+    nesnd_co_yuannan_state = yes
+    nesnd_yn_households = yes
+    OR = { nesnd_yn_crop = { GOOD = cotton OUTPUT = fabric } nesnd_yn_crop = { GOOD = sugar OUTPUT = sugar } }
+}
+nesnd_yn_can_expand = {
+    nesnd_yn_crop = { GOOD = $GOOD$ OUTPUT = $OUTPUT$ }
+    any_scope_building = { is_building_type = building_$GOOD$_plantation can_queue_building_levels = 3 }
+}
+nesnd_yn_land_open = {
+    nesnd_yn_sponsors = yes
+    any_scope_state = {
+        nesnd_yn_land_site = yes
+        OR = {
+            owner = { nesnd_yn_reform_movement = yes }
+            any_scope_building = {
+                OR = { is_building_type = building_sugar_plantation is_building_type = building_cotton_plantation }
+                is_under_construction = yes
+            }
+            AND = {
+                owner = { nesnd_yn_estate_law = yes }
+                OR = { nesnd_yn_can_expand = { GOOD = sugar OUTPUT = sugar } nesnd_yn_can_expand = { GOOD = cotton OUTPUT = fabric } }
+            }
+        }
+    }
+}
+nesnd_yn_levy_site = {
+    nesnd_co_yuannan_state = yes
+    nesnd_yn_farms > 0
+    any_scope_building = { OR = { is_building_type = building_rice_farm is_building_type = building_wheat_farm is_building_type = building_maize_farm is_building_type = building_millet_farm is_building_type = building_rye_farm is_building_type = building_livestock_ranch } level > 0 occupancy > 0 }
+    nesnd_yn_households = yes
+}
+nesnd_yn_levy_open = {
+    any_scope_state = { nesnd_yn_levy_site = yes }
+    OR = {
+        has_journal_entry = nesnd_yn_land
+        has_variable = nesnd_yn_land_result
+        nesnd_yn_reform_movement = yes
+        ig:ig_rural_folk ?= { ig_clout >= 0.05 }
+    }
+}
+nesnd_yn_food_open = {
+    any_scope_state = {
+        nesnd_co_yuannan_state = yes
+        OR = { nesnd_yn_food > 0 nesnd_yn_sugar > 0 nesnd_yn_fish_stock > 0 }
+    }
+}
+nesnd_yn_valid_land = {
+    exists = var:nesnd_yn_land_state has_variable = nesnd_yn_land_size has_variable = nesnd_yn_land_plan
+    trigger_if = {
+        limit = { exists = var:nesnd_yn_land_state has_variable = nesnd_yn_land_size has_variable = nesnd_yn_land_plan }
+        var:nesnd_yn_land_state ?= {
+            owner = root
+            num_provinces = root.var:nesnd_yn_land_size
+            nesnd_co_yuannan_state = yes
+            trigger_if = {
+                limit = { root.var:nesnd_yn_land_plan ?= 1 }
+                any_scope_building = { is_building_type = building_sugar_plantation level > 0 }
+            }
+            trigger_else_if = {
+                limit = { root.var:nesnd_yn_land_plan ?= 2 }
+                any_scope_building = { is_building_type = building_cotton_plantation level > 0 }
+            }
+            trigger_else = { nesnd_yn_land_site = yes }
+        }
+    }
+}
+nesnd_yn_valid_levy = {
+    exists = var:nesnd_yn_levy_state has_variable = nesnd_yn_levy_size has_variable = nesnd_yn_levy_plan
+    trigger_if = {
+        limit = { exists = var:nesnd_yn_levy_state has_variable = nesnd_yn_levy_size has_variable = nesnd_yn_levy_plan }
+        var:nesnd_yn_levy_state ?= { owner = root num_provinces = root.var:nesnd_yn_levy_size nesnd_yn_levy_site = yes }
+    }
+}
+nesnd_yn_access_live = {
+    exists = var:nesnd_yn_access_state has_variable = nesnd_yn_access_size exists = var:nesnd_yn_levy_state
+    trigger_if = {
+        limit = { exists = var:nesnd_yn_access_state has_variable = nesnd_yn_access_size exists = var:nesnd_yn_levy_state }
+        var:nesnd_yn_levy_state ?= {
+            this = root.var:nesnd_yn_access_state
+            num_provinces = root.var:nesnd_yn_access_size
+            nesnd_yn_residents = yes
+        }
+    }
+}
+# All five tests apply to a single mill. A zero-capacity building returns a ratio of 1.
+nesnd_yn_operating = {
+    is_building_type = building_food_industry
+    occupancy > 0.75
+    weekly_profit > 0
+    cash_reserves_available > 0
+    cash_reserves_ratio > 0.25
+    is_subsidized = no
+}
+nesnd_yn_grain_output = {
+    sg:grain ?= { state_goods_production > 0 }
+    any_scope_building = { OR = { is_building_type = building_rice_farm is_building_type = building_wheat_farm is_building_type = building_maize_farm is_building_type = building_millet_farm is_building_type = building_rye_farm } level > 0 occupancy > 0 }
+}
+nesnd_yn_local_base = {
+    OR = {
+        AND = { nesnd_yn_grain >= 5 nesnd_yn_grain_output = yes }
+        AND = { nesnd_yn_sugar >= 5 nesnd_yn_crop = { GOOD = sugar OUTPUT = sugar } }
+    }
+}
+nesnd_yn_local_mill = {
+    nesnd_co_yuannan_state = yes
+    nesnd_yn_local_base = yes
+    any_scope_building = { level >= 3 nesnd_yn_operating = yes }
+}
+nesnd_yn_port_mill = {
+    nesnd_co_yuannan_state = yes
+    any_scope_building = { level >= 3 nesnd_yn_operating = yes }
+}
+nesnd_yn_depot_mill = {
+    nesnd_co_yuannan_state = yes
+    any_scope_building = { level >= 5 nesnd_yn_operating = yes }
+}
+nesnd_yn_outlying = {
+    nesnd_co_yuannan_state = yes
+    is_capital = no
+    OR = {
+        nesnd_yn_grain_output = yes
+        nesnd_yn_crop = { GOOD = sugar OUTPUT = sugar }
+        any_scope_building = { is_building_type = building_food_industry level > 0 occupancy > 0 }
+    }
+}
+nesnd_yn_local_ready = { any_scope_state = { nesnd_yn_local_mill = yes } }
+nesnd_yn_port_ready = { nesnd_yn_mills >= 10 nesnd_yn_catch >= 6 any_scope_state = { nesnd_yn_port_mill = yes } }
+nesnd_yn_depot_ready = {
+    nesnd_yn_mills >= 10 nesnd_yn_harvest >= 25
+    any_scope_state = { nesnd_yn_depot_mill = yes }
+    any_scope_state = { nesnd_yn_outlying = yes }
+}
+# School agreements can meet the industrial test after a port award.
+nesnd_yn_grain_ready = {
+    OR = {
+        any_scope_state = { nesnd_yn_local_mill = yes nesnd_yn_grain >= 5 nesnd_yn_grain_output = yes }
+        AND = {
+            nesnd_yn_depot_ready = yes
+            any_scope_state = { nesnd_co_yuannan_state = yes nesnd_yn_grain_output = yes }
+        }
+    }
+}
+
+nesnd_yn_expanded_mill = {
+    has_variable = nesnd_yn_base_food has_variable = nesnd_yn_base_size
+    trigger_if = {
+        limit = { has_variable = nesnd_yn_base_food has_variable = nesnd_yn_base_size }
+        num_provinces = var:nesnd_yn_base_size
+        nesnd_yn_food >= { value = var:nesnd_yn_base_food add = 1 }
+    }
+}
+nesnd_yn_new_work = {
+    OR = {
+        AND = {
+            var:nesnd_yn_food_result ?= 1
+            any_scope_state = { nesnd_yn_local_mill = yes nesnd_yn_expanded_mill = yes }
+        }
+        AND = {
+            var:nesnd_yn_food_result ?= 2
+            nesnd_yn_port_ready = yes
+            any_scope_state = { nesnd_yn_port_mill = yes nesnd_yn_expanded_mill = yes }
+        }
+        AND = {
+            var:nesnd_yn_food_result ?= 3
+            nesnd_yn_depot_ready = yes
+            any_scope_state = { nesnd_yn_depot_mill = yes nesnd_yn_expanded_mill = yes }
+        }
+    }
+}
+nesnd_yn_school_state = {
+    nesnd_co_yuannan_state = yes
+    is_incorporated = yes
+    state_population > 0
+    owner = { institution_investment_level = { institution = institution_schools value >= 1 } }
+}
+nesnd_yn_can_revise = {
+    var:nesnd_yn_land_result ?= 3
+    nesnd_yn_freehold = yes
+    has_variable = nesnd_yn_led
+    has_variable = nesnd_yn_food_result
+    ig:ig_landowners ?= { has_ideology = ideology:ideology_agrarian }
+}
