@@ -49,12 +49,22 @@ nesnd_yn_secede = {
         liberty_desire >= 90
         NOT = { has_variable = nesnd_yn_break_pending }
     }
-    possible = { custom_tooltip = { text = nesnd_yn_secede_requirement nesnd_yn_can_break = yes } }
+    possible = {
+        is_subject = yes
+        custom_tooltip = { text = nesnd_yn_ui_south has_global_variable = nesnd_south_settled }
+        liberty_desire >= 90
+        OR = {
+            overlord ?= { is_at_war = yes }
+            custom_tooltip = {
+                text = nesnd_yn_ui_refused_by
+                AND = { exists = overlord var:nesnd_yn_rebuffed_by ?= overlord }
+            }
+        }
+    }
     when_taken = {
         custom_tooltip = nesnd_yn_secede_effect
-        hidden_effect = {
-            set_variable = { name = nesnd_yn_break_pending months = 2 } trigger_event = { id = nesnd_yn_assembly.27 popup = yes }
-        }
+        set_variable = { name = nesnd_yn_break_pending months = 2 }
+        trigger_event = { id = nesnd_yn_assembly.27 popup = yes }
     }
     ai_chance = { value = 5 }
 }
@@ -67,13 +77,22 @@ nesnd_yn_apply_exam = {
         NOT = { has_variable = nesnd_yn_exam_done }
     }
     possible = {
+        nesnd_yn_loyal = yes
+        custom_tooltip = { text = nesnd_yn_ui_contribution nesnd_yn_contribution = yes }
         custom_tooltip = {
-            text = nesnd_yn_apply_exam_requirement
-            nesnd_yn_loyal = yes
-            nesnd_yn_contribution = yes
+            text = nesnd_yn_ui_apply_exam_available
             NOT = { has_variable = nesnd_yn_exam_granted }
             NOT = { has_variable = nesnd_yn_exam_done }
-            any_scope_state = { nesnd_co_yuannan_state = yes nesnd_yn_civil_exam = yes }
+        }
+        any_scope_state = {
+            custom_tooltip = { text = nesnd_yn_ui_homeland nesnd_co_yuannan_state = yes }
+            custom_tooltip = { text = nesnd_yn_ui_valid_council nesnd_yn_valid_council = yes }
+            is_incorporated = yes
+            any_scope_building = { is_building_type = building_government_administration level >= 1 occupancy > 0 }
+            owner = {
+                institution_investment_level = { institution = institution_schools value >= 2 }
+                OR = { has_law = law_type:law_appointed_bureaucrats has_law = law_type:law_elected_bureaucrats }
+            }
         }
     }
     when_taken = {
@@ -103,14 +122,21 @@ nesnd_yn_apply_fund = {
         NOT = { has_variable = nesnd_yn_fund_done }
     }
     possible = {
+        nesnd_yn_loyal = yes
+        custom_tooltip = { text = nesnd_yn_ui_contribution nesnd_yn_contribution = yes }
         custom_tooltip = {
-            text = nesnd_yn_apply_fund_requirement
-            nesnd_yn_loyal = yes
-            nesnd_yn_contribution = yes
+            text = nesnd_yn_ui_apply_fund_available
             NOT = { has_variable = nesnd_yn_finance_state }
             NOT = { has_variable = nesnd_yn_fund_done }
-            fixed_income > 0
-            any_scope_state = { nesnd_co_yuannan_state = yes nesnd_yn_treasury_site = yes }
+        }
+        fixed_income > 0
+        any_scope_state = {
+            custom_tooltip = { text = nesnd_yn_ui_homeland nesnd_co_yuannan_state = yes }
+            state_population > 0
+            OR = {
+                any_scope_building = { is_building_type = building_government_administration can_queue_building_levels = 1 }
+                any_scope_building = { is_building_type = building_port can_queue_building_levels = 2 }
+            }
         }
     }
     when_taken = {
@@ -134,7 +160,15 @@ nesnd_yn_apply_fund = {
 
 nesnd_yn_apply_tribute = {
     is_shown = { c:YN1 ?= this nesnd_yn_can_apply = yes is_subject_type = subject_type_dominion }
-    possible = { custom_tooltip = { text = nesnd_yn_apply_tribute_requirement nesnd_yn_can_convert = yes } }
+    possible = {
+        liberty_desire >= 50
+        nesnd_yn_tribute_rules = yes
+        OR = {
+            custom_tooltip = { text = nesnd_yn_ui_councils_result has_variable = nesnd_yn_councils_result }
+            custom_tooltip = { text = nesnd_yn_ui_industrial_partner has_variable = nesnd_yn_industrial_partner }
+            custom_tooltip = { text = nesnd_yn_ui_external_post has_variable = nesnd_yn_external_post }
+        }
+    }
     when_taken = {
         custom_tooltip = nesnd_yn_apply_tribute_effect
         hidden_effect = {
@@ -156,7 +190,30 @@ nesnd_yn_apply_tribute = {
 
 nesnd_yn_apply_resign = {
     is_shown = { c:YN1 ?= this nesnd_yn_can_apply = yes liberty_desire >= 75 }
-    possible = { custom_tooltip = { text = nesnd_yn_apply_resign_requirement nesnd_yn_can_resign = yes } }
+    possible = {
+        liberty_desire >= 75
+        OR = {
+            custom_tooltip = {
+                text = nesnd_yn_ui_allies
+                AND = {
+                    has_variable = nesnd_yn_two_partners
+                    any_country = { count >= 2 has_variable = nesnd_yn_partner is_country_alive = yes }
+                }
+            }
+            AND = {
+                in_default = no
+                custom_tooltip = {
+                    text = nesnd_yn_ui_resign_gdp
+                    has_variable = nesnd_yn_settlement_gdp
+                    trigger_if = {
+                        limit = { has_variable = nesnd_yn_settlement_gdp }
+                        var:nesnd_yn_settlement_gdp > 0
+                        gdp >= { value = var:nesnd_yn_settlement_gdp multiply = 1.8 }
+                    }
+                }
+            }
+        }
+    }
     when_taken = {
         custom_tooltip = nesnd_yn_apply_resign_effect
         hidden_effect = {
@@ -178,11 +235,17 @@ nesnd_yn_apply_resign = {
 nesnd_yn_examine = {
     is_shown = { c:YN1 ?= this var:nesnd_yn_exam_granted ?= overlord is_subject = yes NOT = { has_variable = nesnd_yn_exam_done } }
     possible = {
-        custom_tooltip = {
-            text = nesnd_yn_examine_requirement
-            any_scope_state = { nesnd_co_yuannan_state = yes nesnd_yn_civil_exam = yes }
-            nesnd_yn_loyal = yes
+        any_scope_state = {
+            custom_tooltip = { text = nesnd_yn_ui_homeland nesnd_co_yuannan_state = yes }
+            custom_tooltip = { text = nesnd_yn_ui_valid_council nesnd_yn_valid_council = yes }
+            is_incorporated = yes
+            any_scope_building = { is_building_type = building_government_administration level >= 1 occupancy > 0 }
+            owner = {
+                institution_investment_level = { institution = institution_schools value >= 2 }
+                OR = { has_law = law_type:law_appointed_bureaucrats has_law = law_type:law_elected_bureaucrats }
+            }
         }
+        nesnd_yn_loyal = yes
     }
     when_taken = {
         custom_tooltip = nesnd_yn_examine_effect
@@ -192,7 +255,6 @@ nesnd_yn_examine = {
                 order_by = state_population
                 max = 1
                 check_range_bounds = no
-                set_variable = nesnd_yn_exam_held
             } set_variable = { name = nesnd_yn_exam_done value = overlord } remove_variable = nesnd_yn_exam_granted overlord ?= { nesnd_yn_register_work = yes }
         }
     }
@@ -204,9 +266,8 @@ nesnd_yn_regional_request = {
     possible = { always = yes }
     when_taken = {
         custom_tooltip = nesnd_yn_regional_request_effect
-        hidden_effect = {
-            set_variable = { name = nesnd_yn_peer_contact months = 2 } trigger_event = { id = nesnd_yn_assembly.28 popup = yes }
-        }
+        set_variable = { name = nesnd_yn_peer_contact months = 2 }
+        trigger_event = { id = nesnd_yn_assembly.28 popup = yes }
     }
     ai_chance = { value = 20 }
 }
@@ -224,9 +285,35 @@ nesnd_yn_transfer = {
         }
     }
     possible = {
-        custom_tooltip = {
-            text = nesnd_yn_transfer_requirement
-            overlord ?= { any_direct_subject = { nesnd_yn_transferable = yes } }
+        overlord ?= {
+            any_direct_subject = {
+                c:YN1 ?= { is_subject_type = subject_type_tributary }
+                custom_tooltip = {
+                    text = nesnd_yn_ui_transfer_approved
+                    var:nesnd_yn_peer_plan ?= 3
+                    has_variable = nesnd_yn_authorised
+                    NOT = { has_variable = nesnd_yn_peer_notice }
+                    has_variable = nesnd_yn_peer_term
+                    var:nesnd_yn_peer_lord ?= overlord
+                }
+                custom_tooltip = { text = nesnd_yn_ui_peer nesnd_yn_peer = yes }
+                custom_tooltip = { text = nesnd_yn_ui_partner has_variable = nesnd_yn_partner }
+                c:YN1 ?= { relations:prev >= 50 }
+                c:YN1 ?= { relations:prev >= 80 }
+                gdp_ownership_ratio = { target = c:YN1 value >= 0.30 }
+                OR = {
+                    is_subject_type = subject_type_dominion
+                    is_subject_type = subject_type_puppet
+                    is_subject_type = subject_type_protectorate
+                    is_subject_type = subject_type_tributary
+                }
+                c:YN1 ?= {
+                    is_subject_type = subject_type_tributary
+                    can_transfer_subject = prev
+                    OR = { is_adjacent_to_country = prev AND = { has_port_country = yes prev = { has_port_country = yes } } }
+                }
+                exists = capital
+            }
         }
     }
     when_taken = {
@@ -407,11 +494,17 @@ nesnd_yn_military_exam = {
         NOT = { has_variable = nesnd_yn_exam_done }
     }
     possible = {
-        custom_tooltip = {
-            text = nesnd_yn_military_exam_requirement
-            any_scope_state = { nesnd_co_yuannan_state = yes nesnd_yn_civil_exam = yes }
-            nesnd_yn_loyal = yes
+        any_scope_state = {
+            custom_tooltip = { text = nesnd_yn_ui_homeland nesnd_co_yuannan_state = yes }
+            custom_tooltip = { text = nesnd_yn_ui_valid_council nesnd_yn_valid_council = yes }
+            is_incorporated = yes
+            any_scope_building = { is_building_type = building_government_administration level >= 1 occupancy > 0 }
+            owner = {
+                institution_investment_level = { institution = institution_schools value >= 2 }
+                OR = { has_law = law_type:law_appointed_bureaucrats has_law = law_type:law_elected_bureaucrats }
+            }
         }
+        nesnd_yn_loyal = yes
     }
     when_taken = {
         custom_tooltip = nesnd_yn_military_exam_effect
@@ -421,7 +514,6 @@ nesnd_yn_military_exam = {
                 order_by = state_population
                 max = 1
                 check_range_bounds = no
-                set_variable = nesnd_yn_exam_held
             } set_variable = { name = nesnd_yn_exam_done value = overlord } set_variable = { name = nesnd_yn_military_office value = overlord } remove_variable = nesnd_yn_exam_granted overlord ?= { nesnd_yn_register_work = yes }
         }
     }
@@ -436,9 +528,10 @@ nesnd_yn_accept_ruling = {
         NOT = { has_variable = nesnd_yn_ruling_peer }
     }
     possible = {
-        custom_tooltip = {
-            text = nesnd_yn_accept_ruling_requirement
-            overlord ?= { any_direct_subject = { var:nesnd_yn_peer_plan ?= 2 nesnd_yn_post_live = yes } }
+        overlord ?= {
+            any_direct_subject = {
+                custom_tooltip = { text = nesnd_yn_ui_local_delegation var:nesnd_yn_peer_plan ?= 2 nesnd_yn_post_live = yes }
+            }
         }
     }
     when_taken = {
@@ -464,12 +557,9 @@ nesnd_yn_accept_ruling = {
 nesnd_yn_seek_return = {
     is_shown = { has_variable = nesnd_yn_recovery c:YN1 ?= { is_subject = no } }
     possible = {
-        custom_tooltip = {
-            text = nesnd_yn_seek_return_requirement
-            is_at_war = no
-            is_diplomatic_play_committed_participant = no
-            can_create_diplomatic_pact = { target = c:YN1 type = dominion }
-        }
+        is_at_war = no
+        is_diplomatic_play_committed_participant = no
+        can_create_diplomatic_pact = { target = c:YN1 type = dominion }
     }
     when_taken = {
         custom_tooltip = nesnd_yn_seek_return_effect
