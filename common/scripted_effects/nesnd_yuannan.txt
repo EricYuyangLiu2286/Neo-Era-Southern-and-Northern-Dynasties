@@ -154,7 +154,7 @@ nesnd_yn_supply = {
             nesnd_yn_grain_output = yes
             any_scope_building = { is_building_type = building_rice_farm level > 0 occupancy > 0 }
         }
-        add_modifier = { name = nesnd_yn_rice_supply years = 10 is_decaying = yes }
+        if = { limit = { NOR = { has_modifier = nesnd_yn_local_farm10 has_modifier = nesnd_yn_local_farm15 } } add_modifier = { name = nesnd_yn_rice_supply years = 10 is_decaying = yes } }
     }
     else_if = {
         limit = {
@@ -162,7 +162,7 @@ nesnd_yn_supply = {
             nesnd_yn_grain_output = yes
             any_scope_building = { is_building_type = building_wheat_farm level > 0 occupancy > 0 }
         }
-        add_modifier = { name = nesnd_yn_wheat_supply years = 10 is_decaying = yes }
+        if = { limit = { NOR = { has_modifier = nesnd_yn_local_farm10 has_modifier = nesnd_yn_local_farm15 } } add_modifier = { name = nesnd_yn_wheat_supply years = 10 is_decaying = yes } }
     }
     else_if = {
         limit = {
@@ -170,7 +170,7 @@ nesnd_yn_supply = {
             nesnd_yn_grain_output = yes
             any_scope_building = { is_building_type = building_maize_farm level > 0 occupancy > 0 }
         }
-        add_modifier = { name = nesnd_yn_maize_supply years = 10 is_decaying = yes }
+        if = { limit = { NOR = { has_modifier = nesnd_yn_local_farm10 has_modifier = nesnd_yn_local_farm15 } } add_modifier = { name = nesnd_yn_maize_supply years = 10 is_decaying = yes } }
     }
     else_if = {
         limit = {
@@ -178,7 +178,7 @@ nesnd_yn_supply = {
             nesnd_yn_grain_output = yes
             any_scope_building = { is_building_type = building_millet_farm level > 0 occupancy > 0 }
         }
-        add_modifier = { name = nesnd_yn_millet_supply years = 10 is_decaying = yes }
+        if = { limit = { NOR = { has_modifier = nesnd_yn_local_farm10 has_modifier = nesnd_yn_local_farm15 } } add_modifier = { name = nesnd_yn_millet_supply years = 10 is_decaying = yes } }
     }
     else_if = {
         limit = {
@@ -186,7 +186,7 @@ nesnd_yn_supply = {
             nesnd_yn_grain_output = yes
             any_scope_building = { is_building_type = building_rye_farm level > 0 occupancy > 0 }
         }
-        add_modifier = { name = nesnd_yn_rye_supply years = 10 is_decaying = yes }
+        if = { limit = { NOR = { has_modifier = nesnd_yn_local_farm10 has_modifier = nesnd_yn_local_farm15 } } add_modifier = { name = nesnd_yn_rye_supply years = 10 is_decaying = yes } }
     }
     else_if = {
         limit = { nesnd_yn_sugar >= 5 any_scope_building = { is_building_type = building_sugar_plantation level > 0 occupancy > 0 } }
@@ -198,9 +198,10 @@ nesnd_yn_supply = {
                     has_modifier = nesnd_yn_deal_sugar_plantation_regular
                 }
             }
-            add_modifier = { name = nesnd_yn_sugar_supply years = 10 is_decaying = yes }
+            nesnd_yn_pay_sugar10 = { YEARS = 10 }
         }
     }
+    nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_food3 HIGH = nesnd_yn_local_food5 YEARS = 10 }
 }
 
 nesnd_yn_count_stake = {
@@ -317,7 +318,10 @@ nesnd_yn_finance_start = {
 }
 
 nesnd_yn_register_work = {
-    change_relations = { country = c:YN1 value = 10 }
+    if = { limit = { NOT = { has_variable = $FLAG$ } }
+        set_variable = { name = $FLAG$ years = 10 }
+        change_relations = { country = c:YN1 value = 10 }
+    }
     if = { limit = { NOT = { has_variable = nesnd_yn_court_work } } set_variable = { name = nesnd_yn_court_work value = 0 } }
     change_variable = { name = nesnd_yn_court_work add = 1 }
 }
@@ -350,8 +354,34 @@ nesnd_yn_honour_peer = {
         c:YN1 ?= { nesnd_yn_grant_partner = yes }
         set_variable = nesnd_yn_fulfilled
     }
-    if = { limit = { var:nesnd_yn_peer_plan ?= 3 } set_variable = nesnd_yn_joined_delivery }
+    if = { limit = { var:nesnd_yn_peer_plan ?= 3 }
+        if = { limit = { NOT = { has_variable = nesnd_yn_joined_delivery } }
+            capital = { nesnd_yn_award_first = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 10 } }
+        }
+        set_variable = nesnd_yn_joined_delivery
+    }
     if = { limit = { var:nesnd_yn_peer_plan ?= 2 }
+        if = {
+            limit = { NOT = { has_variable = nesnd_yn_delegated_post } }
+            c:YN1 ?= {
+                if = {
+                    limit = { NOT = { has_variable = nesnd_yn_sent_1 } }
+                    set_variable = nesnd_yn_sent_1
+                    add_modifier = { name = nesnd_yn_envoy_1 years = 15 is_decaying = yes }
+                }
+                else_if = {
+                    limit = { NOT = { has_variable = nesnd_yn_sent_2 } }
+                    set_variable = nesnd_yn_sent_2
+                    add_modifier = { name = nesnd_yn_envoy_2 years = 15 is_decaying = yes }
+                }
+                else_if = {
+                    limit = { NOT = { has_variable = nesnd_yn_sent_3 } }
+                    set_variable = nesnd_yn_sent_3
+                    add_modifier = { name = nesnd_yn_envoy_3 years = 15 is_decaying = yes }
+                }
+            }
+        }
+        set_variable = { name = nesnd_yn_delegated_district value = var:nesnd_yn_peer_site }
         set_variable = nesnd_yn_delegated_post
         c:YN1 ?= {
             if = {
@@ -363,7 +393,7 @@ nesnd_yn_honour_peer = {
                 set_variable = { name = nesnd_yn_confirmed_ruling value = overlord }
             }
         }
-        var:nesnd_yn_peer_lord ?= { nesnd_yn_register_work = yes }
+        var:nesnd_yn_peer_lord ?= { nesnd_yn_register_work = { FLAG = nesnd_yn_ct_registered_commission } }
         c:YN1 ?= { nesnd_yn_ensure_term = yes set_variable = { name = nesnd_yn_external_post value = overlord } }
     }
     nesnd_yn_release_peer = yes
@@ -1596,323 +1626,146 @@ nesnd_yn_trade_reward = {
     if = {
         limit = { var:nesnd_yn_trade_type ?= 1 }
         set_variable = nesnd_yn_awarded_1
-        var:nesnd_yn_factory_state ?= {
-            if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_steel_mill_major }
-                }
-                if = {
-                    limit = { has_modifier = nesnd_yn_deal_steel_mill_regular }
-                    remove_modifier = nesnd_yn_deal_steel_mill_regular
-                }
-                add_modifier = { name = nesnd_yn_deal_steel_mill_major years = 15 is_decaying = yes }
-            }
-            else_if = {
-                limit = {
-                    NOR = { has_modifier = nesnd_yn_deal_steel_mill_regular has_modifier = nesnd_yn_deal_steel_mill_major }
-                }
-                add_modifier = { name = nesnd_yn_deal_steel_mill_regular years = 10 is_decaying = yes }
-            }
+        if = {
+            limit = { has_variable = nesnd_yn_large }
+            var:nesnd_yn_source_state ?= { nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_iron10 HIGH = nesnd_yn_local_iron15 YEARS = 15 } nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 15 } }
+            var:nesnd_yn_second_state ?= { nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_coal10 HIGH = nesnd_yn_local_coal15 YEARS = 15 } nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 15 } }
+            var:nesnd_yn_factory_state ?= { nesnd_yn_pay_steel15 = { YEARS = 15 } nesnd_yn_award_first = { LOW = nesnd_yn_local_heavy10 HIGH = nesnd_yn_local_heavy15 YEARS = 15 } }
         }
-        var:nesnd_yn_source_state ?= {
-            if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_iron_mine_major }
-                }
-                if = {
-                    limit = { has_modifier = nesnd_yn_deal_iron_mine_regular }
-                    remove_modifier = nesnd_yn_deal_iron_mine_regular
-                }
-                add_modifier = { name = nesnd_yn_deal_iron_mine_major years = 15 is_decaying = yes }
-            }
-            else_if = {
-                limit = {
-                    NOR = { has_modifier = nesnd_yn_deal_iron_mine_regular has_modifier = nesnd_yn_deal_iron_mine_major }
-                }
-                add_modifier = { name = nesnd_yn_deal_iron_mine_regular years = 10 is_decaying = yes }
-            }
+        else = {
+            var:nesnd_yn_source_state ?= { nesnd_yn_award_first = { LOW = nesnd_yn_local_iron10 HIGH = nesnd_yn_local_iron15 YEARS = 10 } nesnd_yn_award_first = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 10 } }
+            var:nesnd_yn_second_state ?= { nesnd_yn_award_first = { LOW = nesnd_yn_local_coal10 HIGH = nesnd_yn_local_coal15 YEARS = 10 } nesnd_yn_award_first = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 10 } }
+            var:nesnd_yn_factory_state ?= { nesnd_yn_pay_steel10 = { YEARS = 10 } }
         }
-        var:nesnd_yn_second_state ?= {
-            if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_coal_mine_major }
-                }
-                if = {
-                    limit = { has_modifier = nesnd_yn_deal_coal_mine_regular }
-                    remove_modifier = nesnd_yn_deal_coal_mine_regular
-                }
-                add_modifier = { name = nesnd_yn_deal_coal_mine_major years = 15 is_decaying = yes }
-            }
-            else_if = {
-                limit = {
-                    NOR = { has_modifier = nesnd_yn_deal_coal_mine_regular has_modifier = nesnd_yn_deal_coal_mine_major }
-                }
-                add_modifier = { name = nesnd_yn_deal_coal_mine_regular years = 10 is_decaying = yes }
-            }
-        }
-        c:YN1 ?= { set_variable = nesnd_yn_succeeded_steel }
     }
     else_if = {
         limit = { var:nesnd_yn_trade_type ?= 2 }
         set_variable = nesnd_yn_awarded_2
-        var:nesnd_yn_factory_state ?= {
-            if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_chemical_plant_major }
+        if = {
+            limit = { has_variable = nesnd_yn_large }
+            var:nesnd_yn_source_state ?= { nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_sulfur10 HIGH = nesnd_yn_local_sulfur15 YEARS = 15 } nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_safety5 HIGH = nesnd_yn_local_safety10 YEARS = 15 } }
+            var:nesnd_yn_factory_state ?= { nesnd_yn_pay_chemical15 = { YEARS = 15 } }
+            c:YN1 ?= {
+                ordered_scope_state = {
+                    limit = { nesnd_co_yuannan_state = yes nesnd_yn_grain_workers > 0 }
+                    order_by = nesnd_yn_grain_workers
+                    max = 1
+                    check_range_bounds = no
+                    nesnd_yn_pay_farm15 = { YEARS = 15 }
                 }
-                if = {
-                    limit = { has_modifier = nesnd_yn_deal_chemical_plant_regular }
-                    remove_modifier = nesnd_yn_deal_chemical_plant_regular
-                }
-                add_modifier = { name = nesnd_yn_deal_chemical_plant_major years = 15 is_decaying = yes }
-            }
-            else_if = {
-                limit = {
-                    NOR = {
-                        has_modifier = nesnd_yn_deal_chemical_plant_regular
-                        has_modifier = nesnd_yn_deal_chemical_plant_major
-                    }
-                }
-                add_modifier = { name = nesnd_yn_deal_chemical_plant_regular years = 10 is_decaying = yes }
             }
         }
-        var:nesnd_yn_source_state ?= {
-            if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_sulfur_mine_major }
+        else = {
+            var:nesnd_yn_source_state ?= { nesnd_yn_award_first = { LOW = nesnd_yn_local_sulfur10 HIGH = nesnd_yn_local_sulfur15 YEARS = 10 } nesnd_yn_award_first = { LOW = nesnd_yn_local_safety5 HIGH = nesnd_yn_local_safety10 YEARS = 10 } }
+            var:nesnd_yn_factory_state ?= { nesnd_yn_pay_chemical10 = { YEARS = 10 } }
+            c:YN1 ?= {
+                ordered_scope_state = {
+                    limit = { nesnd_co_yuannan_state = yes nesnd_yn_grain_workers > 0 }
+                    order_by = nesnd_yn_grain_workers
+                    max = 1
+                    check_range_bounds = no
+                    nesnd_yn_pay_farm10 = { YEARS = 10 }
                 }
-                if = {
-                    limit = { has_modifier = nesnd_yn_deal_sulfur_mine_regular }
-                    remove_modifier = nesnd_yn_deal_sulfur_mine_regular
-                }
-                add_modifier = { name = nesnd_yn_deal_sulfur_mine_major years = 15 is_decaying = yes }
-            }
-            else_if = {
-                limit = {
-                    NOR = {
-                        has_modifier = nesnd_yn_deal_sulfur_mine_regular
-                        has_modifier = nesnd_yn_deal_sulfur_mine_major
-                    }
-                }
-                add_modifier = { name = nesnd_yn_deal_sulfur_mine_regular years = 10 is_decaying = yes }
             }
         }
-        c:YN1 ?= { set_variable = nesnd_yn_succeeded_fert }
     }
     else_if = {
         limit = { var:nesnd_yn_trade_type ?= 3 }
         set_variable = nesnd_yn_awarded_CO
-        var:nesnd_yn_factory_state ?= {
-            if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_textile_mill_major }
-                }
-                if = { limit = { has_modifier = nesnd_yn_mill_textiles } remove_modifier = nesnd_yn_mill_textiles }
-                if = {
-                    limit = { has_modifier = nesnd_yn_deal_textile_mill_regular }
-                    remove_modifier = nesnd_yn_deal_textile_mill_regular
-                }
-                add_modifier = { name = nesnd_yn_deal_textile_mill_major years = 15 is_decaying = yes }
-            }
-            else_if = {
-                limit = {
-                    NOR = {
-                        has_modifier = nesnd_yn_mill_textiles
-                        has_modifier = nesnd_yn_deal_textile_mill_regular
-                        has_modifier = nesnd_yn_deal_textile_mill_major
-                    }
-                }
-                add_modifier = { name = nesnd_yn_deal_textile_mill_regular years = 10 is_decaying = yes }
-            }
+        if = {
+            limit = { has_variable = nesnd_yn_large }
+            var:nesnd_yn_source_state ?= { nesnd_yn_pay_cotton15 = { YEARS = 15 } nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_plantations10 HIGH = nesnd_yn_local_plantations15 YEARS = 15 } }
+            var:nesnd_yn_factory_state ?= { nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_fabric10 HIGH = nesnd_yn_local_fabric15 YEARS = 15 } nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_light10 HIGH = nesnd_yn_local_light15 YEARS = 15 } }
         }
-        var:nesnd_yn_source_state ?= {
-            if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_cotton_plantation_major }
-                }
-                if = { limit = { has_modifier = nesnd_yn_cotton_rent } remove_modifier = nesnd_yn_cotton_rent }
-                if = {
-                    limit = { has_modifier = nesnd_yn_deal_cotton_plantation_regular }
-                    remove_modifier = nesnd_yn_deal_cotton_plantation_regular
-                }
-                add_modifier = { name = nesnd_yn_deal_cotton_plantation_major years = 15 is_decaying = yes }
-            }
-            else_if = {
-                limit = {
-                    NOR = {
-                        has_modifier = nesnd_yn_cotton_rent
-                        has_modifier = nesnd_yn_deal_cotton_plantation_regular
-                        has_modifier = nesnd_yn_deal_cotton_plantation_major
-                    }
-                }
-                add_modifier = { name = nesnd_yn_deal_cotton_plantation_regular years = 10 is_decaying = yes }
-            }
+        else = {
+            var:nesnd_yn_source_state ?= { nesnd_yn_pay_cotton10 = { YEARS = 10 } nesnd_yn_award_first = { LOW = nesnd_yn_local_plantations10 HIGH = nesnd_yn_local_plantations15 YEARS = 10 } }
+            var:nesnd_yn_factory_state ?= { nesnd_yn_award_first = { LOW = nesnd_yn_local_fabric10 HIGH = nesnd_yn_local_fabric15 YEARS = 10 } nesnd_yn_award_first = { LOW = nesnd_yn_local_light10 HIGH = nesnd_yn_local_light15 YEARS = 10 } }
         }
-        c:YN1 ?= { set_variable = nesnd_yn_succeeded_cot }
     }
     else_if = {
         limit = { var:nesnd_yn_trade_type ?= 4 }
         set_variable = nesnd_yn_awarded_CO
-        var:nesnd_yn_factory_state ?= {
+        if = {
+            limit = { has_variable = nesnd_yn_large }
+            var:nesnd_yn_source_state ?= { nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_dye10 HIGH = nesnd_yn_local_dye15 YEARS = 15 } nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 15 } }
             if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_textile_mill_major }
-                }
-                if = { limit = { has_modifier = nesnd_yn_mill_textiles } remove_modifier = nesnd_yn_mill_textiles }
-                if = {
-                    limit = { has_modifier = nesnd_yn_deal_textile_mill_regular }
-                    remove_modifier = nesnd_yn_deal_textile_mill_regular
-                }
-                add_modifier = { name = nesnd_yn_deal_textile_mill_major years = 15 is_decaying = yes }
+                limit = { var:nesnd_yn_factory_state ?= { nesnd_yn_active_port = yes } }
+                var:nesnd_yn_factory_state ?= { nesnd_yn_pay_export10 = { YEARS = 15 } nesnd_yn_pay_center15 = { YEARS = 15 } }
             }
             else_if = {
-                limit = {
-                    NOR = {
-                        has_modifier = nesnd_yn_mill_textiles
-                        has_modifier = nesnd_yn_deal_textile_mill_regular
-                        has_modifier = nesnd_yn_deal_textile_mill_major
+                limit = { c:YN1 ?= { any_scope_state = { nesnd_yn_active_port = yes } } }
+                c:YN1 = {
+                    ordered_scope_state = {
+                        limit = { nesnd_yn_active_port = yes }
+                        order_by = nesnd_yn_market_workers
+                        max = 1
+                        check_range_bounds = no
+                        nesnd_yn_pay_export10 = { YEARS = 15 } nesnd_yn_pay_center15 = { YEARS = 15 }
                     }
                 }
-                add_modifier = { name = nesnd_yn_deal_textile_mill_regular years = 10 is_decaying = yes }
             }
+            else = { var:nesnd_yn_factory_state ?= { nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 15 } } }
         }
-        var:nesnd_yn_source_state ?= {
+        else = {
+            var:nesnd_yn_source_state ?= { nesnd_yn_award_first = { LOW = nesnd_yn_local_dye10 HIGH = nesnd_yn_local_dye15 YEARS = 10 } nesnd_yn_award_first = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 10 } }
             if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_dye_plantation_major }
-                }
-                if = {
-                    limit = { has_modifier = nesnd_yn_deal_dye_plantation_regular }
-                    remove_modifier = nesnd_yn_deal_dye_plantation_regular
-                }
-                add_modifier = { name = nesnd_yn_deal_dye_plantation_major years = 15 is_decaying = yes }
+                limit = { var:nesnd_yn_factory_state ?= { nesnd_yn_active_port = yes } }
+                var:nesnd_yn_factory_state ?= { nesnd_yn_pay_export5 = { YEARS = 10 } nesnd_yn_pay_center10 = { YEARS = 10 } }
             }
             else_if = {
-                limit = {
-                    NOR = {
-                        has_modifier = nesnd_yn_deal_dye_plantation_regular
-                        has_modifier = nesnd_yn_deal_dye_plantation_major
+                limit = { c:YN1 ?= { any_scope_state = { nesnd_yn_active_port = yes } } }
+                c:YN1 = {
+                    ordered_scope_state = {
+                        limit = { nesnd_yn_active_port = yes }
+                        order_by = nesnd_yn_market_workers
+                        max = 1
+                        check_range_bounds = no
+                        nesnd_yn_pay_export5 = { YEARS = 10 } nesnd_yn_pay_center10 = { YEARS = 10 }
                     }
                 }
-                add_modifier = { name = nesnd_yn_deal_dye_plantation_regular years = 10 is_decaying = yes }
             }
+            else = { var:nesnd_yn_factory_state ?= { nesnd_yn_award_first = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 10 } } }
         }
-        c:YN1 ?= { set_variable = nesnd_yn_succeeded_dye }
     }
     else_if = {
         limit = { var:nesnd_yn_trade_type ?= 5 }
         set_variable = nesnd_yn_awarded_5
-        var:nesnd_yn_factory_state ?= {
-            if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_food_industry_major }
-                }
-                if = { limit = { has_modifier = nesnd_yn_canning } remove_modifier = nesnd_yn_canning }
-                if = {
-                    limit = { has_modifier = nesnd_yn_deal_food_industry_regular }
-                    remove_modifier = nesnd_yn_deal_food_industry_regular
-                }
-                add_modifier = { name = nesnd_yn_deal_food_industry_major years = 15 is_decaying = yes }
-            }
-            else_if = {
-                limit = {
-                    NOR = {
-                        has_modifier = nesnd_yn_canning
-                        has_modifier = nesnd_yn_deal_food_industry_regular
-                        has_modifier = nesnd_yn_deal_food_industry_major
-                    }
-                }
-                add_modifier = { name = nesnd_yn_deal_food_industry_regular years = 10 is_decaying = yes }
-            }
+        if = {
+            limit = { has_variable = nesnd_yn_large }
+            var:nesnd_yn_source_state ?= { nesnd_yn_pay_sugar15 = { YEARS = 15 } nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_agbuild10 HIGH = nesnd_yn_local_agbuild15 YEARS = 15 } }
+            var:nesnd_yn_factory_state ?= { nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_mill10 HIGH = nesnd_yn_local_mill15 YEARS = 15 } nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_food3 HIGH = nesnd_yn_local_food5 YEARS = 15 } }
         }
-        var:nesnd_yn_source_state ?= {
-            if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_sugar_plantation_major }
-                }
-                if = { limit = { has_modifier = nesnd_yn_sugar_rent } remove_modifier = nesnd_yn_sugar_rent }
-                if = { limit = { has_modifier = nesnd_yn_sugar_supply } remove_modifier = nesnd_yn_sugar_supply }
-                if = {
-                    limit = { has_modifier = nesnd_yn_deal_sugar_plantation_regular }
-                    remove_modifier = nesnd_yn_deal_sugar_plantation_regular
-                }
-                add_modifier = { name = nesnd_yn_deal_sugar_plantation_major years = 15 is_decaying = yes }
-            }
-            else_if = {
-                limit = {
-                    NOR = {
-                        has_modifier = nesnd_yn_sugar_rent
-                        has_modifier = nesnd_yn_sugar_supply
-                        has_modifier = nesnd_yn_deal_sugar_plantation_regular
-                        has_modifier = nesnd_yn_deal_sugar_plantation_major
-                    }
-                }
-                add_modifier = { name = nesnd_yn_deal_sugar_plantation_regular years = 10 is_decaying = yes }
-            }
+        else = {
+            var:nesnd_yn_source_state ?= { nesnd_yn_pay_sugar10 = { YEARS = 10 } nesnd_yn_award_first = { LOW = nesnd_yn_local_agbuild10 HIGH = nesnd_yn_local_agbuild15 YEARS = 10 } }
+            var:nesnd_yn_factory_state ?= { nesnd_yn_award_first = { LOW = nesnd_yn_local_mill10 HIGH = nesnd_yn_local_mill15 YEARS = 10 } nesnd_yn_award_first = { LOW = nesnd_yn_local_food3 HIGH = nesnd_yn_local_food5 YEARS = 10 } }
         }
-        c:YN1 ?= { set_variable = nesnd_yn_succeeded_sugar }
     }
     else_if = {
         limit = { var:nesnd_yn_trade_type ?= 6 }
         set_variable = nesnd_yn_awarded_6
-        var:nesnd_yn_factory_state ?= {
-            if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_furniture_manufactory_major }
-                }
-                if = { limit = { has_modifier = nesnd_yn_mill_timberwork } remove_modifier = nesnd_yn_mill_timberwork }
+        if = {
+            limit = { has_variable = nesnd_yn_large }
+            var:nesnd_yn_source_state ?= { nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_logging10 HIGH = nesnd_yn_local_logging15 YEARS = 15 } nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_infrabuild10 HIGH = nesnd_yn_local_infrabuild15 YEARS = 15 } }
+            var:nesnd_yn_factory_state ?= {
+                nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_furn10 HIGH = nesnd_yn_local_furn15 YEARS = 15 }
                 if = {
-                    limit = { has_modifier = nesnd_yn_deal_furniture_manufactory_regular }
-                    remove_modifier = nesnd_yn_deal_furniture_manufactory_regular
+                    limit = { any_scope_building = { is_building_type = building_tooling_workshop level > 0 } }
+                    nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_tools10 HIGH = nesnd_yn_local_tools15 YEARS = 15 }
                 }
-                add_modifier = { name = nesnd_yn_deal_furniture_manufactory_major years = 15 is_decaying = yes }
-            }
-            else_if = {
-                limit = {
-                    NOR = {
-                        has_modifier = nesnd_yn_mill_timberwork
-                        has_modifier = nesnd_yn_deal_furniture_manufactory_regular
-                        has_modifier = nesnd_yn_deal_furniture_manufactory_major
-                    }
-                }
-                add_modifier = { name = nesnd_yn_deal_furniture_manufactory_regular years = 10 is_decaying = yes }
+                else = { nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 15 } }
             }
         }
-        var:nesnd_yn_source_state ?= {
-            if = {
-                limit = {
-                    prev = { has_variable = nesnd_yn_large }
-                    NOT = { has_modifier = nesnd_yn_deal_logging_camp_major }
-                }
+        else = {
+            var:nesnd_yn_source_state ?= { nesnd_yn_award_first = { LOW = nesnd_yn_local_logging10 HIGH = nesnd_yn_local_logging15 YEARS = 10 } nesnd_yn_award_first = { LOW = nesnd_yn_local_infrabuild10 HIGH = nesnd_yn_local_infrabuild15 YEARS = 10 } }
+            var:nesnd_yn_factory_state ?= {
+                nesnd_yn_award_first = { LOW = nesnd_yn_local_furn10 HIGH = nesnd_yn_local_furn15 YEARS = 10 }
                 if = {
-                    limit = { has_modifier = nesnd_yn_deal_logging_camp_regular }
-                    remove_modifier = nesnd_yn_deal_logging_camp_regular
+                    limit = { any_scope_building = { is_building_type = building_tooling_workshop level > 0 } }
+                    nesnd_yn_award_first = { LOW = nesnd_yn_local_tools10 HIGH = nesnd_yn_local_tools15 YEARS = 10 }
                 }
-                add_modifier = { name = nesnd_yn_deal_logging_camp_major years = 15 is_decaying = yes }
-            }
-            else_if = {
-                limit = {
-                    NOR = {
-                        has_modifier = nesnd_yn_deal_logging_camp_regular
-                        has_modifier = nesnd_yn_deal_logging_camp_major
-                    }
-                }
-                add_modifier = { name = nesnd_yn_deal_logging_camp_regular years = 10 is_decaying = yes }
+                else = { nesnd_yn_award_first = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 10 } }
             }
         }
-        c:YN1 ?= { set_variable = nesnd_yn_succeeded_wood }
     }
     set_variable = nesnd_yn_partner
     if = { limit = { has_variable = nesnd_yn_initial_peer } c:YN1 ?= { set_variable = nesnd_yn_peer_partner } }
@@ -1925,11 +1778,11 @@ nesnd_yn_trade_reward = {
                 var:nesnd_yn_trade_type ?= 6
             }
         }
-        ig:ig_rural_folk ?= { add_modifier = { name = nesnd_yn_deal years = 2 is_decaying = yes } }
+        ig:ig_rural_folk ?= { if = { limit = { NOT = { has_modifier = nesnd_yn_deal } } add_modifier = { name = nesnd_yn_deal years = 2 is_decaying = yes } } }
     }
-    else = { ig:ig_industrialists ?= { add_modifier = { name = nesnd_yn_deal years = 2 is_decaying = yes } } }
+    else = { ig:ig_industrialists ?= { if = { limit = { NOT = { has_modifier = nesnd_yn_deal } } add_modifier = { name = nesnd_yn_deal years = 2 is_decaying = yes } } } }
     c:YN1 ?= {
-        ig:ig_industrialists ?= { add_modifier = { name = nesnd_yn_deal years = 2 is_decaying = yes } }
+        ig:ig_industrialists ?= { if = { limit = { NOT = { has_modifier = nesnd_yn_deal } } add_modifier = { name = nesnd_yn_deal years = 2 is_decaying = yes } } }
         if = {
             limit = { exists = var:nesnd_yn_industrial_partner NOT = { var:nesnd_yn_industrial_partner ?= prev } }
             set_variable = nesnd_yn_two_partners
@@ -2041,6 +1894,11 @@ nesnd_yn_remember_lord = {
 }
 
 nesnd_yn_start_term = {
+    overlord ?= {
+        remove_variable = nesnd_yn_ct_registered_examination
+        remove_variable = nesnd_yn_ct_registered_funding
+        remove_variable = nesnd_yn_ct_registered_commission
+    }
     set_variable = { name = nesnd_yn_term_lord value = overlord }
     set_variable = { name = nesnd_yn_terms months = 120 }
     remove_variable = nesnd_yn_authority_lord
@@ -2053,7 +1911,7 @@ nesnd_yn_mandate_prize = {
         power_bloc = { add_power_bloc_mandate = 1 }
     }
     else_if = {
-        limit = { NOT = { has_modifier = nesnd_yn_mandate_full } }
+        limit = { NOR = { has_modifier = nesnd_yn_mandate_full has_modifier = nesnd_yn_reunion } }
         add_modifier = { name = nesnd_yn_mandate_full years = 10 is_decaying = yes }
     }
     else = { custom_tooltip = nesnd_yn_no_extension }
@@ -2099,7 +1957,8 @@ nesnd_yn_local_steel_reward = {
             order_by = state_population
             max = 1
             check_range_bounds = no
-            add_modifier = { name = nesnd_yn_heavy years = 15 is_decaying = yes }
+            nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_heavy10 HIGH = nesnd_yn_local_heavy15 YEARS = 15 }
+            nesnd_yn_pay_heavyoutput10 = { YEARS = 15 }
             owner = { set_variable = { name = nesnd_yn_steel_district value = prev } }
         } }
     else_if = { limit = { var:nesnd_yn_metals_policy ?= 2 } ordered_scope_state = {
@@ -2107,14 +1966,16 @@ nesnd_yn_local_steel_reward = {
             order_by = state_population
             max = 1
             check_range_bounds = no
-            add_modifier = { name = nesnd_yn_works_access years = 15 is_decaying = yes }
+            nesnd_yn_pay_steel15 = { YEARS = 15 } add_modifier = { name = nesnd_yn_ec_capital_access years = 15 is_decaying = yes }
         } }
-    else_if = { limit = { var:nesnd_yn_metals_policy ?= 3 } ordered_scope_state = {
+    else_if = { limit = { var:nesnd_yn_metals_policy ?= 3 }
+        ordered_scope_state = { limit = { nesnd_co_yuannan_state = yes OR = { nesnd_yn_steelworks = yes nesnd_yn_engines = yes } } order_by = state_population max = 1 check_range_bounds = no nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 15 } save_scope_as = nesnd_yn_ec_steel_site }
+        ordered_scope_state = {
             limit = { nesnd_yn_milltown = yes }
-            order_by = state_population
+            order_by = nesnd_yn_ec_distribution_rank
             max = 1
             check_range_bounds = no
-            add_modifier = { name = nesnd_yn_ports_works years = 15 is_decaying = yes }
+            nesnd_yn_pay_capacity15 = { YEARS = 15 } add_modifier = { name = nesnd_yn_ec_distribution years = 15 is_decaying = yes }
         } }
 }
 
@@ -2153,6 +2014,7 @@ nesnd_yn_grant_influence = {
             NOR = {
                 has_modifier = nesnd_yn_influence
                 has_modifier = nesnd_yn_diplomatic
+                has_modifier = nesnd_yn_commission
                 has_modifier = nesnd_yn_reunion
             }
         }
@@ -2168,7 +2030,6 @@ nesnd_yn_grant_offices = {
     }
     else = { custom_tooltip = nesnd_yn_no_extension }
 }
-
 
 nesnd_yn_grant_rail = {
     if = {
@@ -2205,5 +2066,308 @@ nesnd_yn_grant_partner = {
     else_if = {
         limit = { NOT = { has_modifier = nesnd_yn_local_accord_4 } }
         add_modifier = { name = nesnd_yn_local_accord_4 years = 20 is_decaying = yes }
+    }
+}
+
+nesnd_yn_rf_vote_reward = {
+    if = {
+        limit = { has_variable = nesnd_yn_rf_autonomy has_variable = nesnd_yn_vote NOT = { has_variable = nesnd_yn_rf_voted } }
+        if = { limit = { nesnd_yn_west_site = yes } add_loyalists_in_state = { culture = cu:aborigine value = 0.03 } }
+        else = { add_loyalists_in_state = { culture = cu:maori value = 0.03 } }
+        set_variable = nesnd_yn_rf_voted
+    }
+}
+
+nesnd_yn_appointed_districts = {
+    ordered_scope_state = {
+        limit = { nesnd_yn_west_site = yes nesnd_yn_valid_council = yes var:nesnd_yn_rule ?= 2 }
+        order_by = state_population
+        max = 2
+        check_range_bounds = no
+        nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_tax10 HIGH = nesnd_yn_local_tax15 YEARS = 15 }
+    }
+    ordered_scope_state = {
+        limit = { nesnd_yn_island_site = yes nesnd_yn_valid_council = yes var:nesnd_yn_rule ?= 2 }
+        order_by = state_population
+        max = 2
+        check_range_bounds = no
+        nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_tax10 HIGH = nesnd_yn_local_tax15 YEARS = 15 }
+    }
+}
+
+nesnd_yn_voting_districts = {
+    ordered_scope_state = {
+        limit = { nesnd_yn_west_site = yes nesnd_yn_valid_council = yes var:nesnd_yn_rule ?= 1 has_variable = nesnd_yn_vote }
+        order_by = state_population
+        max = 2
+        check_range_bounds = no
+        nesnd_yn_award_first = { LOW = $LOW$ HIGH = $HIGH$ YEARS = 10 }
+    }
+    ordered_scope_state = {
+        limit = { nesnd_yn_island_site = yes nesnd_yn_valid_council = yes var:nesnd_yn_rule ?= 1 has_variable = nesnd_yn_vote }
+        order_by = state_population
+        max = 2
+        check_range_bounds = no
+        nesnd_yn_award_first = { LOW = $LOW$ HIGH = $HIGH$ YEARS = 10 }
+    }
+}
+
+nesnd_yn_preview_regular = {
+    if = { limit = { var:nesnd_yn_trade_type ?= 1 } custom_tooltip = nesnd_yn_pact_regular_1 }
+    else_if = { limit = { var:nesnd_yn_trade_type ?= 2 } custom_tooltip = nesnd_yn_pact_regular_2 }
+    else_if = { limit = { var:nesnd_yn_trade_type ?= 3 } custom_tooltip = nesnd_yn_pact_regular_3 }
+    else_if = { limit = { var:nesnd_yn_trade_type ?= 4 } custom_tooltip = nesnd_yn_pact_regular_4 }
+    else_if = { limit = { var:nesnd_yn_trade_type ?= 5 } custom_tooltip = nesnd_yn_pact_regular_5 }
+    else_if = { limit = { var:nesnd_yn_trade_type ?= 6 } custom_tooltip = nesnd_yn_pact_regular_6 }
+}
+
+nesnd_yn_preview_large = {
+    if = { limit = { var:nesnd_yn_trade_type ?= 1 } custom_tooltip = nesnd_yn_pact_large_1 }
+    else_if = { limit = { var:nesnd_yn_trade_type ?= 2 } custom_tooltip = nesnd_yn_pact_large_2 }
+    else_if = { limit = { var:nesnd_yn_trade_type ?= 3 } custom_tooltip = nesnd_yn_pact_large_3 }
+    else_if = { limit = { var:nesnd_yn_trade_type ?= 4 } custom_tooltip = nesnd_yn_pact_large_4 }
+    else_if = { limit = { var:nesnd_yn_trade_type ?= 5 } custom_tooltip = nesnd_yn_pact_large_5 }
+    else_if = { limit = { var:nesnd_yn_trade_type ?= 6 } custom_tooltip = nesnd_yn_pact_large_6 }
+}
+
+# State bonuses use the highest active tier. Another project cannot renew the same tier.
+nesnd_yn_award_single = {
+    if = {
+        limit = { NOT = { has_modifier = $BONUS$ } }
+        add_modifier = { name = $BONUS$ years = $YEARS$ is_decaying = yes }
+    }
+}
+nesnd_yn_award_first = {
+    if = {
+        limit = { NOR = { has_modifier = $LOW$ has_modifier = $HIGH$ } }
+        add_modifier = { name = $LOW$ years = $YEARS$ is_decaying = yes }
+    }
+}
+nesnd_yn_award_upgrade = {
+    if = {
+        limit = { NOT = { has_modifier = $HIGH$ } }
+        if = { limit = { has_modifier = $LOW$ } remove_modifier = $LOW$ }
+        add_modifier = { name = $HIGH$ years = $YEARS$ is_decaying = yes }
+    }
+}
+
+nesnd_yn_pay_edu3 = {
+    if = {
+        limit = { NOT = { has_modifier = nesnd_yn_rf_admission } }
+        nesnd_yn_award_single = { BONUS = nesnd_yn_local_edu3 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_decree10 = {
+    if = {
+        limit = { NOT = { owner = { has_modifier = nesnd_yn_model_bonus } } }
+        nesnd_yn_award_first = { LOW = nesnd_yn_local_decree10 HIGH = nesnd_yn_local_decree15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_decree15 = {
+    if = {
+        limit = { NOT = { owner = { has_modifier = nesnd_yn_model_bonus } } }
+        nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_decree10 HIGH = nesnd_yn_local_decree15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_unrest15 = {
+    if = {
+        limit = { NOT = { owner = { has_modifier = nesnd_yn_rf_exclusion } } }
+        nesnd_yn_award_single = { BONUS = nesnd_yn_local_unrest15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_capacity10 = {
+    if = {
+        limit = { owner = { NOR = { has_modifier = nesnd_yn_regional_shipping has_modifier = nesnd_yn_charter_member } } }
+        if = { limit = { has_modifier = nesnd_yn_local_capacity5 } remove_modifier = nesnd_yn_local_capacity5 }
+        nesnd_yn_award_first = { LOW = nesnd_yn_local_capacity10 HIGH = nesnd_yn_local_capacity15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_capacity15 = {
+    if = {
+        limit = { owner = { NOR = { has_modifier = nesnd_yn_regional_shipping has_modifier = nesnd_yn_charter_member } } }
+        if = { limit = { has_modifier = nesnd_yn_local_capacity5 } remove_modifier = nesnd_yn_local_capacity5 }
+        nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_capacity10 HIGH = nesnd_yn_local_capacity15 YEARS = $YEARS$ }
+    }
+    else_if = {
+        limit = { owner = { has_modifier = nesnd_yn_charter_member NOT = { has_modifier = nesnd_yn_regional_shipping } } }
+        nesnd_yn_award_single = { BONUS = nesnd_yn_local_capacity5 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_center10 = {
+    if = {
+        limit = { NOT = { owner = { has_modifier = nesnd_yn_charter } } }
+        nesnd_yn_award_first = { LOW = nesnd_yn_local_center10 HIGH = nesnd_yn_local_center15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_center15 = {
+    if = {
+        limit = { NOT = { owner = { has_modifier = nesnd_yn_charter } } }
+        nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_center10 HIGH = nesnd_yn_local_center15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_sugar10 = {
+    if = {
+        limit = { NOT = { has_modifier = nesnd_yn_sugar_rent } }
+        nesnd_yn_award_first = { LOW = nesnd_yn_local_sugar10 HIGH = nesnd_yn_local_sugar15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_sugar15 = {
+    if = {
+        limit = { NOT = { has_modifier = nesnd_yn_sugar_rent } }
+        nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_sugar10 HIGH = nesnd_yn_local_sugar15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_cotton10 = {
+    if = {
+        limit = { NOT = { has_modifier = nesnd_yn_cotton_rent } }
+        nesnd_yn_award_first = { LOW = nesnd_yn_local_cotton10 HIGH = nesnd_yn_local_cotton15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_cotton15 = {
+    if = {
+        limit = { NOT = { has_modifier = nesnd_yn_cotton_rent } }
+        nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_cotton10 HIGH = nesnd_yn_local_cotton15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_steel10 = {
+    if = { limit = { NOT = { has_modifier = nesnd_yn_local_heavyoutput10 } }
+        nesnd_yn_award_first = { LOW = nesnd_yn_local_steel10 HIGH = nesnd_yn_local_steel15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_steel15 = {
+    if = { limit = { NOT = { has_modifier = nesnd_yn_local_heavyoutput10 } }
+        nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_steel10 HIGH = nesnd_yn_local_steel15 YEARS = $YEARS$ }
+    }
+    else = { nesnd_yn_award_single = { BONUS = nesnd_yn_local_steel5 YEARS = $YEARS$ } }
+}
+
+nesnd_yn_pay_chemical10 = {
+    if = { limit = { NOT = { has_modifier = nesnd_yn_local_heavyoutput10 } }
+        nesnd_yn_award_first = { LOW = nesnd_yn_local_chemical10 HIGH = nesnd_yn_local_chemical15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_chemical15 = {
+    if = { limit = { NOT = { has_modifier = nesnd_yn_local_heavyoutput10 } }
+        nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_chemical10 HIGH = nesnd_yn_local_chemical15 YEARS = $YEARS$ }
+    }
+    else = { nesnd_yn_award_single = { BONUS = nesnd_yn_local_chemical5 YEARS = $YEARS$ } }
+}
+
+nesnd_yn_pay_motor10 = {
+    if = { limit = { NOT = { has_modifier = nesnd_yn_local_heavyoutput10 } }
+        nesnd_yn_award_single = { BONUS = nesnd_yn_local_motor10 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_heavyoutput10 = {
+    if = { limit = { has_modifier = nesnd_yn_local_steel15 } remove_modifier = nesnd_yn_local_steel15 nesnd_yn_award_single = { BONUS = nesnd_yn_local_steel5 YEARS = $YEARS$ } }
+    if = { limit = { has_modifier = nesnd_yn_local_chemical15 } remove_modifier = nesnd_yn_local_chemical15 nesnd_yn_award_single = { BONUS = nesnd_yn_local_chemical5 YEARS = $YEARS$ } }
+    if = { limit = { has_modifier = nesnd_yn_local_steel10 } remove_modifier = nesnd_yn_local_steel10 }
+    if = { limit = { has_modifier = nesnd_yn_local_chemical10 } remove_modifier = nesnd_yn_local_chemical10 }
+    if = { limit = { has_modifier = nesnd_yn_local_motor10 } remove_modifier = nesnd_yn_local_motor10 }
+    nesnd_yn_award_single = { BONUS = nesnd_yn_local_heavyoutput10 YEARS = $YEARS$ }
+}
+
+nesnd_yn_pay_farm10 = {
+    if = { limit = { has_modifier = nesnd_yn_rice_supply } remove_modifier = nesnd_yn_rice_supply }
+    if = { limit = { has_modifier = nesnd_yn_wheat_supply } remove_modifier = nesnd_yn_wheat_supply }
+    if = { limit = { has_modifier = nesnd_yn_maize_supply } remove_modifier = nesnd_yn_maize_supply }
+    if = { limit = { has_modifier = nesnd_yn_millet_supply } remove_modifier = nesnd_yn_millet_supply }
+    if = { limit = { has_modifier = nesnd_yn_rye_supply } remove_modifier = nesnd_yn_rye_supply }
+    nesnd_yn_award_first = { LOW = nesnd_yn_local_farm10 HIGH = nesnd_yn_local_farm15 YEARS = $YEARS$ }
+}
+
+nesnd_yn_pay_farm15 = {
+    if = { limit = { has_modifier = nesnd_yn_rice_supply } remove_modifier = nesnd_yn_rice_supply }
+    if = { limit = { has_modifier = nesnd_yn_wheat_supply } remove_modifier = nesnd_yn_wheat_supply }
+    if = { limit = { has_modifier = nesnd_yn_maize_supply } remove_modifier = nesnd_yn_maize_supply }
+    if = { limit = { has_modifier = nesnd_yn_millet_supply } remove_modifier = nesnd_yn_millet_supply }
+    if = { limit = { has_modifier = nesnd_yn_rye_supply } remove_modifier = nesnd_yn_rye_supply }
+    nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_farm10 HIGH = nesnd_yn_local_farm15 YEARS = $YEARS$ }
+}
+
+nesnd_yn_pay_adv10 = {
+    if = {
+        limit = { owner = { OR = { has_modifier = nesnd_yn_charter has_modifier = nesnd_yn_mandated_ports } } }
+        nesnd_yn_award_single = { BONUS = nesnd_yn_local_adv5 YEARS = $YEARS$ }
+    }
+    else = {
+        if = {
+            limit = { has_modifier = nesnd_yn_local_export10 }
+            remove_modifier = nesnd_yn_local_export10
+            nesnd_yn_award_first = { LOW = nesnd_yn_local_export5 HIGH = nesnd_yn_local_export10 YEARS = $YEARS$ }
+        }
+
+        if = { limit = { has_modifier = nesnd_yn_local_adv5 } remove_modifier = nesnd_yn_local_adv5 }
+        nesnd_yn_award_first = { LOW = nesnd_yn_local_adv10 HIGH = nesnd_yn_local_adv15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_adv15 = {
+    if = {
+        limit = { owner = { OR = { has_modifier = nesnd_yn_charter has_modifier = nesnd_yn_mandated_ports } } }
+        nesnd_yn_award_single = { BONUS = nesnd_yn_local_adv5 YEARS = $YEARS$ }
+    }
+    else = {
+        if = { limit = { has_modifier = nesnd_yn_local_export10 } remove_modifier = nesnd_yn_local_export10 }
+        if = { limit = { has_modifier = nesnd_yn_local_export5 } remove_modifier = nesnd_yn_local_export5 }
+        if = { limit = { has_modifier = nesnd_yn_local_adv5 } remove_modifier = nesnd_yn_local_adv5 }
+        nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_adv10 HIGH = nesnd_yn_local_adv15 YEARS = $YEARS$ }
+    }
+}
+
+nesnd_yn_pay_export5 = {
+    if = {
+        limit = { NOR = { owner = { has_modifier = nesnd_yn_mandated_ports } has_modifier = nesnd_yn_local_adv15 } }
+        if = {
+            limit = { has_modifier = nesnd_yn_local_adv10 }
+            nesnd_yn_award_first = { LOW = nesnd_yn_local_export5 HIGH = nesnd_yn_local_export10 YEARS = $YEARS$ }
+        }
+        else = { nesnd_yn_award_first = { LOW = nesnd_yn_local_export5 HIGH = nesnd_yn_local_export10 YEARS = $YEARS$ } }
+    }
+}
+
+nesnd_yn_pay_export10 = {
+    if = {
+        limit = { NOR = { owner = { has_modifier = nesnd_yn_mandated_ports } has_modifier = nesnd_yn_local_adv15 } }
+        if = {
+            limit = { has_modifier = nesnd_yn_local_adv10 }
+            nesnd_yn_award_first = { LOW = nesnd_yn_local_export5 HIGH = nesnd_yn_local_export10 YEARS = $YEARS$ }
+        }
+        else = { nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_export5 HIGH = nesnd_yn_local_export10 YEARS = $YEARS$ } }
+    }
+}
+
+nesnd_yn_national_trade = {
+    every_scope_state = {
+        limit = { OR = { has_modifier = nesnd_yn_local_adv10 has_modifier = nesnd_yn_local_adv15 } }
+        if = { limit = { has_modifier = nesnd_yn_local_adv10 } remove_modifier = nesnd_yn_local_adv10 }
+        if = { limit = { has_modifier = nesnd_yn_local_adv15 } remove_modifier = nesnd_yn_local_adv15 }
+        nesnd_yn_award_single = { BONUS = nesnd_yn_local_adv5 YEARS = 10 }
+    }
+}
+
+nesnd_yn_reward_sector = {
+    ordered_scope_state = {
+        limit = { nesnd_co_yuannan_state = yes any_scope_building = { is_building_type = building_$TYPE$ level >= 3 } }
+        order_by = $RANK$
+        max = 2
+        check_range_bounds = no
+        nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_build10 HIGH = nesnd_yn_local_build15 YEARS = 20 }
+        nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 20 }
     }
 }

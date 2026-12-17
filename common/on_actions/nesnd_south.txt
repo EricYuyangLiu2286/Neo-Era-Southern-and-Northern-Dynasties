@@ -5,15 +5,14 @@ on_monthly_pulse_country = { on_actions = { nesnd_south_holdout_weekly nesnd_yn_
 # Historical name: this hook runs MONTHLY, not weekly.
 nesnd_south_holdout_weekly = {
     trigger = { OR = { c:USM ?= this has_variable = nesnd_jingnan_call has_variable = nesnd_jingnan_patron c:HNA ?= this c:SIH ?= this c:GNG ?= this c:PHI ?= this c:DEI ?= this c:YN1 ?= this } }
- effect = {
-    if = { limit = { exists = var:nesnd_jingnan_call } nesnd_fulfil_jingnan_call = yes }
-    nesnd_south_holdout_country_tick = yes
-    nesnd_south_holdout_wu_tick = yes
+    effect = {
+        if = { limit = { exists = var:nesnd_jingnan_call } nesnd_fulfil_jingnan_call = yes }
+        nesnd_south_holdout_country_tick = yes
+        nesnd_south_holdout_wu_tick = yes
     }
 }
 
 # nesnd_south_politics.txt
-
 
 # The stance, accord and peace-condition review ended with the political balance (nesnd_south_tilt).
 
@@ -21,6 +20,39 @@ nesnd_yn_month = {
     trigger = { c:YN1 ?= this }
     effect = {
         nesnd_yn_record_gdp = yes
+        every_direct_subject = {
+            limit = {
+                has_variable = nesnd_yn_ct_broken has_variable = nesnd_yn_ct_repair_paid
+                has_variable = nesnd_yn_ct_repair_term
+                var:nesnd_yn_ct_repair_state ?= { owner = prev nesnd_yn_office_levels >= { value = prev.var:nesnd_yn_ct_repair_base add = 1 } }
+            }
+            remove_variable = nesnd_yn_ct_broken
+            remove_variable = nesnd_yn_ct_repair_paid
+            remove_variable = nesnd_yn_ct_repair_term
+            remove_variable = nesnd_yn_ct_repair_state
+            remove_variable = nesnd_yn_ct_repair_base
+        }
+        if = {
+            limit = { has_variable = nesnd_yn_ct_tracked_failure NOT = { has_variable = nesnd_yn_ct_legacy_failure } NOT = { any_country = { has_variable = nesnd_yn_ct_broken } } }
+            remove_variable = nesnd_yn_unkept
+            remove_variable = nesnd_yn_ct_tracked_failure
+        }
+        if = {
+            limit = { has_variable = nesnd_yn_admit_state NOT = { has_variable = nesnd_yn_rf_admission_done } }
+            if = {
+                limit = { var:nesnd_yn_admit_state ?= { owner = root num_provinces = root.var:nesnd_yn_admit_span } institution_investment_level = { institution = institution_schools value >= 1 } }
+                if = { limit = { NOT = { has_variable = nesnd_yn_rf_admission_months } } set_variable = { name = nesnd_yn_rf_admission_months value = 0 } }
+                change_variable = { name = nesnd_yn_rf_admission_months add = 1 }
+                if = {
+                    limit = { var:nesnd_yn_rf_admission_months >= 12 }
+                    var:nesnd_yn_admit_state = {
+                        if = { limit = { NOR = { has_modifier = nesnd_yn_local_edu3 has_modifier = nesnd_yn_rf_admission } } add_modifier = { name = nesnd_yn_rf_admission years = 10 is_decaying = yes } }
+                    }
+                    set_variable = nesnd_yn_rf_admission_done
+                }
+            }
+            else = { set_variable = { name = nesnd_yn_rf_admission_months value = 0 } }
+        }
         if = {
             limit = { has_variable = nesnd_yn_steel_district }
             if = {
@@ -38,11 +70,50 @@ nesnd_yn_month = {
                 var:nesnd_yn_steel_district ?= {
                     if = {
                         limit = { NOT = { has_modifier = nesnd_yn_coalfield } }
+                        if = { limit = { has_modifier = nesnd_yn_move_grant } remove_modifier = nesnd_yn_move_grant }
+                        if = { limit = { has_modifier = nesnd_yn_western_settlement } remove_modifier = nesnd_yn_western_settlement }
                         add_modifier = { name = nesnd_yn_coalfield months = -1 }
                     }
                 }
                 remove_variable = nesnd_yn_steel_district
             }
+        }
+        if = {
+            limit = { has_variable = nesnd_yn_leader_term NOT = { AND = { is_power_bloc_leader = yes var:nesnd_yn_original_bloc ?= power_bloc } } }
+            var:nesnd_yn_original_bloc ?= { if = { limit = { has_modifier = nesnd_yn_bloc_continuity } remove_modifier = nesnd_yn_bloc_continuity } }
+            remove_variable = nesnd_yn_leader_term
+        }
+        if = {
+            limit = {
+                has_modifier = nesnd_yn_vassal_1
+                NOT = { var:nesnd_yn_patron_1 ?= { is_direct_subject_of = c:YN1 } }
+            }
+            remove_modifier = nesnd_yn_vassal_1
+            remove_variable = nesnd_yn_patron_1
+        }
+        if = {
+            limit = {
+                has_modifier = nesnd_yn_vassal_2
+                NOT = { var:nesnd_yn_patron_2 ?= { is_direct_subject_of = c:YN1 } }
+            }
+            remove_modifier = nesnd_yn_vassal_2
+            remove_variable = nesnd_yn_patron_2
+        }
+        if = {
+            limit = {
+                has_modifier = nesnd_yn_vassal_3
+                NOT = { var:nesnd_yn_patron_3 ?= { is_direct_subject_of = c:YN1 } }
+            }
+            remove_modifier = nesnd_yn_vassal_3
+            remove_variable = nesnd_yn_patron_3
+        }
+        if = {
+            limit = {
+                has_modifier = nesnd_yn_vassal_4
+                NOT = { var:nesnd_yn_patron_4 ?= { is_direct_subject_of = c:YN1 } }
+            }
+            remove_modifier = nesnd_yn_vassal_4
+            remove_variable = nesnd_yn_patron_4
         }
         # Reopen the leadership choices after the three commissions, including in existing saves.
         if = {
@@ -84,11 +155,11 @@ nesnd_yn_month = {
             else = {
                 if = { limit = { has_variable = nesnd_yn_terms nesnd_yn_mandated = yes } set_variable = { name = nesnd_yn_authority_lord value = overlord } }
                 if = {
-            limit = { var:nesnd_yn_authority_lord ?= overlord nesnd_yn_domin_health = yes }
-            if = { limit = { NOT = { has_variable = nesnd_yn_model_months } } set_variable = { name = nesnd_yn_model_months value = 0 } }
-            if = { limit = { var:nesnd_yn_model_months < 60 } change_variable = { name = nesnd_yn_model_months add = 1 } }
-        }
-        else = { remove_variable = nesnd_yn_model_months }
+                    limit = { var:nesnd_yn_authority_lord ?= overlord nesnd_yn_domin_health = yes }
+                    if = { limit = { NOT = { has_variable = nesnd_yn_model_months } } set_variable = { name = nesnd_yn_model_months value = 0 } }
+                    if = { limit = { var:nesnd_yn_model_months < 60 } change_variable = { name = nesnd_yn_model_months add = 1 } }
+                }
+                else = { remove_variable = nesnd_yn_model_months }
             }
         }
         nesnd_yn_remember_lord = yes
@@ -112,11 +183,11 @@ nesnd_yn_month = {
             }
             else_if = {
                 limit = { var:nesnd_yn_finance_state ?= { OR = {
-                    nesnd_yn_office_levels >= { value = root.var:nesnd_yn_initial_offices add = 1 }
-                    nesnd_yn_port_levels >= { value = root.var:nesnd_yn_initial_ports add = 2 }
-                } } }
+                            nesnd_yn_office_levels >= { value = root.var:nesnd_yn_initial_offices add = 1 }
+                            nesnd_yn_port_levels >= { value = root.var:nesnd_yn_initial_ports add = 2 }
+                        } } }
                 set_variable = { name = nesnd_yn_fund_done value = overlord }
-                overlord = { nesnd_yn_register_work = yes }
+                overlord = { nesnd_yn_register_work = { FLAG = nesnd_yn_ct_registered_funding } }
                 remove_variable = nesnd_yn_finance_state remove_variable = nesnd_yn_finance_patron remove_variable = nesnd_yn_finance_size remove_variable = nesnd_yn_initial_offices remove_variable = nesnd_yn_initial_ports
             }
         }
@@ -129,15 +200,17 @@ nesnd_yn_month = {
                 if = { limit = { NOT = { has_variable = nesnd_yn_expo_months } } set_variable = { name = nesnd_yn_expo_months value = 0 } }
                 change_variable = { name = nesnd_yn_expo_months add = 1 }
                 if = {
-                    limit = { var:nesnd_yn_expo_months >= 12 any_scope_state = { nesnd_yn_provincial = yes } }
+                    limit = { var:nesnd_yn_expo_months >= 12 any_scope_state = { nesnd_yn_provincial = yes any_scope_building = { is_building_type = building_trade_center occupancy > 0 } } }
                     set_variable = nesnd_yn_exhibition
                     ordered_scope_state = {
-            limit = { nesnd_yn_provincial = yes }
-            order_by = state_population
-            max = 1
-            check_range_bounds = no
-            if = { limit = { NOT = { has_modifier = nesnd_yn_surplus } } add_modifier = { name = nesnd_yn_surplus years = 10 is_decaying = yes } }
-        }
+                        limit = { nesnd_yn_provincial = yes any_scope_building = { is_building_type = building_trade_center occupancy > 0 } }
+                        order_by = state_population
+                        max = 1
+                        check_range_bounds = no
+                        if = { limit = { has_modifier = nesnd_yn_surplus } remove_modifier = nesnd_yn_surplus }
+                        nesnd_yn_pay_adv15 = { YEARS = 15 }
+                        nesnd_yn_pay_capacity10 = { YEARS = 15 }
+                    }
                 }
             }
         }

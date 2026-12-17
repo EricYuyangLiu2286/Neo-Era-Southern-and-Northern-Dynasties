@@ -715,6 +715,7 @@ nesnd_yn_undertake_army = {
     ai_chance = { value = 12 }
     effect = {
         custom_tooltip = nesnd_yn_undertake_army_effect
+        capital = { add_modifier = { name = nesnd_yn_ct_training years = 10 is_decaying = yes } }
         hidden_effect = {
             set_variable = { name = nesnd_yn_duty value = 1 }
             set_variable = { name = nesnd_yn_duty_time months = 240 }
@@ -737,10 +738,19 @@ nesnd_yn_undertake_port = {
     ai_chance = { value = 12 }
     effect = {
         custom_tooltip = nesnd_yn_undertake_port_effect
+        if = {
+            limit = { has_variable = nesnd_yn_port_mandate NOT = { has_variable = nesnd_yn_ct_ports_prepared } }
+            custom_tooltip = nesnd_yn_ct_prepare_ports
+        }
         hidden_effect = {
             set_variable = { name = nesnd_yn_duty value = 2 }
             set_variable = { name = nesnd_yn_duty_time months = 240 }
             set_variable = { name = nesnd_yn_duty_left value = 240 }
+            if = {
+                limit = { has_variable = nesnd_yn_port_mandate NOT = { has_variable = nesnd_yn_ct_ports_prepared } }
+                set_variable = nesnd_yn_ct_ports_prepared
+                every_scope_state = { limit = { nesnd_yn_isles = yes } nesnd_yn_award_first = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 10 } }
+            }
         }
     }
 }
@@ -763,10 +773,19 @@ nesnd_yn_undertake_fleet = {
     ai_chance = { value = 12 }
     effect = {
         custom_tooltip = nesnd_yn_undertake_fleet_effect
+        if = {
+            limit = { has_variable = nesnd_yn_port_mandate NOT = { has_variable = nesnd_yn_ct_ports_prepared } }
+            custom_tooltip = nesnd_yn_ct_prepare_ports
+        }
         hidden_effect = {
             set_variable = { name = nesnd_yn_duty value = 3 }
             set_variable = { name = nesnd_yn_duty_time months = 240 }
             set_variable = { name = nesnd_yn_duty_left value = 240 }
+            if = {
+                limit = { has_variable = nesnd_yn_port_mandate NOT = { has_variable = nesnd_yn_ct_ports_prepared } }
+                set_variable = nesnd_yn_ct_ports_prepared
+                every_scope_state = { limit = { nesnd_yn_isles = yes } nesnd_yn_award_first = { LOW = nesnd_yn_local_infra3 HIGH = nesnd_yn_local_infra5 YEARS = 10 } }
+            }
             nesnd_yn_fleet_base = yes
         }
     }
@@ -822,6 +841,7 @@ nesnd_yn_court_fund = {
         c:YN1 ?= {
             fixed_income > 0
             nesnd_yn_loyal = yes
+            hidden_trigger = { NOR = { has_variable = nesnd_yn_finance_state has_variable = nesnd_yn_fund_done } }
             any_scope_state = {
                 custom_tooltip = { text = nesnd_yn_ui_homeland nesnd_co_yuannan_state = yes }
                 state_population > 0
@@ -835,11 +855,25 @@ nesnd_yn_court_fund = {
     ai_chance = { value = 14 }
     effect = {
         custom_tooltip = nesnd_yn_court_fund_effect
-        add_treasury = { value = c:YN1.fixed_income multiply = -2 }
-        hidden_effect = {
-            c:YN1 = { nesnd_yn_finance_start = yes }
-            nesnd_yn_close_petition = yes
+        if = {
+            limit = {
+                nesnd_yn_petition_live = yes
+                var:nesnd_yn_petition ?= 2
+                c:YN1 ?= {
+                    fixed_income > 0
+                    NOT = { has_variable = nesnd_yn_finance_state }
+                    NOT = { has_variable = nesnd_yn_fund_done }
+                    any_scope_state = { nesnd_yn_treasury_site = yes }
+                }
+            }
+            set_local_variable = { name = nesnd_yn_ct_payment value = { value = c:YN1.fixed_income multiply = 2 } }
+            add_treasury = { value = local_var:nesnd_yn_ct_payment multiply = -1 }
+            hidden_effect = {
+                c:YN1 = { add_treasury = local_var:nesnd_yn_ct_payment nesnd_yn_finance_start = yes }
+                nesnd_yn_close_petition = yes
+            }
         }
+        else = { custom_tooltip = nesnd_yn_offer_lapsed }
     }
 }
 
@@ -851,6 +885,7 @@ nesnd_yn_court_own = {
         c:YN1 ?= {
             fixed_income > 0
             nesnd_yn_loyal = yes
+            hidden_trigger = { NOR = { has_variable = nesnd_yn_finance_state has_variable = nesnd_yn_fund_done } }
             any_scope_state = {
                 custom_tooltip = { text = nesnd_yn_ui_homeland nesnd_co_yuannan_state = yes }
                 state_population > 0
@@ -864,15 +899,30 @@ nesnd_yn_court_own = {
     ai_chance = { value = 14 }
     effect = {
         custom_tooltip = nesnd_yn_court_own_effect
-        c:YN1 = {
-            add_treasury = { value = c:YN1.fixed_income multiply = -2 }
+        if = {
+            limit = {
+                nesnd_yn_petition_live = yes
+                var:nesnd_yn_petition ?= 2
+                c:YN1 ?= {
+                    fixed_income > 0
+                    NOT = { has_variable = nesnd_yn_finance_state }
+                    NOT = { has_variable = nesnd_yn_fund_done }
+                    any_scope_state = { nesnd_yn_treasury_site = yes }
+                }
+            }
+            set_local_variable = { name = nesnd_yn_ct_payment value = { value = c:YN1.fixed_income multiply = 2 } }
+            c:YN1 = {
+                add_treasury = { value = local_var:nesnd_yn_ct_payment multiply = -1 }
+                hidden_effect = {
+                    nesnd_yn_finance_start = yes
+                    var:nesnd_yn_finance_state ?= { nesnd_yn_award_first = { LOW = nesnd_yn_local_build10 HIGH = nesnd_yn_local_build15 YEARS = 3 } }
+                }
+            }
             hidden_effect = {
-                nesnd_yn_finance_start = yes
+                nesnd_yn_close_petition = yes
             }
         }
-        hidden_effect = {
-            nesnd_yn_close_petition = yes
-        }
+        else = { custom_tooltip = nesnd_yn_offer_lapsed }
     }
 }
 
@@ -1073,6 +1123,7 @@ nesnd_yn_direct_works = {
         c:YN1 ?= {
             fixed_income > 0
             nesnd_yn_loyal = yes
+            hidden_trigger = { NOR = { has_variable = nesnd_yn_finance_state has_variable = nesnd_yn_fund_done } }
             any_scope_state = {
                 custom_tooltip = { text = nesnd_yn_ui_homeland nesnd_co_yuannan_state = yes }
                 state_population > 0
@@ -1086,12 +1137,27 @@ nesnd_yn_direct_works = {
     ai_chance = { value = 7 }
     effect = {
         custom_tooltip = nesnd_yn_direct_works_effect
-        add_treasury = { value = c:YN1.fixed_income multiply = -2 }
-        hidden_effect = {
-            c:YN1 = { nesnd_yn_finance_start = yes }
-            set_variable = nesnd_yn_direct_funding
-            nesnd_yn_close_petition = yes
+        if = {
+            limit = {
+                nesnd_yn_petition_live = yes
+                var:nesnd_yn_petition ?= 2
+                c:YN1 ?= {
+                    fixed_income > 0
+                    NOT = { has_variable = nesnd_yn_finance_state }
+                    NOT = { has_variable = nesnd_yn_fund_done }
+                    any_scope_state = { nesnd_yn_treasury_site = yes }
+                }
+            }
+            set_local_variable = { name = nesnd_yn_ct_payment value = { value = c:YN1.fixed_income multiply = 2 } }
+            add_treasury = { value = local_var:nesnd_yn_ct_payment multiply = -1 }
+            hidden_effect = {
+                c:YN1 = { nesnd_yn_finance_start = yes
+                    var:nesnd_yn_finance_state ?= { nesnd_yn_award_upgrade = { LOW = nesnd_yn_local_build10 HIGH = nesnd_yn_local_build15 YEARS = 3 } } }
+                set_variable = nesnd_yn_direct_funding
+                nesnd_yn_close_petition = yes
+            }
         }
+        else = { custom_tooltip = nesnd_yn_offer_lapsed }
     }
 }
 
@@ -1418,6 +1484,7 @@ nesnd_yn_recognise_liberty = {
         custom_tooltip = nesnd_yn_recognise_liberty_effect
         hidden_effect = {
             set_variable = nesnd_yn_liberal_honour
+            ig:ig_intelligentsia ?= { add_modifier = { name = nesnd_yn_rf_voice years = 10 is_decaying = yes } }
         }
     }
 }
@@ -1461,6 +1528,7 @@ nesnd_yn_recognise_councils = {
         custom_tooltip = nesnd_yn_recognise_councils_effect
         hidden_effect = {
             set_variable = nesnd_yn_shared_honour
+            nesnd_yn_voting_districts = { LOW = nesnd_yn_local_office10 HIGH = nesnd_yn_local_office15 }
         }
     }
 }
@@ -1621,6 +1689,7 @@ nesnd_yn_withdraw_admission = {
         hidden_effect = {
             var:nesnd_yn_admit_state ?= {
                 set_variable = nesnd_yn_refused_school
+                if = { limit = { has_modifier = nesnd_yn_rf_admission } remove_modifier = nesnd_yn_rf_admission }
                 remove_variable = nesnd_yn_rule
                 remove_variable = nesnd_yn_vote
             }
