@@ -83,34 +83,41 @@
     }
 }
 
-nesnd_yn_food_works = {
-    icon = "gfx/interface/icons/goods_icons/groceries.dds"
-
+# --- Economic build-up. nesnd_yn_great_push opens once nesnd_yn_allegiance has an outcome and adds its five
+# sub-journals and the first survival journal. Each finished sub-journal adds 25 to nesnd_yn_push_bar; any four
+# fill it. A sub-journal left over after the parent ends can still be finished for its own reward.
+# Level goals use the shape of nesnd_hus_dongqing_advice: the base is stored on the journal entry when it opens,
+# the goal is base plus increment. Sub-journals, the second-stage journals and the survival journals have no
+# possible: they are added only by effects (an entry type with possible is pre-built inactive and refuses add).
+nesnd_yn_great_push = {
+    icon = "gfx/interface/icons/event_icons/event_industry.dds"
     group = je_group_nesnd_national_economy
     can_revolution_inherit = no
+    transferable = no
     should_be_pinned_by_default_uninvolved_or_context = yes
-
     activation_description = { always = yes }
-
     is_shown_when_inactive = {
         OR = { c:YN1 ?= this was_formed_from = YN1 }
-        is_country_alive = yes
-        NOT = { has_variable = nesnd_yn_food_result }
+        NOT = { has_variable = nesnd_yn_great_push_done }
     }
     possible = {
         hidden_trigger = {
             OR = { c:YN1 ?= this was_formed_from = YN1 }
             is_country_alive = yes
-            NOT = { has_variable = nesnd_yn_food_result }
+            NOT = { has_variable = nesnd_yn_great_push_done }
         }
         # Opens after nesnd_yn_allegiance has an outcome (shape of nesnd_yn_defence).
         custom_tooltip = { text = nesnd_yn_allegiance_settled_tt has_variable = nesnd_yn_allegiance_settled }
     }
+    scripted_progress_bar = nesnd_yn_push_bar
     immediate = {
         scope:journal_entry = { set_variable = nesnd_yn_opened }
-    }
-    status_desc = {
-        first_valid = { triggered_desc = { desc = nesnd_yn_food_works_status } }
+        add_journal_entry = { type = nesnd_yn_push_ports }
+        add_journal_entry = { type = nesnd_yn_ship_timber }
+        add_journal_entry = { type = nesnd_yn_food_works }
+        add_journal_entry = { type = nesnd_yn_push_learning }
+        add_journal_entry = { type = nesnd_yn_push_colonies }
+        add_journal_entry = { type = nesnd_yn_survival_1 }
     }
     outcome = {
         flags = { hidden invalid_outcome }
@@ -123,50 +130,35 @@ nesnd_yn_food_works = {
         color = "gold_positive"
         conclusion_desc = je_standard_completion_conclusion_desc
         trigger = {
-            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
-            custom_tooltip = { text = nesnd_yn_mills_tt nesnd_yn_mills >= 10 }
-        }
-        effect = {
-            hidden_effect = { set_variable = nesnd_yn_food_result }
-            nesnd_yn_reward_construction = {
-                IG = ig_industrialists
-                VOICE = nesnd_yn_food_voice
-                OUTPUT = nesnd_yn_food_output
+            custom_tooltip = {
+                text = nesnd_yn_push_bar_full_tt
+                scope:journal_entry ?= { scripted_bar_progress = { name = nesnd_yn_push_bar value >= 100 } }
             }
         }
+        effect = {
+            add_modifier = { name = nesnd_yn_great_push_reward years = 15 is_decaying = yes }
+            add_journal_entry = { type = nesnd_yn_second_push }
+            hidden_effect = { set_variable = nesnd_yn_great_push_done }
+        }
     }
-
     weight = 1000
-    transferable = no
 }
 
-nesnd_yn_cotton_estates = {
-    icon = "gfx/interface/icons/goods_icons/fabric.dds"
-
+nesnd_yn_push_ports = {
+    icon = "gfx/interface/icons/invention_icons/railways.dds"
     group = je_group_nesnd_national_economy
     can_revolution_inherit = no
-
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
     activation_description = { always = yes }
-
-    is_shown_when_inactive = {
-        OR = { c:YN1 ?= this was_formed_from = YN1 }
-        is_country_alive = yes
-        NOT = { has_variable = nesnd_yn_cotton_estates_result }
-    }
-    possible = {
-        hidden_trigger = {
-            OR = { c:YN1 ?= this was_formed_from = YN1 }
-            is_country_alive = yes
-            NOT = { has_variable = nesnd_yn_cotton_estates_result }
-        }
-        # Opens after nesnd_yn_allegiance has an outcome (shape of nesnd_yn_defence).
-        custom_tooltip = { text = nesnd_yn_allegiance_settled_tt has_variable = nesnd_yn_allegiance_settled }
-    }
     immediate = {
-        scope:journal_entry = { set_variable = nesnd_yn_opened }
+        scope:journal_entry = {
+            set_variable = nesnd_yn_opened
+            set_variable = { name = nesnd_yn_push_ports_base value = root.nesnd_yn_push_port_levels }
+        }
     }
     status_desc = {
-        first_valid = { triggered_desc = { desc = nesnd_yn_cotton_estates_status } }
+        first_valid = { triggered_desc = { desc = nesnd_yn_push_ports_status } }
     }
     outcome = {
         flags = { hidden invalid_outcome }
@@ -179,112 +171,37 @@ nesnd_yn_cotton_estates = {
         color = "gold_positive"
         conclusion_desc = je_standard_completion_conclusion_desc
         trigger = {
-            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
-            any_scope_state = {
-                nesnd_yn_home = yes
-                any_scope_building = { is_building_type = building_cotton_plantation level >= 10 }
-                count >= 3
+            custom_tooltip = {
+                text = nesnd_yn_push_ports_tt
+                trigger_if = {
+                    limit = { scope:journal_entry ?= { has_variable = nesnd_yn_push_ports_base } }
+                    nesnd_yn_push_port_levels >= { value = scope:journal_entry.var:nesnd_yn_push_ports_base add = 10 }
+                }
+                trigger_else = { always = no }
             }
+            custom_tooltip = { text = nesnd_yn_push_rail_tt nesnd_yn_push_rail_states >= 3 }
         }
         effect = {
-            hidden_effect = { set_variable = nesnd_yn_cotton_estates_result }
-            nesnd_yn_reward_construction = {
-                IG = ig_landowners
-                VOICE = nesnd_yn_cotton_estates_voice
-                OUTPUT = nesnd_yn_cotton_estates_output
-            }
+            add_modifier = { name = nesnd_yn_push_ports_reward years = 15 is_decaying = yes }
+            nesnd_yn_push_advance = yes
         }
     }
-
-    transferable = no
-    weight = 5000
-}
-
-nesnd_yn_miners_terms = {
-    icon = "gfx/interface/icons/goods_icons/iron.dds"
-
-    group = je_group_nesnd_national_economy
-    can_revolution_inherit = no
-
-    activation_description = { always = yes }
-
-    is_shown_when_inactive = {
-        OR = { c:YN1 ?= this was_formed_from = YN1 }
-        is_country_alive = yes
-        NOT = { has_variable = nesnd_yn_miners_terms_result }
-    }
-    possible = {
-        hidden_trigger = {
-            OR = { c:YN1 ?= this was_formed_from = YN1 }
-            is_country_alive = yes
-            NOT = { has_variable = nesnd_yn_miners_terms_result }
-        }
-        # Opens after nesnd_yn_allegiance has an outcome (shape of nesnd_yn_defence).
-        custom_tooltip = { text = nesnd_yn_allegiance_settled_tt has_variable = nesnd_yn_allegiance_settled }
-    }
-    immediate = {
-        scope:journal_entry = { set_variable = nesnd_yn_opened }
-    }
-    status_desc = {
-        first_valid = { triggered_desc = { desc = nesnd_yn_miners_terms_status } }
-    }
-    outcome = {
-        flags = { hidden invalid_outcome }
-        conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = { nesnd_yn_lost = yes }
-    }
-    outcome = {
-        header = je_standard_completion_header
-        effect_header = je_standard_on_completion_header
-        color = "gold_positive"
-        conclusion_desc = je_standard_completion_conclusion_desc
-        trigger = {
-            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
-            any_scope_state = {
-                nesnd_yn_home = yes
-                any_scope_building = { is_building_type = building_iron_mine level >= 6 }
-                count >= 3
-            }
-            root.average_sol >= 11
-        }
-        effect = {
-            hidden_effect = { set_variable = nesnd_yn_miners_terms_result }
-            nesnd_yn_reward_construction = {
-                IG = ig_trade_unions
-                VOICE = nesnd_yn_miners_terms_voice
-                OUTPUT = nesnd_yn_miners_terms_output
-            }
-        }
-    }
-
-    transferable = no
-    weight = 5000
+    weight = 1000
 }
 
 nesnd_yn_ship_timber = {
     icon = "gfx/interface/icons/goods_icons/wood.dds"
-
     group = je_group_nesnd_national_economy
     can_revolution_inherit = no
-
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
     activation_description = { always = yes }
-
-    is_shown_when_inactive = {
-        OR = { c:YN1 ?= this was_formed_from = YN1 }
-        is_country_alive = yes
-        NOT = { has_variable = nesnd_yn_ship_timber_result }
-    }
-    possible = {
-        hidden_trigger = {
-            OR = { c:YN1 ?= this was_formed_from = YN1 }
-            is_country_alive = yes
-            NOT = { has_variable = nesnd_yn_ship_timber_result }
-        }
-        # Opens after nesnd_yn_allegiance has an outcome (shape of nesnd_yn_defence).
-        custom_tooltip = { text = nesnd_yn_allegiance_settled_tt has_variable = nesnd_yn_allegiance_settled }
-    }
     immediate = {
-        scope:journal_entry = { set_variable = nesnd_yn_opened }
+        scope:journal_entry = {
+            set_variable = nesnd_yn_opened
+            set_variable = { name = nesnd_yn_push_logging_base value = root.nesnd_yn_push_logging_levels }
+            set_variable = { name = nesnd_yn_push_mining_base value = root.nesnd_yn_push_mining_levels }
+        }
     }
     status_desc = {
         first_valid = { triggered_desc = { desc = nesnd_yn_ship_timber_status } }
@@ -300,21 +217,584 @@ nesnd_yn_ship_timber = {
         color = "gold_positive"
         conclusion_desc = je_standard_completion_conclusion_desc
         trigger = {
-            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
-            custom_tooltip = { text = nesnd_yn_ship_timber_size_tt nesnd_yn_ship_timber_size >= 15 }
+            custom_tooltip = {
+                text = nesnd_yn_push_logging_tt
+                trigger_if = {
+                    limit = { scope:journal_entry ?= { has_variable = nesnd_yn_push_logging_base } }
+                    nesnd_yn_push_logging_levels >= { value = scope:journal_entry.var:nesnd_yn_push_logging_base add = 30 }
+                }
+                trigger_else = { always = no }
+            }
+            custom_tooltip = {
+                text = nesnd_yn_push_mining_tt
+                trigger_if = {
+                    limit = { scope:journal_entry ?= { has_variable = nesnd_yn_push_mining_base } }
+                    nesnd_yn_push_mining_levels >= { value = scope:journal_entry.var:nesnd_yn_push_mining_base add = 30 }
+                }
+                trigger_else = { always = no }
+            }
         }
         effect = {
-            hidden_effect = { set_variable = nesnd_yn_ship_timber_result }
-            nesnd_yn_reward_construction = {
-                IG = ig_industrialists
-                VOICE = nesnd_yn_ship_timber_voice
-                OUTPUT = nesnd_yn_ship_timber_output
+            add_modifier = { name = nesnd_yn_ship_timber_reward years = 15 is_decaying = yes }
+            nesnd_yn_push_advance = yes
+        }
+    }
+    weight = 1000
+}
+
+nesnd_yn_food_works = {
+    icon = "gfx/interface/icons/goods_icons/groceries.dds"
+    group = je_group_nesnd_national_economy
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        scope:journal_entry = {
+            set_variable = nesnd_yn_opened
+            set_variable = { name = nesnd_yn_push_food_base value = root.nesnd_yn_push_food_levels }
+            set_variable = { name = nesnd_yn_push_tooling_base value = root.nesnd_yn_push_tooling_levels }
+            set_variable = { name = nesnd_yn_push_fertilizer_base value = root.nesnd_yn_push_fertilizer_levels }
+        }
+    }
+    status_desc = {
+        first_valid = { triggered_desc = { desc = nesnd_yn_food_works_status } }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_yn_push_food_tt
+                trigger_if = {
+                    limit = { scope:journal_entry ?= { has_variable = nesnd_yn_push_food_base } }
+                    nesnd_yn_push_food_levels >= { value = scope:journal_entry.var:nesnd_yn_push_food_base add = 10 }
+                }
+                trigger_else = { always = no }
+            }
+            custom_tooltip = {
+                text = nesnd_yn_push_tooling_tt
+                trigger_if = {
+                    limit = { scope:journal_entry ?= { has_variable = nesnd_yn_push_tooling_base } }
+                    nesnd_yn_push_tooling_levels >= { value = scope:journal_entry.var:nesnd_yn_push_tooling_base add = 10 }
+                }
+                trigger_else = { always = no }
+            }
+            custom_tooltip = {
+                text = nesnd_yn_push_fertilizer_tt
+                trigger_if = {
+                    limit = { scope:journal_entry ?= { has_variable = nesnd_yn_push_fertilizer_base } }
+                    nesnd_yn_push_fertilizer_levels >= { value = scope:journal_entry.var:nesnd_yn_push_fertilizer_base add = 10 }
+                }
+                trigger_else = { always = no }
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_yn_food_works_reward years = 15 is_decaying = yes }
+            nesnd_yn_push_advance = yes
+        }
+    }
+    weight = 1000
+}
+
+nesnd_yn_push_learning = {
+    icon = "gfx/interface/icons/invention_icons/academia.dds"
+    group = je_group_nesnd_national_economy
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        scope:journal_entry = {
+            set_variable = nesnd_yn_opened
+            set_variable = { name = nesnd_yn_push_university_base value = root.nesnd_yn_push_university_levels }
+        }
+    }
+    status_desc = {
+        first_valid = { triggered_desc = { desc = nesnd_yn_push_learning_status } }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_yn_push_university_tt
+                trigger_if = {
+                    limit = { scope:journal_entry ?= { has_variable = nesnd_yn_push_university_base } }
+                    nesnd_yn_push_university_levels >= { value = scope:journal_entry.var:nesnd_yn_push_university_base add = 5 }
+                }
+                trigger_else = { always = no }
+            }
+            institution_investment_level = { institution = institution_schools value >= 3 }
+            has_technology_researched = medical_degrees
+            has_technology_researched = triage
+        }
+        effect = {
+            add_modifier = { name = nesnd_yn_push_learning_reward years = 15 is_decaying = yes }
+            nesnd_yn_push_advance = yes
+        }
+    }
+    weight = 1000
+}
+
+nesnd_yn_push_colonies = {
+    icon = "gfx/interface/icons/invention_icons/colonization.dds"
+    group = je_group_nesnd_national_economy
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
+    }
+    status_desc = {
+        first_valid = { triggered_desc = { desc = nesnd_yn_push_colonies_status } }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            institution_investment_level = { institution = institution_colonial_affairs value >= 3 }
+            # Outside Oceania = outside the strategic region sr:region_oceania (MOD common/strategic_regions/east_asia_strategic_regions.txt).
+            custom_tooltip = { text = nesnd_yn_push_overseas_tt nesnd_yn_overseas_states >= 1 }
+        }
+        effect = {
+            add_modifier = { name = nesnd_yn_push_colonies_reward years = 15 is_decaying = yes }
+            nesnd_yn_push_advance = yes
+        }
+    }
+    weight = 1000
+}
+
+# Second stage: added by the completion of nesnd_yn_great_push together with its three sub-journals.
+# The sub-journals give no reward of their own; the parent completes when all three are done.
+nesnd_yn_second_push = {
+    icon = "gfx/interface/icons/event_icons/event_industry.dds"
+    group = je_group_nesnd_national_economy
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
+        add_journal_entry = { type = nesnd_yn_second_investment }
+        add_journal_entry = { type = nesnd_yn_second_growth }
+        add_journal_entry = { type = nesnd_yn_second_overseas }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            custom_tooltip = { text = nesnd_yn_second_investment_done_tt has_variable = nesnd_yn_second_investment_done }
+            custom_tooltip = { text = nesnd_yn_second_growth_done_tt has_variable = nesnd_yn_second_growth_done }
+            custom_tooltip = { text = nesnd_yn_second_overseas_done_tt has_variable = nesnd_yn_second_overseas_done }
+        }
+        effect = {
+            add_modifier = { name = nesnd_yn_second_push_reward years = 50 is_decaying = yes }
+            hidden_effect = {
+                remove_variable = nesnd_yn_second_investment_done
+                remove_variable = nesnd_yn_second_growth_done
+                remove_variable = nesnd_yn_second_overseas_done
             }
         }
     }
-
     weight = 1000
+}
+
+nesnd_yn_second_investment = {
+    icon = "gfx/interface/icons/invention_icons/international_trade.dds"
+    group = je_group_nesnd_national_economy
+    can_revolution_inherit = no
     transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
+    }
+    status_desc = {
+        first_valid = { triggered_desc = { desc = nesnd_yn_second_investment_status } }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            custom_tooltip = { text = nesnd_yn_investment_rights_tt nesnd_yn_investment_countries >= 2 }
+            # gdp_ownership_ratio in the foreign country's scope: share of its GDP owned by root (vanilla 00_tutorial.txt:2148).
+            custom_tooltip = {
+                text = nesnd_yn_foreign_gdp_tt
+                any_country = {
+                    NOT = { this = root }
+                    gdp_ownership_ratio = { target = root value >= 0.05 }
+                }
+            }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_second_part_tt
+                set_variable = nesnd_yn_second_investment_done
+            }
+        }
+    }
+    weight = 1000
+}
+
+nesnd_yn_second_growth = {
+    icon = "gfx/interface/icons/invention_icons/central_banking.dds"
+    group = je_group_nesnd_national_economy
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        scope:journal_entry = {
+            set_variable = nesnd_yn_opened
+            set_variable = { name = nesnd_yn_second_gdp_base value = root.gdp }
+        }
+    }
+    status_desc = {
+        first_valid = { triggered_desc = { desc = nesnd_yn_second_growth_status } }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            has_technology_researched = steel_frame_buildings
+            custom_tooltip = {
+                text = nesnd_yn_second_gdp_tt
+                trigger_if = {
+                    limit = { scope:journal_entry ?= { has_variable = nesnd_yn_second_gdp_base } }
+                    gdp >= { value = scope:journal_entry.var:nesnd_yn_second_gdp_base multiply = 3 }
+                }
+                trigger_else = { always = no }
+            }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_second_part_tt
+                set_variable = nesnd_yn_second_growth_done
+            }
+        }
+    }
+    weight = 1000
+}
+
+nesnd_yn_second_overseas = {
+    icon = "gfx/interface/icons/invention_icons/colonization.dds"
+    group = je_group_nesnd_national_economy
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
+    }
+    status_desc = {
+        first_valid = { triggered_desc = { desc = nesnd_yn_second_overseas_status } }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            custom_tooltip = { text = nesnd_yn_second_overseas_tt nesnd_yn_overseas_states >= 4 }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_second_part_tt
+                set_variable = nesnd_yn_second_overseas_done
+            }
+        }
+    }
+    weight = 1000
+}
+
+# Survival and destiny: two stages, the second opens when the first ends (completion or timeout).
+# The first is added by nesnd_yn_great_push when it opens.
+nesnd_yn_survival_1 = {
+    icon = "gfx/interface/icons/invention_icons/modern_sewerage.dds"
+    group = je_group_nesnd_society_people
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    timeout = 9125 # 25 years
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
+    }
+    status_desc = {
+        first_valid = { triggered_desc = { desc = nesnd_yn_survival_1_status } }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            has_technology_researched = modern_sewerage
+            # No trigger reads the standard of living of one strata at country level (docs/triggers.log).
+            # Read as: at least half of the lower strata population lives at standard of living 10 or above.
+            custom_tooltip = { text = nesnd_yn_lower_sol_tt nesnd_yn_lower_sol_share >= 0.5 }
+        }
+        effect = {
+            add_modifier = { name = nesnd_yn_survival_1_reward years = 15 is_decaying = yes }
+            ig:ig_trade_unions ?= { add_modifier = { name = nesnd_yn_survival_1_unions years = 15 is_decaying = yes } }
+            add_journal_entry = { type = nesnd_yn_survival_2 }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = {
+            capital ?= { add_radicals_in_state = { value = 0.03 strata = lower } }
+            ig:ig_rural_folk ?= { add_modifier = { name = nesnd_yn_survival_1_neglect years = 15 } }
+            ig:ig_trade_unions ?= { add_modifier = { name = nesnd_yn_survival_1_neglect years = 15 } }
+            add_journal_entry = { type = nesnd_yn_survival_2 }
+        }
+    }
+    weight = 1000
+}
+
+nesnd_yn_survival_2 = {
+    icon = "gfx/interface/icons/event_icons/event_protest.dds"
+    group = je_group_nesnd_society_people
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    timeout = 9125 # 25 years, same as nesnd_yn_survival_1
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
+    }
+    status_desc = {
+        first_valid = { triggered_desc = { desc = nesnd_yn_survival_2_status } }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            average_sol >= 11.5
+            has_technology_researched = human_rights
+            has_technology_researched = socialism
+        }
+        effect = {
+            add_modifier = { name = nesnd_yn_survival_2_reward years = 15 is_decaying = yes }
+            ig:ig_trade_unions ?= { add_modifier = { name = nesnd_yn_survival_2_unions years = 15 is_decaying = yes } }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = {
+            add_radicals = { value = 0.01 strata = lower }
+            ig:ig_rural_folk ?= { add_modifier = { name = nesnd_yn_survival_2_neglect years = 15 } }
+            ig:ig_trade_unions ?= { add_modifier = { name = nesnd_yn_survival_2_neglect years = 15 } }
+        }
+    }
+    weight = 1000
+}
+
+# Yuannan's presence in the Americas: opens only while Yuannan is independent (not a subject) after
+# nesnd_yn_allegiance has an outcome; a later independence opens it then. Ends silently when Yuannan is
+# gone or becomes a subject; it can open again on a later independence until it has an outcome.
+# Involvement: +500 in each South and Central American strategic region when it first opens, topped up
+# yearly for 30 years by nesnd_yn_year while the variable nesnd_yn_americas_support lasts.
+nesnd_yn_americas = {
+    icon = "gfx/interface/icons/event_icons/event_map.dds"
+    group = je_group_foreign_affairs
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        OR = { c:YN1 ?= this was_formed_from = YN1 }
+        NOT = { has_variable = nesnd_yn_americas_done }
+    }
+    possible = {
+        hidden_trigger = {
+            OR = { c:YN1 ?= this was_formed_from = YN1 }
+            is_country_alive = yes
+            NOT = { has_variable = nesnd_yn_americas_done }
+        }
+        custom_tooltip = { text = nesnd_yn_allegiance_settled_tt has_variable = nesnd_yn_allegiance_settled }
+        is_subject = no
+    }
+    scripted_button = nesnd_yn_americas_courtship
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
+        if = {
+            limit = { NOT = { has_variable = nesnd_yn_americas_started } }
+            set_variable = nesnd_yn_americas_started
+            set_variable = { name = nesnd_yn_americas_support years = 30 }
+            add_involvement = { strategic_region = sr:region_brazil value = 500 }
+            add_involvement = { strategic_region = sr:region_la_plata value = 500 }
+            add_involvement = { strategic_region = sr:region_andes value = 500 }
+            add_involvement = { strategic_region = sr:region_gran_colombia value = 500 }
+            add_involvement = { strategic_region = sr:region_central_america value = 500 }
+        }
+    }
+    status_desc = {
+        first_valid = { triggered_desc = { desc = nesnd_yn_americas_status } }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            OR = {
+                nesnd_yn_lost = yes
+                is_subject = yes
+            }
+        }
+    }
+    outcome = {
+        header = nesnd_yn_americas_holdings_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            custom_tooltip = { text = nesnd_yn_americas_holdings_tt nesnd_yn_americas_owned_levels >= 2 }
+        }
+        effect = {
+            every_country = {
+                limit = {
+                    NOT = { this = root }
+                    capital ?= { is_in_geographic_region = geographic_region_south_america }
+                }
+                change_relations = { country = root value = 50 }
+            }
+            add_modifier = { name = nesnd_yn_americas_influence years = 25 is_decaying = yes }
+            ig:ig_intelligentsia ?= { add_modifier = { name = nesnd_yn_americas_literati years = 25 is_decaying = yes } }
+            custom_tooltip = nesnd_yn_americas_invest_offer_tt
+            hidden_effect = {
+                save_scope_as = nesnd_yn_investor
+                every_country = {
+                    limit = {
+                        NOT = { this = root }
+                        capital ?= { is_in_geographic_region = geographic_region_south_america }
+                        NOT = {
+                            any_scope_treaty = {
+                                binds = root
+                                any_scope_article = { has_type = foreign_investment_rights }
+                            }
+                        }
+                    }
+                    trigger_event = { id = nesnd_yn_assembly.170 popup = yes }
+                }
+                set_variable = nesnd_yn_americas_done
+            }
+        }
+    }
+    outcome = {
+        header = nesnd_yn_americas_subject_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            custom_tooltip = {
+                text = nesnd_yn_americas_subject_tt
+                any_country = {
+                    is_subject_of = root
+                    capital ?= { is_in_geographic_region = geographic_region_south_america }
+                    any_scope_state = { count >= 6 }
+                }
+            }
+        }
+        effect = {
+            # La Plata = strategic region sr:region_la_plata; Chile = STATE_SANTIAGO and STATE_LOS_RIOS, the Chilean
+            # home states read by nesnd_la_plata_subjects_annexed (common/scripted_triggers/nesnd_americas.txt).
+            custom_tooltip = {
+                text = nesnd_yn_americas_claims_tt
+                every_state = {
+                    limit = {
+                        OR = {
+                            region = sr:region_la_plata
+                            state_region = s:STATE_SANTIAGO
+                            state_region = s:STATE_LOS_RIOS
+                        }
+                        NOT = { owner = root }
+                    }
+                    state_region = { add_claim = root }
+                }
+            }
+            add_modifier = { name = nesnd_yn_americas_influence years = 25 is_decaying = yes }
+            ig:ig_armed_forces ?= { add_modifier = { name = nesnd_yn_americas_army years = 25 is_decaying = yes } }
+            hidden_effect = { set_variable = nesnd_yn_americas_done }
+        }
+    }
+    weight = 1000
 }
 
 nesnd_yn_defence = {
