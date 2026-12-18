@@ -103,6 +103,8 @@ nesnd_yn_food_works = {
             is_country_alive = yes
             NOT = { has_variable = nesnd_yn_food_result }
         }
+        # Opens after nesnd_yn_allegiance has an outcome (shape of nesnd_yn_defence).
+        custom_tooltip = { text = nesnd_yn_allegiance_settled_tt has_variable = nesnd_yn_allegiance_settled }
     }
     immediate = {
         scope:journal_entry = { set_variable = nesnd_yn_opened }
@@ -157,6 +159,8 @@ nesnd_yn_cotton_estates = {
             is_country_alive = yes
             NOT = { has_variable = nesnd_yn_cotton_estates_result }
         }
+        # Opens after nesnd_yn_allegiance has an outcome (shape of nesnd_yn_defence).
+        custom_tooltip = { text = nesnd_yn_allegiance_settled_tt has_variable = nesnd_yn_allegiance_settled }
     }
     immediate = {
         scope:journal_entry = { set_variable = nesnd_yn_opened }
@@ -215,6 +219,8 @@ nesnd_yn_miners_terms = {
             is_country_alive = yes
             NOT = { has_variable = nesnd_yn_miners_terms_result }
         }
+        # Opens after nesnd_yn_allegiance has an outcome (shape of nesnd_yn_defence).
+        custom_tooltip = { text = nesnd_yn_allegiance_settled_tt has_variable = nesnd_yn_allegiance_settled }
     }
     immediate = {
         scope:journal_entry = { set_variable = nesnd_yn_opened }
@@ -274,6 +280,8 @@ nesnd_yn_ship_timber = {
             is_country_alive = yes
             NOT = { has_variable = nesnd_yn_ship_timber_result }
         }
+        # Opens after nesnd_yn_allegiance has an outcome (shape of nesnd_yn_defence).
+        custom_tooltip = { text = nesnd_yn_allegiance_settled_tt has_variable = nesnd_yn_allegiance_settled }
     }
     immediate = {
         scope:journal_entry = { set_variable = nesnd_yn_opened }
@@ -376,6 +384,14 @@ nesnd_yn_defence = {
             }
             add_modifier = { name = nesnd_yn_land_power months = nesnd_yn_term }
             hidden_effect = { remove_variable = nesnd_yn_closed remove_variable = nesnd_yn_wins }
+            # Closing stage: independence -> militarism, colony -> industry.
+            if = {
+                limit = { var:nesnd_yn_allegiance_settled ?= 1 }
+                add_journal_entry = { type = nesnd_yn_end_militarism }
+            }
+            else = {
+                add_journal_entry = { type = nesnd_yn_end_industry }
+            }
         }
     }
     outcome = {
@@ -399,6 +415,14 @@ nesnd_yn_defence = {
             }
             add_modifier = { name = nesnd_yn_nonpartisan years = 25 }
             hidden_effect = { remove_variable = nesnd_yn_closed remove_variable = nesnd_yn_wins }
+            # Closing stage: independence -> republic, colony -> industry.
+            if = {
+                limit = { var:nesnd_yn_allegiance_settled ?= 1 }
+                add_journal_entry = { type = nesnd_yn_end_republic }
+            }
+            else = {
+                add_journal_entry = { type = nesnd_yn_end_industry }
+            }
         }
     }
     outcome = {
@@ -419,6 +443,8 @@ nesnd_yn_defence = {
             }
             add_modifier = { name = nesnd_yn_sea_power months = nesnd_yn_term }
             hidden_effect = { remove_variable = nesnd_yn_closed remove_variable = nesnd_yn_wins }
+            # Closing stage: a naval power controls the southern seas on either course.
+            add_journal_entry = { type = nesnd_yn_end_southern_seas }
         }
     }
 }
@@ -1841,6 +1867,218 @@ nesnd_yn_petition_41 = {
             custom_tooltip = {
                 text = nesnd_yn_lock_side_tt
                 set_variable = { name = nesnd_yn_lock_dominion years = 10 }
+            }
+        }
+    }
+    weight = 1000
+}
+
+# --- Closing stage: four ending journals (shape of vanilla 00_meiji_restoration.txt: no buttons, no timeout,
+# native conditions). Added only by the outcomes of nesnd_yn_defence:
+#   independence + land power -> militarism, independence + neutral military -> republic,
+#   naval power (either course) -> southern seas, colony + land power or neutral military -> industry.
+# nesnd_yn_opened guards against the engine dropping an entry whose completion already holds when it opens.
+nesnd_yn_end_militarism = {
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_nesnd_yn_future
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
+    }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { desc = nesnd_yn_end_militarism_status }
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            has_law = law_type:law_corporate_state
+            has_law = law_type:law_mass_conscription
+            has_law = law_type:law_ethnostate
+            has_law = law_type:law_nesnd_yn_procuratorate_system
+            custom_tooltip = { text = nesnd_yn_barracks_levels_tt nesnd_yn_barracks_levels >= 50 }
+            ig:ig_armed_forces ?= { is_in_government = yes }
+            ig:ig_petty_bourgeoisie ?= { is_in_government = yes }
+        }
+        effect = {
+            nesnd_yn_final_reward = {
+                N = 1
+                MODIFIER = nesnd_yn_end_militarism_modifier
+                IG1 = ig_armed_forces
+                IG2 = ig_petty_bourgeoisie
+            }
+        }
+    }
+    weight = 1000
+}
+
+nesnd_yn_end_republic = {
+    icon = "gfx/interface/icons/event_icons/event_election.dds"
+    group = je_group_nesnd_yn_future
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
+    }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { desc = nesnd_yn_end_republic_status }
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            has_law = law_type:law_universal_suffrage
+            has_law = law_type:law_protected_speech
+            has_law = law_type:law_public_schools
+            OR = {
+                has_law = law_type:law_presidential_republic
+                has_law = law_type:law_parliamentary_republic
+            }
+            literacy_rate >= 0.6
+            average_sol >= 12
+            ig:ig_intelligentsia ?= { is_in_government = yes }
+            ig:ig_industrialists ?= { is_in_government = yes }
+        }
+        effect = {
+            nesnd_yn_final_reward = {
+                N = 2
+                MODIFIER = nesnd_yn_end_republic_modifier
+                IG1 = ig_intelligentsia
+                IG2 = ig_industrialists
+            }
+        }
+    }
+    weight = 1000
+}
+
+nesnd_yn_end_southern_seas = {
+    icon = "gfx/interface/icons/event_icons/event_trade.dds"
+    group = je_group_nesnd_yn_future
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            has_law = law_type:law_colonial_exploitation
+            OR = {
+                has_law = law_type:law_professional_navy
+                AND = {
+                    has_law = law_type:law_merchant_navy
+                    active_law:lawgroup_navy_model ?= { has_amendment = amendment_type:amendment_nesnd_yn_navy_for_hire }
+                }
+            }
+            has_state_in_state_region = STATE_FIJI
+            has_state_in_state_region = STATE_EASTERN_NEW_GUINEA
+            # Brunei's starting capital lies in STATE_NORTH_BORNEO (common/history/states/00_states.txt).
+            OR = {
+                c:BRU ?= { is_subject_of = root }
+                has_state_in_state_region = STATE_NORTH_BORNEO
+            }
+            has_strategic_region_interest_tier = {
+                strategic_region = sr:region_indonesia
+                value >= 3
+            }
+            ig:ig_industrialists ?= { is_in_government = yes }
+            ig:ig_armed_forces ?= { is_in_government = yes }
+        }
+        effect = {
+            nesnd_yn_final_reward = {
+                N = 3
+                MODIFIER = nesnd_yn_end_southern_seas_modifier
+                IG1 = ig_industrialists
+                IG2 = ig_armed_forces
+            }
+        }
+    }
+    weight = 1000
+}
+
+nesnd_yn_end_industry = {
+    icon = "gfx/interface/icons/event_icons/event_industry.dds"
+    group = je_group_nesnd_yn_future
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
+    }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { desc = nesnd_yn_end_industry_status }
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            OR = {
+                has_law = law_type:law_interventionism
+                AND = {
+                    has_law = law_type:law_agrarianism
+                    active_law:lawgroup_economic_system ?= { has_amendment = amendment_type:amendment_nesnd_yn_agrarian_capitalism }
+                }
+            }
+            custom_tooltip = { text = nesnd_yn_steel_levels_tt nesnd_yn_steel_levels >= 20 }
+            custom_tooltip = { text = nesnd_yn_tooling_levels_tt nesnd_yn_tooling_levels >= 20 }
+            custom_tooltip = { text = nesnd_yn_war_industry_levels_tt nesnd_yn_war_industry_levels >= 20 }
+            average_sol >= 12
+            ig:ig_landowners ?= { is_in_government = yes }
+            ig:ig_industrialists ?= { is_in_government = yes }
+        }
+        effect = {
+            nesnd_yn_final_reward = {
+                N = 4
+                MODIFIER = nesnd_yn_end_industry_modifier
+                IG1 = ig_landowners
+                IG2 = ig_industrialists
             }
         }
     }
