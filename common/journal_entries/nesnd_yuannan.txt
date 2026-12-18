@@ -294,56 +294,173 @@ nesnd_yn_food_works = {
     }
 }
 
-nesnd_yn_duty_army = {
+nesnd_yn_defence = {
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_nesnd_yn_administration
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    transferable = no
+    is_shown_when_inactive = {
+        OR = { c:YN1 ?= this was_formed_from = YN1 }
+        NOT = { has_variable = nesnd_yn_defence_result }
+    }
+    possible = {
+        hidden_trigger = {
+            OR = { c:YN1 ?= this was_formed_from = YN1 }
+            is_country_alive = yes
+            NOT = { has_variable = nesnd_yn_defence_result }
+        }
+    }
+    immediate = {
+        set_variable = { name = nesnd_yn_closed value = 0 }
+        set_variable = { name = nesnd_yn_wins value = 0 }
+    }
+    scripted_progress_bar = nesnd_yn_balance
+    scripted_button = nesnd_yn_undertake_army
+    scripted_button = nesnd_yn_undertake_port
+    status_desc = {
+        first_valid = {
+            triggered_desc = { desc = nesnd_yn_defence_status }
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+        effect = {
+            remove_variable = nesnd_yn_closed
+            remove_variable = nesnd_yn_wins
+        }
+    }
+    outcome = {
+        header = nesnd_yn_defence_end_1
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_yn_result_army_tt
+                var:nesnd_yn_closed >= 3
+                scope:journal_entry = { "scripted_bar_progress(nesnd_yn_balance)" < -8 }
+            }
+        }
+        effect = {
+            hidden_effect = {
+                set_variable = { name = nesnd_yn_defence_result value = 1 }
+            }
+            add_modifier = { name = nesnd_yn_land_power months = nesnd_yn_term }
+            hidden_effect = { remove_variable = nesnd_yn_closed remove_variable = nesnd_yn_wins }
+        }
+    }
+    outcome = {
+        header = nesnd_yn_defence_end_2
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_yn_result_neutral_tt
+                var:nesnd_yn_closed >= 3
+                scope:journal_entry = {
+                    "scripted_bar_progress(nesnd_yn_balance)" >= -8
+                    "scripted_bar_progress(nesnd_yn_balance)" <= 8
+                }
+            }
+        }
+        effect = {
+            hidden_effect = {
+                set_variable = { name = nesnd_yn_defence_result value = 2 }
+            }
+            add_modifier = { name = nesnd_yn_nonpartisan years = 25 }
+            hidden_effect = { remove_variable = nesnd_yn_closed remove_variable = nesnd_yn_wins }
+        }
+    }
+    outcome = {
+        header = nesnd_yn_defence_end_3
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_yn_result_navy_tt
+                var:nesnd_yn_closed >= 3
+                scope:journal_entry = { "scripted_bar_progress(nesnd_yn_balance)" > 8 }
+            }
+        }
+        effect = {
+            hidden_effect = {
+                set_variable = { name = nesnd_yn_defence_result value = 3 }
+            }
+            add_modifier = { name = nesnd_yn_sea_power months = nesnd_yn_term }
+            hidden_effect = { remove_variable = nesnd_yn_closed remove_variable = nesnd_yn_wins }
+        }
+    }
+}
+
+nesnd_yn_arsenals = {
     icon = "gfx/interface/icons/event_icons/event_military.dds"
     group = je_group_nesnd_yn_administration
     can_revolution_inherit = no
     should_be_pinned_by_default_uninvolved_or_context = yes
     activation_description = { always = yes }
     immediate = {
-        if = { limit = { has_variable = nesnd_yn_peace_army } set_variable = { name = nesnd_yn_base_army value = var:nesnd_yn_peace_army } }
-        else = { set_variable = { name = nesnd_yn_base_army value = army_power_projection } }
-        set_variable = { name = nesnd_yn_target_army value = { value = var:nesnd_yn_base_army multiply = 1.25 } }
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
     }
-    timeout = {
-        value = 7300
-        if = { limit = { has_variable = nesnd_yn_remaining_army } value = var:nesnd_yn_remaining_army }
-    }
+    timeout = 3650
     status_desc = {
         first_valid = {
-            triggered_desc = { trigger = { has_variable = nesnd_yn_target_army NOT = { var:nesnd_yn_target_army ?= 0 } } desc = nesnd_yn_duty_army_status }
-            desc = nesnd_yn_army_now
+            triggered_desc = { desc = nesnd_yn_arsenals_status }
         }
-    }
-    outcome = {
-        header = je_standard_completion_header
-        effect_header = je_standard_on_completion_header
-        color = gold_positive
-        conclusion_desc = je_standard_completion_conclusion_desc
-        trigger = { nesnd_yn_growth_goal = { K = army PROJECTION = army_power_projection } }
-        effect = { hidden_effect = { set_variable = nesnd_yn_ct_army_choice } trigger_event = { id = nesnd_yn_assembly.21 popup = yes } hidden_effect = { set_variable = nesnd_yn_tried_army set_variable = nesnd_yn_delivered_army } }
-    }
-    outcome = {
-        header = je_standard_failure_header
-        effect_header = je_standard_on_failure_header
-        color = blue_negative
-        conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = { in_default = yes }
-        effect = {  ig:ig_armed_forces ?= { add_modifier = { name = nesnd_yn_failure years = 2 is_decaying = yes multiplier = root.nesnd_yn_shortfall } } hidden_effect = { set_variable = nesnd_yn_tried_army }  }
-    }
-    outcome = {
-        header = JOURNAL_ENTRY_TIMEOUT
-        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
-        color = blue_negative
-        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
-        flags = { timeout }
-        effect = { ig:ig_armed_forces ?= { add_modifier = { name = nesnd_yn_failure years = 2 is_decaying = yes multiplier = root.nesnd_yn_shortfall } } hidden_effect = { set_variable = nesnd_yn_tried_army } }
     }
     outcome = {
         flags = { hidden invalid_outcome }
         conclusion_desc = je_standard_failure_conclusion_desc
         trigger = { nesnd_yn_lost = yes }
-        effect = { remove_variable = nesnd_yn_remaining_army remove_variable = nesnd_yn_base_army remove_variable = nesnd_yn_target_army }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            any_scope_state = {
+                any_scope_building = { is_building_type = building_arms_industry level >= 2 }
+            }
+            any_scope_state = {
+                any_scope_building = { is_building_type = building_artillery_foundry level >= 2 }
+            }
+            any_scope_state = {
+                any_scope_building = { is_building_type = building_munition_plant level >= 1 }
+            }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_towards_army_8
+                nesnd_yn_shift_balance = { DELTA = -8 }
+            }
+            add_modifier = { name = nesnd_yn_arms_bonus years = 5 }
+            hidden_effect = {
+                nesnd_yn_settle_phase = { WIN = 1 }
+            }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        color = blue_negative
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_towards_navy_8
+                nesnd_yn_shift_balance = { DELTA = 8 }
+            }
+            hidden_effect = {
+                nesnd_yn_settle_phase = { WIN = 0 }
+            }
+        }
     }
 }
 
@@ -353,41 +470,198 @@ nesnd_yn_duty_port = {
     can_revolution_inherit = no
     should_be_pinned_by_default_uninvolved_or_context = yes
     activation_description = { always = yes }
-    timeout = {
-        value = 7300
-        if = { limit = { has_variable = nesnd_yn_remaining_port } value = var:nesnd_yn_remaining_port }
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
     }
-    status_desc = { first_valid = { triggered_desc = { desc = nesnd_yn_duty_port_status } } }
-    outcome = {
-        header = je_standard_completion_header
-        effect_header = je_standard_on_completion_header
-        color = gold_positive
-        conclusion_desc = je_standard_completion_conclusion_desc
-        trigger = { has_technology_researched = gantry_cranes num_ships >= 6 naval_power_projection > 0
-            any_scope_state = { count >= 2 nesnd_yn_prepared_island = yes } }
-        effect = { every_scope_state = { limit = { nesnd_yn_isles = yes } add_modifier = { name = nesnd_yn_local_port15 years = 15 is_decaying = yes } add_modifier = { name = nesnd_yn_ct_blockade years = 15 is_decaying = yes } } hidden_effect = { set_variable = nesnd_yn_tried_port set_variable = nesnd_yn_delivered_port } }
-    }
-    outcome = {
-        header = je_standard_failure_header
-        effect_header = je_standard_on_failure_header
-        color = blue_negative
-        conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = { OR = { in_default = yes custom_tooltip = { text = nesnd_yn_no_ports NOT = { any_scope_state = { count >= 2 nesnd_yn_isles = yes } } } } }
-        effect = {  every_scope_state = { limit = { nesnd_yn_isles = yes } add_modifier = { name = nesnd_yn_ct_port_delay years = 3 is_decaying = yes } } hidden_effect = { set_variable = nesnd_yn_tried_port }  }
-    }
-    outcome = {
-        header = JOURNAL_ENTRY_TIMEOUT
-        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
-        color = blue_negative
-        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
-        flags = { timeout }
-        effect = { every_scope_state = { limit = { nesnd_yn_isles = yes } add_modifier = { name = nesnd_yn_ct_port_delay years = 3 is_decaying = yes } } hidden_effect = { set_variable = nesnd_yn_tried_port } }
+    timeout = 3650
+    status_desc = {
+        first_valid = {
+            triggered_desc = { desc = nesnd_yn_duty_port_status }
+        }
     }
     outcome = {
         flags = { hidden invalid_outcome }
         conclusion_desc = je_standard_failure_conclusion_desc
         trigger = { nesnd_yn_lost = yes }
-        effect = { remove_variable = nesnd_yn_remaining_port }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            any_scope_state = {
+                any_scope_building = { is_building_type = building_port level >= 3 }
+            }
+            any_scope_state = {
+                any_scope_building = { is_building_type = building_shipyard level >= 2 }
+            }
+            num_ships >= 5
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_towards_navy_8
+                nesnd_yn_shift_balance = { DELTA = 8 }
+            }
+            add_modifier = { name = nesnd_yn_yards_bonus years = 5 }
+            hidden_effect = {
+                nesnd_yn_settle_phase = { WIN = 1 }
+            }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        color = blue_negative
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_towards_army_8
+                nesnd_yn_shift_balance = { DELTA = -8 }
+            }
+            hidden_effect = {
+                nesnd_yn_settle_phase = { WIN = 0 }
+            }
+        }
+    }
+}
+
+nesnd_yn_duty_army = {
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_nesnd_yn_administration
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        set_variable = { name = nesnd_yn_base_army value = army_power_projection }
+    }
+    timeout = 3650
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = { var:nesnd_yn_base_army > 0 }
+                desc = nesnd_yn_duty_army_status
+            }
+            desc = nesnd_yn_army_now
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+        effect = {
+            remove_variable = nesnd_yn_base_army
+        }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            nesnd_yn_growth_goal = { K = army PROJECTION = army_power_projection }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_towards_army_8
+                nesnd_yn_shift_balance = { DELTA = -8 }
+            }
+            add_modifier = { name = nesnd_yn_expansion_bonus years = 5 }
+            custom_tooltip = {
+                text = nesnd_yn_africa_claim_tt
+                if = {
+                    limit = {
+                        any_state_region = {
+                            OR = {
+                                is_in_geographic_region = geographic_region_east_africa
+                                is_in_geographic_region = geographic_region_southern_africa
+                                is_in_geographic_region = geographic_region_west_africa
+                            }
+                            any_scope_state = {
+                                NOT = { owner = root }
+                            }
+                            NOT = {
+                                root = { has_claim = prev }
+                            }
+                            NOT = {
+                                any_scope_state = {
+                                    owner = { country_rank >= rank_value:great_power }
+                                }
+                            }
+                        }
+                    }
+                    random_state_region = {
+                        limit = {
+                            OR = {
+                                is_in_geographic_region = geographic_region_east_africa
+                                is_in_geographic_region = geographic_region_southern_africa
+                                is_in_geographic_region = geographic_region_west_africa
+                            }
+                            any_scope_state = {
+                                NOT = { owner = root }
+                            }
+                            NOT = {
+                                root = { has_claim = prev }
+                            }
+                            NOT = {
+                                any_scope_state = {
+                                    owner = { country_rank >= rank_value:great_power }
+                                }
+                            }
+                        }
+                        add_claim = root
+                    }
+                }
+                else_if = {
+                    limit = {
+                        any_state_region = {
+                            is_in_geographic_region = geographic_region_east_africa
+                            any_scope_state = {
+                                NOT = { owner = root }
+                            }
+                            NOT = {
+                                root = { has_claim = prev }
+                            }
+                        }
+                    }
+                    random_state_region = {
+                        limit = {
+                            is_in_geographic_region = geographic_region_east_africa
+                            any_scope_state = {
+                                NOT = { owner = root }
+                            }
+                            NOT = {
+                                root = { has_claim = prev }
+                            }
+                        }
+                        add_claim = root
+                    }
+                }
+            }
+            hidden_effect = {
+                nesnd_yn_settle_phase = { WIN = 1 }
+                remove_variable = nesnd_yn_base_army
+            }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        color = blue_negative
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_towards_navy_8
+                nesnd_yn_shift_balance = { DELTA = 8 }
+            }
+            hidden_effect = {
+                nesnd_yn_settle_phase = { WIN = 0 }
+                remove_variable = nesnd_yn_base_army
+            }
+        }
     }
 }
 
@@ -398,97 +672,277 @@ nesnd_yn_duty_fleet = {
     should_be_pinned_by_default_uninvolved_or_context = yes
     activation_description = { always = yes }
     immediate = {
-        if = { limit = { has_variable = nesnd_yn_peace_fleet } set_variable = { name = nesnd_yn_base_fleet value = var:nesnd_yn_peace_fleet } }
-        else = { set_variable = { name = nesnd_yn_base_fleet value = naval_power_projection } }
-        set_variable = { name = nesnd_yn_target_fleet value = { value = var:nesnd_yn_base_fleet multiply = 1.30 } }
+        set_variable = { name = nesnd_yn_base_fleet value = naval_power_projection }
     }
-    timeout = {
-        value = 7300
-        if = { limit = { has_variable = nesnd_yn_remaining_fleet } value = var:nesnd_yn_remaining_fleet }
-    }
+    timeout = 3650
     status_desc = {
         first_valid = {
-            triggered_desc = { trigger = { has_variable = nesnd_yn_target_fleet NOT = { var:nesnd_yn_target_fleet ?= 0 } } desc = nesnd_yn_duty_fleet_status }
+            triggered_desc = {
+                trigger = { var:nesnd_yn_base_fleet > 0 }
+                desc = nesnd_yn_duty_fleet_status
+            }
             desc = nesnd_yn_navy_now
         }
     }
     outcome = {
-        header = je_standard_completion_header
-        effect_header = je_standard_on_completion_header
-        color = gold_positive
-        conclusion_desc = je_standard_completion_conclusion_desc
-        trigger = { has_technology_researched = ironclad_tech num_ships > 0 nesnd_yn_growth_goal = { K = fleet PROJECTION = naval_power_projection }
-            custom_tooltip = { text = nesnd_yn_ten_ships NOT = { any_country = { count >= 10 num_ships > root.num_ships } } } }
-        effect = { add_modifier = { name = nesnd_yn_fleet years = 20 is_decaying = yes } hidden_effect = { set_variable = nesnd_yn_fleet_done } hidden_effect = { set_variable = nesnd_yn_tried_fleet set_variable = nesnd_yn_delivered_fleet } }
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+        effect = {
+            remove_variable = nesnd_yn_base_fleet
+        }
     }
     outcome = {
-        header = je_standard_failure_header
-        effect_header = je_standard_on_failure_header
-        color = blue_negative
-        conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = { in_default = yes }
-        effect = {  ig:ig_armed_forces ?= { add_modifier = { name = nesnd_yn_failure years = 2 is_decaying = yes } } add_modifier = { name = nesnd_yn_dock_delay years = 3 is_decaying = yes } hidden_effect = { set_variable = nesnd_yn_tried_fleet }  }
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            nesnd_yn_growth_goal = { K = fleet PROJECTION = naval_power_projection }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_towards_navy_8
+                nesnd_yn_shift_balance = { DELTA = 8 }
+            }
+            add_modifier = { name = nesnd_yn_expansion_bonus years = 5 }
+            custom_tooltip = {
+                text = nesnd_yn_africa_claim_tt
+                if = {
+                    limit = {
+                        any_state_region = {
+                            OR = {
+                                is_in_geographic_region = geographic_region_east_africa
+                                is_in_geographic_region = geographic_region_southern_africa
+                                is_in_geographic_region = geographic_region_west_africa
+                            }
+                            any_scope_state = {
+                                NOT = { owner = root }
+                            }
+                            NOT = {
+                                root = { has_claim = prev }
+                            }
+                            NOT = {
+                                any_scope_state = {
+                                    owner = { country_rank >= rank_value:great_power }
+                                }
+                            }
+                        }
+                    }
+                    random_state_region = {
+                        limit = {
+                            OR = {
+                                is_in_geographic_region = geographic_region_east_africa
+                                is_in_geographic_region = geographic_region_southern_africa
+                                is_in_geographic_region = geographic_region_west_africa
+                            }
+                            any_scope_state = {
+                                NOT = { owner = root }
+                            }
+                            NOT = {
+                                root = { has_claim = prev }
+                            }
+                            NOT = {
+                                any_scope_state = {
+                                    owner = { country_rank >= rank_value:great_power }
+                                }
+                            }
+                        }
+                        add_claim = root
+                    }
+                }
+                else_if = {
+                    limit = {
+                        any_state_region = {
+                            is_in_geographic_region = geographic_region_east_africa
+                            any_scope_state = {
+                                NOT = { owner = root }
+                            }
+                            NOT = {
+                                root = { has_claim = prev }
+                            }
+                        }
+                    }
+                    random_state_region = {
+                        limit = {
+                            is_in_geographic_region = geographic_region_east_africa
+                            any_scope_state = {
+                                NOT = { owner = root }
+                            }
+                            NOT = {
+                                root = { has_claim = prev }
+                            }
+                        }
+                        add_claim = root
+                    }
+                }
+            }
+            hidden_effect = {
+                set_variable = nesnd_yn_fleet_done
+                nesnd_yn_settle_phase = { WIN = 1 }
+                remove_variable = nesnd_yn_base_fleet
+            }
+        }
     }
     outcome = {
         header = JOURNAL_ENTRY_TIMEOUT
         effect_header = JOURNAL_ENTRY_ON_TIMEOUT
-        color = blue_negative
-        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
         flags = { timeout }
-        effect = { ig:ig_armed_forces ?= { add_modifier = { name = nesnd_yn_failure years = 2 is_decaying = yes } } add_modifier = { name = nesnd_yn_dock_delay years = 3 is_decaying = yes } hidden_effect = { set_variable = nesnd_yn_tried_fleet } }
-    }
-    outcome = {
-        flags = { hidden invalid_outcome }
-        conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = { nesnd_yn_lost = yes }
-        effect = { remove_variable = nesnd_yn_remaining_fleet remove_variable = nesnd_yn_base_fleet remove_variable = nesnd_yn_target_fleet }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        color = blue_negative
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_towards_army_8
+                nesnd_yn_shift_balance = { DELTA = -8 }
+            }
+            hidden_effect = {
+                nesnd_yn_settle_phase = { WIN = 0 }
+                remove_variable = nesnd_yn_base_fleet
+            }
+        }
     }
 }
 
-nesnd_yn_defence = {
+nesnd_yn_breech = {
     icon = "gfx/interface/icons/event_icons/event_military.dds"
     group = je_group_nesnd_yn_administration
     can_revolution_inherit = no
-    should_be_pinned_by_default_uninvolved_or_context = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
     activation_description = { always = yes }
-    is_shown_when_inactive = { c:YN1 ?= this }
-    possible = {
-        hidden_trigger = { c:YN1 ?= this NOT = { nesnd_yn_all_tried = yes } }
-        OR = {
-            ig:ig_armed_forces ?= { is_in_government = yes is_powerful = yes }
-            has_technology_researched = percussion_cap
-            custom_tooltip = { text = nesnd_yn_ship_gate nesnd_yn_ships >= 6 }
-        }
+    immediate = {
+        set_variable = { name = nesnd_yn_final_army_start value = army_power_projection }
     }
-    status_desc = { first_valid = { triggered_desc = { desc = nesnd_yn_defence_status } } }
-    scripted_button = nesnd_yn_undertake_army
-    scripted_button = nesnd_yn_undertake_port
-    scripted_button = nesnd_yn_undertake_fleet
-    outcome = {
-        header = je_standard_completion_header
-        effect_header = je_standard_on_completion_header
-        color = gold_positive
-        conclusion_desc = je_standard_completion_conclusion_desc
-        trigger = {
-            custom_tooltip = { text = nesnd_yn_success_army has_variable = nesnd_yn_delivered_army }
-            custom_tooltip = { text = nesnd_yn_success_port has_variable = nesnd_yn_delivered_port }
-            custom_tooltip = { text = nesnd_yn_success_fleet has_variable = nesnd_yn_delivered_fleet }
+    timeout = 3650
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = { var:nesnd_yn_final_army_start > 0 }
+                desc = nesnd_yn_breech_status
+            }
+            desc = nesnd_yn_final_army_now
         }
-        effect = { ig:ig_armed_forces ?= { add_modifier = { name = nesnd_yn_service years = 5 is_decaying = yes } } }
-    }
-    outcome = {
-        header = je_standard_failure_header
-        effect_header = je_standard_on_failure_header
-        color = blue_negative
-        conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = { custom_tooltip = { text = nesnd_yn_military_loss nesnd_yn_all_tried = yes NOT = { nesnd_yn_all_met = yes } } }
-        effect = { ig:ig_armed_forces ?= { add_modifier = { name = nesnd_yn_failure years = 2 is_decaying = yes } } }
     }
     outcome = {
         flags = { hidden invalid_outcome }
         conclusion_desc = je_standard_failure_conclusion_desc
         trigger = { nesnd_yn_lost = yes }
-        effect = { remove_variable = nesnd_yn_remaining_army remove_variable = nesnd_yn_remaining_fleet remove_variable = nesnd_yn_remaining_port }
+        effect = {
+            remove_variable = nesnd_yn_final_army_start
+        }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            has_technology_researched = breech_loading_artillery
+            trigger_if = {
+                limit = { has_variable = nesnd_yn_final_army_start }
+                trigger_if = {
+                    limit = { var:nesnd_yn_final_army_start > 0 }
+                    army_power_projection >= nesnd_yn_final_army_goal
+                }
+                trigger_else = { army_power_projection > 0 }
+            }
+            trigger_else = { always = no }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_towards_army_12
+                nesnd_yn_shift_balance = { DELTA = -12 }
+            }
+            add_modifier = { name = nesnd_yn_landing_bonus years = 5 }
+            hidden_effect = {
+                nesnd_yn_settle_phase = { WIN = 1 }
+                remove_variable = nesnd_yn_final_army_start
+            }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        color = blue_negative
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_towards_navy_12
+                nesnd_yn_shift_balance = { DELTA = 12 }
+            }
+            hidden_effect = {
+                nesnd_yn_settle_phase = { WIN = 0 }
+                remove_variable = nesnd_yn_final_army_start
+            }
+        }
+    }
+}
+
+nesnd_yn_ironclad = {
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_nesnd_yn_administration
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    immediate = {
+        scope:journal_entry = { set_variable = nesnd_yn_opened }
+    }
+    timeout = 3650
+    status_desc = {
+        first_valid = {
+            triggered_desc = { desc = nesnd_yn_ironclad_status }
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_yn_lost = yes }
+    }
+    outcome = {
+        header = nesnd_yn_ironclad_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
+            has_technology_researched = ironclad_tech
+            any_scope_ship = {
+                OR = {
+                    is_ship_type = ship_type:ship_type_early_ironclad
+                    is_ship_type = ship_type:ship_type_modern_ironclad
+                    is_ship_type = ship_type:ship_type_pre_dreadnought
+                    is_ship_type = ship_type:ship_type_dreadnought
+                    is_ship_type = ship_type:ship_type_super_dreadnought
+                }
+                count >= 20
+            }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_towards_navy_12
+                nesnd_yn_shift_balance = { DELTA = 12 }
+            }
+            add_modifier = { name = nesnd_yn_armor_bonus years = 5 }
+            hidden_effect = {
+                nesnd_yn_settle_phase = { WIN = 1 }
+            }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        color = blue_negative
+        effect = {
+            custom_tooltip = {
+                text = nesnd_yn_towards_army_12
+                nesnd_yn_shift_balance = { DELTA = -12 }
+            }
+            hidden_effect = {
+                nesnd_yn_settle_phase = { WIN = 0 }
+            }
+        }
     }
 }
 
