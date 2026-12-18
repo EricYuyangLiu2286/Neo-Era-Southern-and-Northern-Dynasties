@@ -284,12 +284,6 @@ nesnd_yn_start_duty = {
 
 nesnd_yn_review = {
     if = {
-        limit = { has_variable = nesnd_yn_land_plan NOT = { nesnd_yn_valid_land = yes } }
-        nesnd_yn_reset_land = yes
-        if = { limit = { has_variable = nesnd_yn_chair } nesnd_yn_clear_commission = yes }
-        remove_variable = nesnd_yn_led
-    }
-    if = {
         limit = {
             has_variable = nesnd_yn_rent_site
             NOT = { var:nesnd_yn_rent_site ?= { owner = root } }
@@ -1195,7 +1189,11 @@ nesnd_yn_select_sites = {
         }
     }
     if = {
-        limit = { exists = scope:nesnd_yn_source exists = scope:nesnd_yn_factory }
+        limit = {
+            exists = scope:nesnd_yn_source
+            exists = scope:nesnd_yn_factory
+            trigger_if = { limit = { var:nesnd_yn_trade_type ?= 1 } exists = scope:nesnd_yn_second }
+        }
         set_variable = nesnd_yn_offer_ready
         c:YN1 = { trigger_event = { id = nesnd_yn_assembly.42 popup = yes } }
     }
@@ -1319,8 +1317,12 @@ nesnd_yn_sign = {
         else = { set_variable = { name = nesnd_yn_deadline years = 8 } }
         set_variable = nesnd_yn_live_contract
         remove_variable = nesnd_yn_offer_ready
-        nesnd_yn_mirror_terms = yes
-        c:YN1 = { remove_variable = nesnd_yn_offer_time set_variable = nesnd_yn_live_contract add_journal_entry = { type = nesnd_yn_overseas } }
+        c:YN1 = {
+            remove_variable = nesnd_yn_offer_time
+            set_variable = nesnd_yn_live_contract
+            set_variable = { name = nesnd_yn_trade_focus value = prev.var:nesnd_yn_trade_type }
+            add_journal_entry = { type = nesnd_yn_overseas }
+        }
         add_journal_entry = { type = nesnd_yn_consortium }
     }
     else = { nesnd_yn_end_talks = yes }
@@ -1378,19 +1380,9 @@ nesnd_yn_reject_peer = {
     if = {
         limit = { var:nesnd_yn_petition ?= 5 }
         var:nesnd_yn_peer_file ?= {
-            if = { limit = { var:nesnd_yn_peer_lord ?= prev NOT = { has_variable = nesnd_yn_authorised } } nesnd_yn_release_peer = yes }
+            if = { limit = { var:nesnd_yn_peer_lord ?= prev NOT = { has_variable = nesnd_yn_authorised } } remove_variable = nesnd_yn_peer_term }
         }
         remove_variable = nesnd_yn_peer_file
-    }
-}
-
-nesnd_yn_mirror_terms = {
-    c:YN1 = {
-        set_variable = { name = nesnd_yn_trade_focus value = prev.var:nesnd_yn_trade_type }
-        if = { limit = { prev = { has_variable = nesnd_yn_large } } set_variable = nesnd_yn_major_contract }
-        else = { remove_variable = nesnd_yn_major_contract }
-        if = { limit = { prev = { has_variable = nesnd_yn_joint_work } } set_variable = nesnd_yn_shared_contract }
-        else = { remove_variable = nesnd_yn_shared_contract }
     }
 }
 
@@ -1709,9 +1701,7 @@ nesnd_yn_clear_agreement = {
     remove_variable = nesnd_yn_client
     remove_variable = nesnd_yn_live_contract
     remove_variable = nesnd_yn_breach
-    remove_variable = nesnd_yn_shared_contract
     remove_variable = nesnd_yn_trade_focus
-    remove_variable = nesnd_yn_major_contract
     remove_variable = nesnd_yn_trade_result
 }
 
@@ -1720,7 +1710,6 @@ nesnd_yn_trade_end = {
     remove_variable = nesnd_yn_live_contract
     remove_variable = nesnd_yn_deadline
     remove_variable = nesnd_yn_breach
-    remove_variable = nesnd_yn_switch_requested
     remove_variable = nesnd_yn_source_total
     remove_variable = nesnd_yn_source_owned
     remove_variable = nesnd_yn_source_local

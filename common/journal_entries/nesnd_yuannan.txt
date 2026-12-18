@@ -221,8 +221,25 @@ nesnd_yn_land = {
         effect_header = je_standard_on_failure_header
         color = blue_negative
         conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = { has_law = law_type:law_collectivized_agriculture }
-        effect = { custom_tooltip = nesnd_yn_closed_land hidden_effect = { nesnd_yn_reset_land = yes nesnd_yn_clear_commission = yes } }
+        trigger = {
+            OR = {
+                has_law = law_type:law_collectivized_agriculture
+                custom_tooltip = {
+                    text = nesnd_yn_lost_site
+                    has_variable = nesnd_yn_land_plan
+                    NOT = { nesnd_yn_valid_land = yes }
+                }
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_yn_closed_land
+            hidden_effect = {
+                set_variable = { name = nesnd_yn_land_result value = 0 }
+                nesnd_yn_reset_land = yes
+                nesnd_yn_clear_commission = yes
+                remove_variable = nesnd_yn_led
+            }
+        }
     }
     outcome = {
         flags = { hidden invalid_outcome }
@@ -476,36 +493,6 @@ nesnd_yn_petitioners = {
         hidden_trigger = { has_variable = nesnd_yn_peer_plan  }
         custom_tooltip = { text = nesnd_yn_petitioners_open_tt has_variable = nesnd_yn_peer_plan }
     }
-    on_monthly_pulse = {
-        effect = {
-            if = {
-                limit = {
-                    NOT = { has_variable = nesnd_yn_joined }
-                    NOT = { var:nesnd_yn_peer_plan ?= 4 }
-                    NOT = { var:nesnd_yn_peer_plan ?= 1 }
-                    NOT = { nesnd_yn_peer = yes }
-                }
-                nesnd_yn_release_peer = yes
-            }
-            if = {
-                limit = {
-                    has_variable = nesnd_yn_peer_plan
-                    NOT = { var:nesnd_yn_peer_plan ?= 4 }
-                    NOT = { has_variable = nesnd_yn_joint }
-                    NOT = { has_variable = nesnd_yn_peer_notice }
-                }
-                nesnd_yn_release_peer = yes
-            }
-            if = {
-                limit = {
-                    var:nesnd_yn_peer_plan ?= 3
-                    NOT = { has_variable = nesnd_yn_authorised }
-                    NOT = { has_variable = nesnd_yn_peer_notice }
-                }
-                nesnd_yn_release_peer = yes
-            }
-        }
-    }
     scripted_button = nesnd_yn_withdraw_peer
     outcome = {
         header = nesnd_yn_petitioners_end_1
@@ -548,7 +535,18 @@ nesnd_yn_petitioners = {
             custom_tooltip = { text = nesnd_yn_ui_works_kept nesnd_yn_works_kept = yes }
         }
         effect = {
-            custom_tooltip = nesnd_yn_delegation_bonus
+            if = {
+                limit = { NOT = { has_variable = nesnd_yn_fulfilled } }
+                custom_tooltip = nesnd_yn_delegation_bonus
+            }
+            if = {
+                limit = { var:nesnd_yn_peer_plan ?= 2 NOT = { has_variable = nesnd_yn_delegated_post } c:YN1 ?= { NOT = { has_variable = nesnd_yn_sent_3 } } }
+                custom_tooltip = nesnd_yn_delegation_post
+            }
+            else_if = {
+                limit = { var:nesnd_yn_peer_plan ?= 3 NOT = { has_variable = nesnd_yn_joined_delivery } }
+                custom_tooltip = nesnd_yn_delegation_transfer
+            }
             hidden_effect = { nesnd_yn_honour_peer = yes }
         }
     }
@@ -581,29 +579,28 @@ nesnd_yn_petitioners = {
         conclusion_desc = nesnd_yn_petitioners_end_4_conclusion
         trigger = {
             hidden_trigger = { has_variable = nesnd_yn_peer_plan }
-            custom_tooltip = { text = nesnd_yn_lapse_tt NOT = { has_variable = nesnd_yn_peer_term } }
-        }
-        effect = {
-            custom_tooltip = nesnd_yn_lapse_reward
-            hidden_effect = {
-                if = {
-                    limit = { has_variable = nesnd_yn_joined is_direct_subject_of = c:YN1 }
-                    add_liberty_desire = 15
-                    set_variable = nesnd_yn_ct_broken
-                    if = {
-                        limit = { exists = var:nesnd_yn_peer_site NOT = { has_variable = nesnd_yn_ct_repair_used } }
-                        set_variable = { name = nesnd_yn_ct_repair_term years = 3 }
-                        set_variable = { name = nesnd_yn_ct_repair_state value = var:nesnd_yn_peer_site }
-                        set_variable = { name = nesnd_yn_ct_repair_base value = var:nesnd_yn_peer_site.nesnd_yn_office_levels }
-                    }
-                    c:YN1 = {
-                        if = { limit = { has_variable = nesnd_yn_unkept NOT = { has_variable = nesnd_yn_ct_tracked_failure } } set_variable = nesnd_yn_ct_legacy_failure }
-                        set_variable = nesnd_yn_ct_tracked_failure
-                        set_variable = nesnd_yn_unkept
+            custom_tooltip = {
+                text = nesnd_yn_lapse_tt
+                OR = {
+                    NOT = { has_variable = nesnd_yn_peer_term }
+                    NOR = { has_variable = nesnd_yn_joint has_variable = nesnd_yn_peer_notice var:nesnd_yn_peer_plan ?= 4 }
+                    AND = { has_variable = nesnd_yn_peer_base NOT = { var:nesnd_yn_peer_site ?= { owner = root } } }
+                    AND = { has_variable = nesnd_yn_joined NOT = { is_direct_subject_of = c:YN1 } }
+                    AND = {
+                        OR = { var:nesnd_yn_peer_plan ?= 2 var:nesnd_yn_peer_plan ?= 3 }
+                        NOR = { has_variable = nesnd_yn_joined nesnd_yn_peer = yes }
                     }
                 }
-                nesnd_yn_release_peer = yes
             }
+        }
+        effect = {
+            if = {
+                limit = { has_variable = nesnd_yn_joined is_direct_subject_of = c:YN1 }
+                add_liberty_desire = 15
+                custom_tooltip = nesnd_yn_lapse_reward
+                hidden_effect = { c:YN1 = { set_variable = nesnd_yn_unkept } }
+            }
+            hidden_effect = { nesnd_yn_release_peer = yes }
         }
     }
     outcome = {
@@ -615,7 +612,14 @@ nesnd_yn_petitioners = {
         effect = { nesnd_yn_release_peer = yes }
     }
     weight = 500
-    status_desc = { first_valid = { triggered_desc = { desc = nesnd_yn_petitioners_status } } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { var:nesnd_yn_peer_plan ?= 1 } desc = nesnd_yn_petitioners_joint }
+            triggered_desc = { trigger = { has_variable = nesnd_yn_peer_site } desc = nesnd_yn_petitioners_works }
+            triggered_desc = { trigger = { var:nesnd_yn_peer_plan ?= 3 } desc = nesnd_yn_petitioners_change }
+            desc = nesnd_yn_petitioners_status
+        }
+    }
 }
 
 nesnd_yn_court = {
@@ -730,7 +734,12 @@ nesnd_yn_court = {
         effect = { nesnd_yn_close_petition = yes remove_variable = nesnd_yn_peer_file remove_variable = nesnd_yn_missed_reply }
     }
     weight = 500
-    status_desc = { first_valid = { triggered_desc = { desc = nesnd_yn_court_status } } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { nesnd_yn_petition_live = yes } desc = nesnd_yn_court_review }
+            desc = nesnd_yn_court_status
+        }
+    }
 }
 
 nesnd_yn_overseas = {
@@ -748,7 +757,6 @@ nesnd_yn_overseas = {
         effect = { var:nesnd_yn_client ?= { if = { limit = { nesnd_yn_trade_valid = yes } nesnd_yn_survey = yes } } }
     }
     scripted_button = nesnd_yn_cancel_overseas
-    scripted_button = nesnd_yn_request_joint
     outcome = {
         header = nesnd_yn_overseas_end_1
         effect_header = je_standard_on_completion_header
@@ -759,6 +767,14 @@ nesnd_yn_overseas = {
             var:nesnd_yn_client ?= {
                 hidden_trigger = { nesnd_yn_trade_valid = yes has_variable = nesnd_yn_deadline NOT = { has_variable = nesnd_yn_breach } }
                 trigger_if = {
+                    limit = { has_variable = nesnd_yn_joint_work has_variable = nesnd_yn_large }
+                    custom_tooltip = { text = nesnd_yn_expand_joint_large nesnd_yn_trade_done = yes }
+                }
+                trigger_else_if = {
+                    limit = { has_variable = nesnd_yn_joint_work }
+                    custom_tooltip = { text = nesnd_yn_expand_joint_regular nesnd_yn_trade_done = yes }
+                }
+                trigger_else_if = {
                     limit = { has_variable = nesnd_yn_large }
                     custom_tooltip = { text = nesnd_yn_expand_large nesnd_yn_trade_done = yes }
                 }
@@ -965,7 +981,12 @@ nesnd_yn_oceans = {
     activation_description = { always = yes }
     is_shown_when_inactive = { nesnd_yn_unsettled = yes is_subject = no nesnd_yn_expansion_open = yes NOT = { has_variable = nesnd_yn_oceans_result } }
     possible = { hidden_trigger = { nesnd_yn_unsettled = yes is_subject = no nesnd_yn_expansion_open = yes NOT = { has_variable = nesnd_yn_oceans_result } } }
-    status_desc = { first_valid = { triggered_desc = { desc = nesnd_yn_oceans_status } } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { has_variable = nesnd_yn_west_started } desc = nesnd_yn_oceans_west }
+            desc = nesnd_yn_oceans_status
+        }
+    }
     on_monthly_pulse = {
         effect = {
             if = { limit = { has_variable = nesnd_yn_western_term } if = {
@@ -1048,18 +1069,26 @@ nesnd_yn_oceans = {
         conclusion_desc = nesnd_yn_oceans_end_3_conclusion
         trigger = {
             hidden_trigger = { nesnd_yn_unsettled = yes } custom_tooltip = { text = nesnd_yn_ui_west_started has_variable = nesnd_yn_west_started }
-            custom_tooltip = { text = nesnd_yn_ui_expired NOT = { has_variable = nesnd_yn_western_term } }
+            OR = {
+                custom_tooltip = { text = nesnd_yn_ui_expired NOT = { has_variable = nesnd_yn_western_term } }
+                is_subject = yes
+            }
         }
         effect = {
             add_modifier = { name = nesnd_yn_setback years = 5 is_decaying = yes }
-            hidden_effect = { set_variable = { name = nesnd_yn_oceans_result value = 3 } }
+            hidden_effect = {
+                set_variable = { name = nesnd_yn_oceans_result value = 3 }
+                remove_variable = nesnd_yn_west_started
+                remove_variable = nesnd_yn_western_term
+                remove_variable = nesnd_yn_west_years
+            }
 
         }
     }
     outcome = {
         flags = { hidden invalid_outcome }
         conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = { OR = { nesnd_yn_lost = yes has_variable = nesnd_yn_final is_subject = yes } }
+        trigger = { OR = { nesnd_yn_lost = yes has_variable = nesnd_yn_final AND = { is_subject = yes NOT = { has_variable = nesnd_yn_west_started } } } }
         effect = { remove_variable = nesnd_yn_consolidate remove_variable = nesnd_yn_west_started remove_variable = nesnd_yn_western_term remove_variable = nesnd_yn_west_years }
     }
 }
