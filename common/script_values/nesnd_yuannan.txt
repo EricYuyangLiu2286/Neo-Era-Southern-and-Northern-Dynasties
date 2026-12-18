@@ -510,37 +510,15 @@ nesnd_yn_market_workers = {
     every_scope_pop = { limit = { pop_employment_building = building_trade_center } add = workforce }
 }
 
-# 《两洋拓殖运动》: shares in the South Seas (region_indonesia) and in Africa (region_east_africa + region_southern_africa).
-# Land = states owned by root or its subjects / all states of the region(s).
-# Economy = GDP owned by root / GDP of all states of the region(s). State GDP is the state-scope gdp value
-# (vanilla: scope:target_state.gdp, common/ai_strategies/00_default_strategy.txt:1793).
-#   A state owned by root counts in full.
-#   Any other state counts by the share of its building levels that root or its investors own
-#   (subsistence and government-funded buildings left out of both sides), times the state's GDP.
-# Every iterator below has only limit + add, and each per-state or per-building figure is a named value:
-# the first version put if / else_if and nested value blocks inside every_scope_state and the game logged
-# scope errors for them at load (error.log 2026-12-18, first test round).
-#   "fraction_of_levels_owned_by_country(root)" is the value form of the building trigger of that name, written like
-#   vanilla "gdp_owned_by(scope:target_country)" (common/war_goal_types/06_force_nationalization.txt:51).
-
-# Building scope: levels of this building owned by root or its investors.
+# Building scope: levels of this building owned by root or its investors. Value form of the building trigger
+# fraction_of_levels_owned_by_country, written like vanilla "gdp_owned_by(scope:target_country)"
+# (common/war_goal_types/06_force_nationalization.txt:51).
 nesnd_yn_seas_building_owned_levels = {
     value = level
     multiply = "fraction_of_levels_owned_by_country(root)"
 }
-# State scope: levels of all buildings that can be owned from abroad.
-nesnd_yn_seas_state_ownable_levels = {
-    value = 0
-    every_scope_building = {
-        limit = {
-            is_subsistence_building = no
-            is_government_funded = no
-        }
-        add = level
-    }
-    min = 1
-}
-# State scope: of those, the levels owned by root or its investors.
+# State scope: building levels owned by root or its investors (subsistence and government-funded buildings left out).
+# Read by nesnd_yn_serpent_owned_levels.
 nesnd_yn_seas_state_owned_levels = {
     value = 0
     every_scope_building = {
@@ -552,12 +530,13 @@ nesnd_yn_seas_state_owned_levels = {
         add = nesnd_yn_seas_building_owned_levels
     }
 }
-# State scope: the state's GDP times the share of its building levels that root owns.
-nesnd_yn_seas_state_owned_gdp = {
-    value = nesnd_yn_seas_state_owned_levels
-    divide = nesnd_yn_seas_state_ownable_levels
-    multiply = gdp
-}
+
+# 《两洋拓殖运动》: shares in the South Seas (region_indonesia) and in Africa (region_east_africa + region_southern_africa).
+# Land = states owned by root or its subjects / all states of the region(s).
+# Economy = foreign GDP owned by root: over the foreign countries whose capital lies in the region (taken from the
+# strategic region with every_scope_country, decentralised nations left out), the GDP root owns in them
+# (vanilla gdp_owned_by, value form as in common/war_goal_types/06_force_nationalization.txt:51) / their GDP.
+# Iterators hold only limit + add; if / else_if inside an iterator logged scope errors at load (first test round).
 nesnd_yn_seas_land_held_indonesia = {
     value = 0
     sr:region_indonesia = {
@@ -578,32 +557,38 @@ nesnd_yn_seas_land_share_indonesia = {
 }
 nesnd_yn_seas_gdp_total_indonesia = {
     value = 0
-    sr:region_indonesia = { every_scope_state = { add = gdp } }
-    min = 1
+    sr:region_indonesia = {
+        every_scope_country = {
+            limit = {
+                NOT = { this = root }
+                NOT = { is_country_type = decentralized }
+                capital.region = sr:region_indonesia
+            }
+            add = gdp
+        }
+    }
 }
 nesnd_yn_seas_gdp_owned_indonesia = {
     value = 0
     sr:region_indonesia = {
-        every_scope_state = {
-            limit = { owner = root }
-            add = gdp
-        }
-        every_scope_state = {
+        every_scope_country = {
             limit = {
-                NOT = { owner = root }
-                any_scope_building = {
-                    is_subsistence_building = no
-                    is_government_funded = no
-                    levels_owned_by_country = { target = root value >= 1 }
-                }
+                NOT = { this = root }
+                NOT = { is_country_type = decentralized }
+                capital.region = sr:region_indonesia
             }
-            add = nesnd_yn_seas_state_owned_gdp
+            add = "gdp_owned_by(root)"
         }
     }
 }
+# With no foreign country left in the region(s) the share counts as 1.
 nesnd_yn_seas_gdp_share_indonesia = {
-    value = nesnd_yn_seas_gdp_owned_indonesia
-    divide = nesnd_yn_seas_gdp_total_indonesia
+    value = 1
+    if = {
+        limit = { nesnd_yn_seas_gdp_total_indonesia > 0 }
+        value = nesnd_yn_seas_gdp_owned_indonesia
+        divide = nesnd_yn_seas_gdp_total_indonesia
+    }
 }
 nesnd_yn_seas_land_held_africa = {
     value = 0
@@ -632,48 +617,56 @@ nesnd_yn_seas_land_share_africa = {
 }
 nesnd_yn_seas_gdp_total_africa = {
     value = 0
-    sr:region_east_africa = { every_scope_state = { add = gdp } }
-    sr:region_southern_africa = { every_scope_state = { add = gdp } }
-    min = 1
+    sr:region_east_africa = {
+        every_scope_country = {
+            limit = {
+                NOT = { this = root }
+                NOT = { is_country_type = decentralized }
+                capital.region = sr:region_east_africa
+            }
+            add = gdp
+        }
+    }
+    sr:region_southern_africa = {
+        every_scope_country = {
+            limit = {
+                NOT = { this = root }
+                NOT = { is_country_type = decentralized }
+                capital.region = sr:region_southern_africa
+            }
+            add = gdp
+        }
+    }
 }
 nesnd_yn_seas_gdp_owned_africa = {
     value = 0
     sr:region_east_africa = {
-        every_scope_state = {
-            limit = { owner = root }
-            add = gdp
-        }
-        every_scope_state = {
+        every_scope_country = {
             limit = {
-                NOT = { owner = root }
-                any_scope_building = {
-                    is_subsistence_building = no
-                    is_government_funded = no
-                    levels_owned_by_country = { target = root value >= 1 }
-                }
+                NOT = { this = root }
+                NOT = { is_country_type = decentralized }
+                capital.region = sr:region_east_africa
             }
-            add = nesnd_yn_seas_state_owned_gdp
+            add = "gdp_owned_by(root)"
         }
     }
     sr:region_southern_africa = {
-        every_scope_state = {
-            limit = { owner = root }
-            add = gdp
-        }
-        every_scope_state = {
+        every_scope_country = {
             limit = {
-                NOT = { owner = root }
-                any_scope_building = {
-                    is_subsistence_building = no
-                    is_government_funded = no
-                    levels_owned_by_country = { target = root value >= 1 }
-                }
+                NOT = { this = root }
+                NOT = { is_country_type = decentralized }
+                capital.region = sr:region_southern_africa
             }
-            add = nesnd_yn_seas_state_owned_gdp
+            add = "gdp_owned_by(root)"
         }
     }
 }
+# With no foreign country left in the region(s) the share counts as 1.
 nesnd_yn_seas_gdp_share_africa = {
-    value = nesnd_yn_seas_gdp_owned_africa
-    divide = nesnd_yn_seas_gdp_total_africa
+    value = 1
+    if = {
+        limit = { nesnd_yn_seas_gdp_total_africa > 0 }
+        value = nesnd_yn_seas_gdp_owned_africa
+        divide = nesnd_yn_seas_gdp_total_africa
+    }
 }
