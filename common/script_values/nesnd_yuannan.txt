@@ -531,12 +531,8 @@ nesnd_yn_seas_state_owned_levels = {
     }
 }
 
-# 《两洋拓殖运动》: shares in the South Seas (region_indonesia) and in Africa (region_east_africa + region_southern_africa).
+# 《两洋拓殖运动》, the South Seas (region_indonesia) and Africa (region_east_africa + region_southern_africa).
 # Land = states owned by root or its subjects / all states of the region(s).
-# Economy = foreign GDP owned by root: over the foreign countries whose capital lies in the region (taken from the
-# strategic region with every_scope_country, decentralised nations left out), the GDP root owns in them
-# (vanilla gdp_owned_by, value form as in common/war_goal_types/06_force_nationalization.txt:51) / their GDP.
-# Iterators hold only limit + add; if / else_if inside an iterator logged scope errors at load (first test round).
 nesnd_yn_seas_land_held_indonesia = {
     value = 0
     sr:region_indonesia = {
@@ -554,41 +550,6 @@ nesnd_yn_seas_land_total_indonesia = {
 nesnd_yn_seas_land_share_indonesia = {
     value = nesnd_yn_seas_land_held_indonesia
     divide = nesnd_yn_seas_land_total_indonesia
-}
-nesnd_yn_seas_gdp_total_indonesia = {
-    value = 0
-    sr:region_indonesia = {
-        every_scope_country = {
-            limit = {
-                NOT = { this = root }
-                NOT = { is_country_type = decentralized }
-                capital.region = sr:region_indonesia
-            }
-            add = gdp
-        }
-    }
-}
-nesnd_yn_seas_gdp_owned_indonesia = {
-    value = 0
-    sr:region_indonesia = {
-        every_scope_country = {
-            limit = {
-                NOT = { this = root }
-                NOT = { is_country_type = decentralized }
-                capital.region = sr:region_indonesia
-            }
-            add = "gdp_owned_by(root)"
-        }
-    }
-}
-# With no foreign country left in the region(s) the share counts as 1.
-nesnd_yn_seas_gdp_share_indonesia = {
-    value = 1
-    if = {
-        limit = { nesnd_yn_seas_gdp_total_indonesia > 0 }
-        value = nesnd_yn_seas_gdp_owned_indonesia
-        divide = nesnd_yn_seas_gdp_total_indonesia
-    }
 }
 nesnd_yn_seas_land_held_africa = {
     value = 0
@@ -615,36 +576,47 @@ nesnd_yn_seas_land_share_africa = {
     value = nesnd_yn_seas_land_held_africa
     divide = nesnd_yn_seas_land_total_africa
 }
-nesnd_yn_seas_gdp_total_africa = {
+
+# GDP root holds in the three regions together = B + A:
+#   B, its own land: the GDP of every state there that root owns (state-scope gdp, vanilla scope:target_state.gdp,
+#      common/ai_strategies/00_default_strategy.txt:1793);
+#   A, abroad: the GDP root owns in each foreign country whose capital lies there (vanilla gdp_owned_by, value form as in
+#      common/war_goal_types/06_force_nationalization.txt:51), countries taken from the strategic region.
+# The journal stores this figure when it opens and is complete once it has doubled.
+# Iterators hold only limit + add; if / else_if inside an iterator logged scope errors at load (first test round).
+nesnd_yn_seas_held_gdp = {
     value = 0
+    sr:region_indonesia = {
+        every_scope_state = {
+            limit = { owner = root }
+            add = gdp
+        }
+    }
     sr:region_east_africa = {
-        every_scope_country = {
-            limit = {
-                NOT = { this = root }
-                NOT = { is_country_type = decentralized }
-                capital.region = sr:region_east_africa
-            }
+        every_scope_state = {
+            limit = { owner = root }
             add = gdp
         }
     }
     sr:region_southern_africa = {
-        every_scope_country = {
-            limit = {
-                NOT = { this = root }
-                NOT = { is_country_type = decentralized }
-                capital.region = sr:region_southern_africa
-            }
+        every_scope_state = {
+            limit = { owner = root }
             add = gdp
         }
     }
-}
-nesnd_yn_seas_gdp_owned_africa = {
-    value = 0
+    sr:region_indonesia = {
+        every_scope_country = {
+            limit = {
+                NOT = { this = root }
+                capital.region = sr:region_indonesia
+            }
+            add = "gdp_owned_by(root)"
+        }
+    }
     sr:region_east_africa = {
         every_scope_country = {
             limit = {
                 NOT = { this = root }
-                NOT = { is_country_type = decentralized }
                 capital.region = sr:region_east_africa
             }
             add = "gdp_owned_by(root)"
@@ -654,19 +626,19 @@ nesnd_yn_seas_gdp_owned_africa = {
         every_scope_country = {
             limit = {
                 NOT = { this = root }
-                NOT = { is_country_type = decentralized }
                 capital.region = sr:region_southern_africa
             }
             add = "gdp_owned_by(root)"
         }
     }
 }
-# With no foreign country left in the region(s) the share counts as 1.
-nesnd_yn_seas_gdp_share_africa = {
-    value = 1
+# The stored opening figure has a floor of 1 000 000, so a country holding nothing there at the start still has to build up 2 000 000.
+nesnd_yn_seas_gdp_start = {
+    value = nesnd_yn_seas_held_gdp
+    min = 1000000
     if = {
-        limit = { nesnd_yn_seas_gdp_total_africa > 0 }
-        value = nesnd_yn_seas_gdp_owned_africa
-        divide = nesnd_yn_seas_gdp_total_africa
+        limit = { je:nesnd_yn_end_southern_seas ?= { has_variable = nesnd_yn_seas_gdp_base } }
+        value = je:nesnd_yn_end_southern_seas.var:nesnd_yn_seas_gdp_base
     }
 }
+nesnd_yn_seas_gdp_goal = { value = nesnd_yn_seas_gdp_start multiply = 2 }
