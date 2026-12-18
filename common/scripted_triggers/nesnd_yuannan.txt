@@ -132,13 +132,6 @@ nesnd_yn_industry = {
 
 nesnd_yn_steelworks = { any_scope_building = { is_building_type = building_steel_mill level >= 4 occupancy >= 0.9 is_subsidized = no } }
 
-nesnd_yn_can_break = {
-    is_subject = yes
-    has_global_variable = nesnd_south_settled
-    liberty_desire >= 90
-    overlord ?= { is_at_war = yes }
-}
-
 nesnd_yn_room_steel_small = {
     nesnd_yn_basis_steel = yes
     c:YN1 ?= {
@@ -908,32 +901,131 @@ nesnd_yn_owned_gain = {
     any_scope_building = { is_building_type = building_$TYPE$ levels_owned_by_country = { target = c:YN1 value >= $N$ } }
 }
 
-nesnd_yn_oceans_eligible = {
-    has_variable = nesnd_yn_petitions_oceans
-    var:nesnd_yn_petitions_oceans >= 2
-    ig:ig_armed_forces = { is_in_government = yes }
-    ig:ig_armed_forces = { is_powerful = yes }
-    ig:ig_petty_bourgeoisie = { is_in_government = yes }
-    ig:ig_petty_bourgeoisie = { is_powerful = yes }
-    owns_entire_state_region_uncontested = STATE_FIJI
+# --- Opening stage: nesnd_yn_allegiance and its petitions ---
+
+# A law Yuannan could start enacting now: not in force, not being enacted,
+# unlocked, visible and not barred by a current law (law_is_available, triggers.log).
+nesnd_yn_law_ready = {
+    NOT = { has_law = law_type:$LAW$ }
+    NOT = { is_enacting_law = law_type:$LAW$ }
+    any_law = {
+        type = law_type:$LAW$
+        law_is_available = yes
+    }
 }
 
-nesnd_yn_model_eligible = {
-    has_variable = nesnd_yn_petitions_model
-    var:nesnd_yn_petitions_model >= 2
-    ig:ig_armed_forces = { is_in_government = yes }
-    ig:ig_armed_forces = { is_powerful = yes }
-    ig:ig_industrialists = { is_in_government = yes }
-    ig:ig_industrialists = { is_powerful = yes }
-    is_subject_type = subject_type_dominion
+# Petitions whose law is not yet in force and can be raised now.
+nesnd_yn_can_raise_11 = { nesnd_yn_law_ready = { LAW = law_military_bureaucrats } }
+nesnd_yn_can_raise_31 = {
+    NOR = { has_law = law_type:law_right_of_assembly has_law = law_type:law_protected_speech }
+    OR = {
+        nesnd_yn_law_ready = { LAW = law_right_of_assembly }
+        nesnd_yn_law_ready = { LAW = law_protected_speech }
+    }
+}
+nesnd_yn_can_raise_free_trade = { nesnd_yn_law_ready = { LAW = law_free_trade } }
+nesnd_yn_can_raise_abolition = {
+    NOR = { has_law = law_type:law_slavery_banned has_law = law_type:law_legacy_slavery }
+    OR = {
+        nesnd_yn_law_ready = { LAW = law_slavery_banned }
+        nesnd_yn_law_ready = { LAW = law_legacy_slavery }
+    }
+}
+nesnd_yn_can_raise_12 = { nesnd_yn_law_ready = { LAW = law_national_supremacy } }
+nesnd_yn_can_raise_agrarianism = { nesnd_yn_law_ready = { LAW = law_agrarianism } }
+nesnd_yn_can_raise_22 = { nesnd_yn_law_ready = { LAW = law_dedicated_police } }
+nesnd_yn_can_raise_41 = { nesnd_yn_law_ready = { LAW = law_colonial_exploitation } }
+
+nesnd_yn_independence_pending = {
+    OR = {
+        nesnd_yn_can_raise_11 = yes
+        nesnd_yn_can_raise_31 = yes
+        nesnd_yn_can_raise_free_trade = yes
+        nesnd_yn_can_raise_abolition = yes
+        nesnd_yn_can_raise_12 = yes
+    }
 }
 
-nesnd_yn_republic_eligible = {
-    has_variable = nesnd_yn_petitions_republic
-    var:nesnd_yn_petitions_republic >= 2
-    ig:ig_intelligentsia = { is_in_government = yes }
-    ig:ig_intelligentsia = { is_powerful = yes }
-    ig:ig_industrialists = { is_in_government = yes }
-    ig:ig_industrialists = { is_powerful = yes }
-    is_subject = no
+nesnd_yn_dominion_pending = {
+    OR = {
+        nesnd_yn_can_raise_agrarianism = yes
+        nesnd_yn_can_raise_22 = yes
+        nesnd_yn_can_raise_41 = yes
+        nesnd_yn_can_raise_12 = yes
+    }
+}
+
+# Every law of a course is in force. Lets the course be chosen when nothing is left to petition for.
+nesnd_yn_independence_laws = {
+    has_law = law_type:law_military_bureaucrats
+    OR = { has_law = law_type:law_right_of_assembly has_law = law_type:law_protected_speech }
+    has_law = law_type:law_free_trade
+    OR = { has_law = law_type:law_slavery_banned has_law = law_type:law_legacy_slavery }
+    has_law = law_type:law_national_supremacy
+}
+
+nesnd_yn_dominion_laws = {
+    has_law = law_type:law_agrarianism
+    has_law = law_type:law_dedicated_police
+    has_law = law_type:law_colonial_exploitation
+    has_law = law_type:law_national_supremacy
+}
+
+nesnd_yn_petition_open = {
+    OR = {
+        has_journal_entry = nesnd_yn_petition_11
+        has_journal_entry = nesnd_yn_petition_31
+        has_journal_entry = nesnd_yn_petition_free_trade
+        has_journal_entry = nesnd_yn_petition_abolition
+        has_journal_entry = nesnd_yn_petition_12
+        has_journal_entry = nesnd_yn_petition_agrarianism
+        has_journal_entry = nesnd_yn_petition_22
+        has_journal_entry = nesnd_yn_petition_41
+    }
+}
+
+# AI law weight: scope:law is the law being weighed (00_ai_triggers.txt context).
+# Called from the REPLACE:ai_has_reasons_to_not_oppose_law and
+# REPLACE:ai_has_enact_weight_modifier_journal_entries in common/scripted_triggers/ce_ai_triggers.txt.
+nesnd_yn_ai_wants_petition_law = {
+    OR = {
+        AND = {
+            has_journal_entry = nesnd_yn_petition_11
+            scope:law.type = law_type:law_military_bureaucrats
+        }
+        AND = {
+            has_journal_entry = nesnd_yn_petition_31
+            OR = {
+                scope:law.type = law_type:law_right_of_assembly
+                scope:law.type = law_type:law_protected_speech
+            }
+        }
+        AND = {
+            has_journal_entry = nesnd_yn_petition_free_trade
+            scope:law.type = law_type:law_free_trade
+        }
+        AND = {
+            has_journal_entry = nesnd_yn_petition_abolition
+            OR = {
+                scope:law.type = law_type:law_slavery_banned
+                scope:law.type = law_type:law_legacy_slavery
+            }
+        }
+        AND = {
+            has_journal_entry = nesnd_yn_petition_12
+            scope:law.type = law_type:law_national_supremacy
+        }
+        AND = {
+            has_journal_entry = nesnd_yn_petition_agrarianism
+            scope:law.type = law_type:law_agrarianism
+        }
+        AND = {
+            has_journal_entry = nesnd_yn_petition_22
+            scope:law.type = law_type:law_dedicated_police
+        }
+        AND = {
+            has_journal_entry = nesnd_yn_petition_41
+            scope:law.type = law_type:law_colonial_exploitation
+        }
+    }
 }
