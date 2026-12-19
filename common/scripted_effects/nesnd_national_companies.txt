@@ -72,3 +72,81 @@ je_prestige_goods_nesnd_prepared_foods_cleanup = {
 		remove_variable = prestige_nesnd_prepared_foods_timer_var
 	}
 }
+
+# Country that owns 东青行. Puts a member of the Aisin Gioro house in the executive's seat: the next historical head
+# that is of age and has not appeared yet, otherwise a generated member of the house. The templates name the company,
+# so create_character seats the new person; the one who held the seat is retired without a notification.
+nesnd_dongqing_seat_family = {
+    company:company_ce_daqing_coop ?= { executive ?= { save_scope_as = nesnd_dongqing_outsider } }
+    if = {
+        limit = {
+            game_date >= 1847.8.1
+            game_date <= 1861.8.22
+            NOT = { has_global_variable = nesnd_dongqing_used_xianfeng }
+        }
+        create_character = { template = HUS_xianfeng_template save_scope_as = nesnd_dongqing_new }
+    }
+    else_if = {
+        limit = {
+            game_date >= 1872.5.1
+            game_date <= 1875.1.12
+            NOT = { has_global_variable = nesnd_dongqing_used_tongzhi }
+        }
+        create_character = { template = HUS_tongzhi_template save_scope_as = nesnd_dongqing_new }
+    }
+    else_if = {
+        limit = {
+            game_date >= 1851.12.1
+            game_date <= 1908.11.15
+            NOT = { has_global_variable = nesnd_dongqing_used_cixi }
+        }
+        create_character = { template = HUS_cixi_template save_scope_as = nesnd_dongqing_new }
+    }
+    else_if = {
+        limit = {
+            game_date >= 1887.9.1
+            game_date <= 1908.11.14
+            NOT = { has_global_variable = nesnd_dongqing_used_guangxu }
+        }
+        create_character = { template = HUS_guangxu_template save_scope_as = nesnd_dongqing_new }
+    }
+    else_if = {
+        limit = {
+            game_date >= 1899.3.1
+            game_date <= 1936.1.1
+            NOT = { has_global_variable = nesnd_dongqing_used_zaifeng }
+        }
+        create_character = { template = HUS_zaifeng_template save_scope_as = nesnd_dongqing_new }
+    }
+    else_if = {
+        limit = {
+            game_date >= 1922.3.1
+            game_date <= 1936.1.1
+            NOT = { has_global_variable = nesnd_dongqing_used_puyi }
+        }
+        create_character = { template = HUS_puyi_template save_scope_as = nesnd_dongqing_new }
+    }
+    else = {
+        create_character = { template = HUS_dongqing_family_template age = { 30 55 } save_scope_as = nesnd_dongqing_new }
+    }
+    # The template's company line should already have seated the new person; set_character_as_executive is the
+    # engine's direct effect for the same thing (docs/effects.log) and covers the case where it has not.
+    company:company_ce_daqing_coop ?= { save_scope_as = nesnd_dongqing_company }
+    scope:nesnd_dongqing_new ?= {
+        if = {
+            limit = { NOT = { has_role = character_role_executive } }
+            set_character_as_executive = scope:nesnd_dongqing_company
+        }
+    }
+    if = {
+        limit = { scope:nesnd_dongqing_company ?= { executive ?= { has_variable = nesnd_dongqing_family } } }
+        scope:nesnd_dongqing_outsider ?= {
+            if = {
+                limit = { NOT = { has_variable = nesnd_dongqing_family } }
+                retire_character = { hidden = yes }
+            }
+        }
+    }
+    # Seating failed: stop trying, so a character is not created every month.
+    else = { set_variable = nesnd_dongqing_seat_failed }
+}
