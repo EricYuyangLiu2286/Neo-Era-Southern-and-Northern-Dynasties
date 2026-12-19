@@ -410,3 +410,77 @@ nesnd_poland_world_registration = {
 		}
 	}
 }
+
+# Former copy of vanilla 00_code_on_actions.txt removed (author 2026-12-19). on_actions folder does not take INJECT:/REPLACE:;
+# per the wiki only on_actions/events/random_events append, so NESND hooks and logic are appended here.
+on_game_started_after_lobby = { on_actions = { nesnd_yn_first_day } }
+on_building_built = { on_actions = { nesnd_yn_finish_plant } }
+on_start_expanding_building = { on_actions = { nesnd_yn_pre_plant } }
+on_building_expanded = { on_actions = { nesnd_yn_finish_plant } }
+on_state_owner_change = { on_actions = { nesnd_yn_state_transfer } }
+on_law_activated = { on_actions = { nesnd_law_activated_extensions } }
+on_revolution_start = { on_actions = { nesnd_usm_revolution_republican_demand } }
+on_election_campaign_end = { on_actions = { nesnd_yn_election_self_government } }
+
+# Root = Law
+nesnd_law_activated_extensions = {
+	effect = {
+		if = { # NESND: any country can ban opium here, vanilla only clears this for CHI
+			limit = {
+				type = law_type:law_free_trade
+				owner ?= { has_modifier = opium_ban_authority }
+			}
+			owner = { remove_modifier = opium_ban_authority }
+		}
+		if = { # Keju voting counts with landed and wealth voting in vanilla's springtime-revolution cleanup
+			limit = { type = law_type:law_nesnd_keju_voting }
+			owner ?= { clear_springtime_revolution_variables = yes }
+		}
+	}
+}
+
+# Root = Country (uprising); scope:target = original country
+nesnd_usm_revolution_republican_demand = {
+	effect = {
+		# The movement type is recorded on this uprising country by vanilla's on_revolution_start effect.
+		if = {
+			limit = {
+				c:USM ?= this
+				exists = scope:target.var:civil_war_type_var
+				any_civil_war = {
+					is_civil_war_type = revolution
+					civil_war_progress >= 1
+					exists = political_movement.most_desired_law
+					political_movement ?= {
+						type = scope:target.var:civil_war_type_var
+						OR = {
+							most_desired_law ?= law_type:law_presidential_republic
+							most_desired_law ?= law_type:law_parliamentary_republic
+						}
+					}
+				}
+			}
+			scope:target = { set_variable = nesnd_usm_republican_demand }
+		}
+	}
+}
+
+# Root = Country
+nesnd_yn_election_self_government = {
+	effect = {
+		if = {
+			limit = { c:YN1 ?= this nesnd_yn_contest = yes }
+			if = {
+				limit = {
+					nesnd_yn_franchise = yes
+					has_law = law_type:law_elected_bureaucrats
+					ig:ig_petty_bourgeoisie ?= { is_in_government = yes has_variable = nesnd_yn_original_managers }
+				}
+				ig:ig_petty_bourgeoisie = {
+					set_ig_trait = ig_trait:ig_trait_nesnd_yn_local_self_government
+					remove_variable = nesnd_yn_original_managers
+				}
+			}
+		}
+	}
+}
