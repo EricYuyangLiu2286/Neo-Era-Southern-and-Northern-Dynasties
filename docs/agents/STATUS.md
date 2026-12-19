@@ -6,7 +6,7 @@
 
 ## 基线
 
-- 游戏：Victoria 3 **1.15.3 Ivan-Chai / Steam build 27028128**。上一基线 1.15.2 / 26763837。2026-12-04 1.15.3 迁移（c690744）：同路径覆盖三方合并（on_actions、贸易中心、三个意识形态文件），REPLACE 的四条政体法、农民产权、独立担保照原版同步，开局数据不跟原版，教育法律政治力量不改。STATIC_PASS，未实机（报告在工作台 `reports/2026-12-04-migration-1.15.3/报告.md`）。
+- 游戏：Victoria 3 **1.15.3 Ivan-Chai / Steam build 27028128**。上一基线 1.15.2 / 26763837。2026-12-04 1.15.3 迁移（c690744）：同名副本三方合并（on_actions、贸易中心、三个意识形态文件），REPLACE 的四条政体法、农民产权、独立担保照原版同步，开局数据不跟原版，教育法律政治力量不改。STATIC_PASS，未实机（报告在工作台 `reports/2026-12-04-migration-1.15.3/报告.md`）。
 - 1.15.2 迁移记录：2026-11-19 [1.15.2 迁移](../../.scratch/migration-1152/issues/01-migrate.md)：机制改动三方合并，开局数据不跟原版（作者定），开局贸易全部注释，俄国「东部边界」日志停用，两个被移除的键与厄勒海峡像素已处理。STATIC_PASS，待作者新开局复测（报告在工作台 `reports/2026-11-19-game-1.15.2/迁移报告-1.15.2.md`）。
 - Git：2026-11-14 起 Git 仓库就在源目录里（main `737a81b` 时迁入）。MOD 文件夹由部署脚本从源目录生成；工作台 `projects/nesnd-repository` 与同步工具 `sync_main_mod_to_repo.py` 停用。
 - metadata 版本 0.3.5，声明支持 1.15.3。
@@ -76,7 +76,7 @@
 
 2026-11-14 [原创中期人物审核](../../.scratch/midgame-characters/issues/01-duan-muzi-audit.md)：段敬川 .14／.200 不再因月检而连弹、重复扣款；牧沐子「沐子东渡」要求她仍在 CNE、且有别国持有加州。待答保护由 3 天改为 3 个月。第二轮按作者决定：出书时她所在国和另一方（CNE 或加州持有国）都得到奖励；1872 年前不死；1871 年后若已死亡或被流放，则重建或找回。游戏外检查通过，第二轮未部署，待作者复测。9 条中期丰富建议待作者决定。
 
-2026-11-14 [AI 触发器改为按键 REPLACE](../../.scratch/ai-behavior/issues/01-ai-triggers-replace.md)：删去整文件覆盖的 `00_ai_triggers.txt`，新增 `ce_ai_triggers.txt`，只替换与原版不同的 4 个触发器。游戏外逐键比对与原覆盖一致，待新开局看 error.log。默认 AI 策略仍整文件覆盖。同日技能新增 AI 倾向参考 `references/ai-behavior.md`。
+2026-11-14 [AI 触发器改为按键 REPLACE](../../.scratch/ai-behavior/issues/01-ai-triggers-replace.md)：删去 `00_ai_triggers.txt` 的同名副本，新增 `ce_ai_triggers.txt`，只替换与原版不同的 4 个触发器。游戏外逐键比对与原覆盖一致，待新开局看 error.log。默认 AI 策略仍用同名副本。同日技能新增 AI 倾向参考 `references/ai-behavior.md`。
 
 2026-11-14 [人物设计研究的复核与调整](../../.scratch/character-design/issues/01-research-review.md)：技能人物参考已拆为三份、只引原版和 NESND，已合入 Git main（`db9351d`）；内容树工具已合入其 main（`842ea65`）。修复分支 `fix/tooltip-concepts-observer-buttons` 已并入新 main（`bb62624`），技能三处冲突已解决，合入 main 时不再冲突。
 
