@@ -95,7 +95,7 @@ nesnd_cne_native_revolution_clear = {
 # scope:actor = 执行者，scope:target = 被执行国，scope:diplomatic_play = 所属博弈。和约里每个被执行的目标各触发一次。
 # “胜利”= 本国持有的战争目标在和约中（或经占领计时）被执行。同一场和约里多个目标只计一次（当天的锁）。
 # 共和军战争（dp_nesnd_cne_republic）不计入战争胜利，改由“再次击败共和主义者”结算，不重复加分。
-on_wargoal_enforced = { on_actions = { nesnd_cne_confidence_wargoal nesnd_b_loss_enforced } }
+on_wargoal_enforced = { on_actions = { nesnd_cne_confidence_wargoal } }
 nesnd_cne_confidence_wargoal = {
 	trigger = {
 		c:CNE ?= this
@@ -120,8 +120,8 @@ nesnd_cne_confidence_wargoal = {
 
 # nesnd_cne_estate_ownership.txt
 # GAME 00_code_on_actions: ROOT is a state for both callbacks.
-on_state_owner_change = { on_actions = { nesnd_cne_estate_owner_changed nesnd_cne_urban_new_owner nesnd_b_loss_owner_changed nesnd_b_eur_change nesnd_b_pac_transfer nesnd_b_atl_owner_changed nesnd_b_dip_state_changed } }
-on_state_created = { on_actions = { nesnd_cne_estate_owner_changed nesnd_cne_urban_new_owner nesnd_b_loss_owner_changed nesnd_b_eur_change nesnd_b_pac_transfer nesnd_b_atl_owner_changed nesnd_b_dip_state_changed } }
+on_state_owner_change = { on_actions = { nesnd_cne_estate_owner_changed nesnd_cne_urban_new_owner } }
+on_state_created = { on_actions = { nesnd_cne_estate_owner_changed nesnd_cne_urban_new_owner } }
 nesnd_cne_estate_owner_changed = {
  effect = {
   if = { limit = { exists = c:CNE }
@@ -151,7 +151,7 @@ nesnd_cne_check_estate_law = {
 }
 
 # nesnd_cne_programs.txt
-on_monthly_pulse_country = { on_actions = { nesnd_cne_orphan_program_cleanup nesnd_cne_urban_monthly nesnd_cne_pol_monthly nesnd_cne_mu_monthly nesnd_b_loss_monthly nesnd_cne_b_monthly nesnd_b_dip_monthly } }
+on_monthly_pulse_country = { on_actions = { nesnd_cne_orphan_program_cleanup nesnd_cne_urban_monthly nesnd_cne_pol_monthly nesnd_cne_mu_monthly nesnd_cne_b_monthly } }
 nesnd_cne_orphan_program_cleanup = {
     trigger = { has_variable = nesnd_cne_programs_running NOT = { has_journal_entry = ce_cne_land_reform } }
 
@@ -238,11 +238,7 @@ nesnd_cne_urban_new_owner = {
     effect = { nesnd_cne_urban_register_city = yes }
 }
 
-on_civil_war_won = { on_actions = { nesnd_b_dip_identity } }
-
 on_character_death = { on_actions = { nesnd_cne_mu_founder_death } }
-
-on_country_formed = { on_actions = { nesnd_b_dip_identity } }
 
 # Keep this monthly fallback separate from the tag-specific events in ce_monthly_pulse_country.
 nesnd_cne_mu_monthly = {
@@ -268,12 +264,6 @@ nesnd_cne_mu_founder_death = {
 on_journal_entry_concluded = { on_actions = { nesnd_cne_b_dispatch } }
 
 on_become_subject = { on_actions = { nesnd_cne_b_subjugated } }
-
-on_wargoal_enforced_by_timer = { on_actions = { nesnd_b_loss_timer } }
-
-on_lost_war = { on_actions = { nesnd_b_loss_defeated } }
-
-on_won_war = { on_actions = { nesnd_b_loss_won } }
 
 # B-001. The concluded journal can have no owner. Never use its root as the country.
 nesnd_cne_b_dispatch = {
@@ -330,313 +320,6 @@ nesnd_cne_b_subjugated = {
         if = {
             limit = { nesnd_cne_b_open = yes is_subject = yes }
             nesnd_cne_b_finish = { RESULT = 3 }
-        }
-    }
-}
-
-# B-011. Only actual changes to a registered or newly acquired part can affect the ledger.
-nesnd_b_loss_owner_changed = {
-    trigger = {
-        state_region = {
-            var:nesnd_b_loss_home ?= { nesnd_cne_b_live = yes }
-            OR = {
-                var:nesnd_b_loss_home ?= prev.owner
-                AND = {
-                    has_variable_list = nesnd_cne_b_before_loss
-                    is_target_in_variable_list = { name = nesnd_cne_b_before_loss target = prev }
-                }
-                AND = {
-                    has_variable = nesnd_b_loss_booked
-                    NOT = { any_scope_state = { owner = prev.var:nesnd_b_loss_home is_treaty_port = no } }
-                    NOT = { exists = var:nesnd_b_loss_share }
-                }
-            }
-        }
-    }
-    effect = {
-        save_temporary_scope_as = nesnd_b_loss_state
-        state_region = {
-            var:nesnd_b_loss_home = { save_temporary_scope_as = nesnd_b_actor }
-            nesnd_b_loss_observe = yes
-            if = {
-                limit = {
-                    has_variable_list = nesnd_cne_b_before_loss
-                    is_target_in_variable_list = { name = nesnd_cne_b_before_loss target = scope:nesnd_b_loss_state }
-                    NOT = { scope:nesnd_b_loss_state.owner ?= scope:nesnd_b_actor }
-                }
-                if = {
-                    # A partial cession cannot lend its receipt to the remaining part.
-                    limit = { any_scope_state = { owner = scope:nesnd_b_actor is_treaty_port = no } }
-                    remove_list_variable = { name = nesnd_cne_b_before_loss target = scope:nesnd_b_loss_state }
-                    scope:nesnd_b_loss_state = { remove_variable = nesnd_b_loss_extent }
-                    if = {
-                        limit = { var:nesnd_b_loss_share ?= scope:nesnd_b_loss_state }
-                        nesnd_b_loss_drop_receipts = yes
-                    }
-                }
-                else_if = {
-                    limit = {
-                        OR = {
-                            NOT = { exists = scope:nesnd_b_loss_state.owner }
-                            AND = { has_variable = nesnd_b_loss_share NOT = { var:nesnd_b_loss_share ?= scope:nesnd_b_loss_state } }
-                            AND = { has_variable = nesnd_b_loss_holder NOT = { var:nesnd_b_loss_holder ?= scope:nesnd_b_loss_state.owner } }
-                        }
-                    }
-                    set_variable = nesnd_b_loss_void
-                }
-                else_if = {
-                    limit = { NOT = { has_variable = nesnd_b_loss_first } }
-                    set_variable = { name = nesnd_b_loss_share value = scope:nesnd_b_loss_state }
-                    set_variable = { name = nesnd_b_loss_first value = scope:nesnd_b_loss_state.owner }
-                    nesnd_b_loss_observe = yes
-                }
-            }
-            else_if = {
-                limit = { scope:nesnd_b_loss_state.owner ?= scope:nesnd_b_actor has_variable = nesnd_b_loss_first }
-                set_variable = nesnd_b_loss_void
-            }
-            scope:nesnd_b_actor = { nesnd_b_loss_queue = yes }
-        }
-    }
-}
-
-# An occupation timer never supplies a final receipt. Only the territorial templates know the state.
-nesnd_b_loss_timer = {
-    trigger = {
-        exists = scope:diplomatic_play
-        OR = {
-            scope:target ?= { nesnd_cne_b_live = yes }
-            scope:actor ?= { nesnd_cne_b_live = yes }
-        }
-    }
-    effect = {
-        # Do not carry a generic, unmatched receipt across a timer operation.
-        scope:diplomatic_play = {
-            if = {
-                limit = {
-                    has_variable_map = nesnd_b_loss_unpaired
-                    is_key_in_variable_map = { name = nesnd_b_loss_unpaired target = scope:actor }
-                }
-                remove_from_variable_map = { name = nesnd_b_loss_unpaired key = scope:actor }
-            }
-        }
-    }
-}
-
-# Enforcer, victim and play must all match. Consume each final delivery only once.
-nesnd_b_loss_enforced = {
-    trigger = {
-        exists = scope:diplomatic_play
-        exists = scope:war_goal_enforced
-        scope:actor ?= root
-        scope:target ?= { nesnd_cne_b_live = yes }
-    }
-    effect = {
-        scope:target = {
-            nesnd_b_loss_note_case = yes
-            set_local_variable = { name = nesnd_b_loss_used value = 0 }
-            every_in_list = {
-                variable = nesnd_b_loss_regions
-                limit = {
-                    var:nesnd_cne_b_ceded ?= scope:diplomatic_play
-                    var:nesnd_b_loss_holder ?= scope:actor
-                    nesnd_b_loss_same_share = yes
-                    NOT = { has_variable = nesnd_b_loss_final }
-                }
-                if = {
-                    limit = { local_var:nesnd_b_loss_used = 0 }
-                    set_variable = nesnd_b_loss_final
-                    set_local_variable = { name = nesnd_b_loss_used value = 1 }
-                    scope:target = { nesnd_b_loss_queue = yes }
-                }
-            }
-            if = {
-                limit = { local_var:nesnd_b_loss_used = 0 }
-                scope:diplomatic_play = {
-                    set_local_variable = { name = nesnd_b_loss_count value = 1 }
-                    if = {
-                        limit = {
-                            has_variable_map = nesnd_b_loss_unpaired
-                            is_key_in_variable_map = { name = nesnd_b_loss_unpaired target = scope:actor }
-                        }
-                        change_local_variable = { name = nesnd_b_loss_count add = "scope:diplomatic_play.variable_map(nesnd_b_loss_unpaired|scope:actor)" }
-                        remove_from_variable_map = { name = nesnd_b_loss_unpaired key = scope:actor }
-                    }
-                    add_to_variable_map = { name = nesnd_b_loss_unpaired key = scope:actor value = local_var:nesnd_b_loss_count days = 1 }
-                }
-            }
-        }
-    }
-}
-
-nesnd_b_loss_defeated = {
-    trigger = {
-        nesnd_cne_b_live = yes
-        exists = scope:victim_of_wargoal
-        exists = scope:diplomatic_play
-    }
-    effect = {
-        nesnd_b_loss_note_case = yes
-        scope:diplomatic_play = { set_variable = { name = nesnd_b_loss_notice value = root days = 1 } }
-        every_in_list = {
-            variable = nesnd_b_loss_regions
-            limit = { var:nesnd_cne_b_ceded ?= scope:diplomatic_play }
-            set_variable = nesnd_b_loss_defeat
-            root = { nesnd_b_loss_queue = yes }
-        }
-    }
-}
-
-nesnd_b_loss_won = {
-    trigger = {
-        nesnd_cne_b_live = yes
-        exists = scope:diplomatic_play
-        any_in_list = { variable = nesnd_b_loss_regions var:nesnd_b_loss_incoming ?= scope:diplomatic_play }
-    }
-    effect = { nesnd_b_loss_queue = yes }
-}
-
-nesnd_b_loss_monthly = {
-    trigger = {
-        nesnd_cne_b_live = yes
-    }
-    effect = {
-        # Rebind only a country that actually received the journal and the entry receipt.
-        if = {
-            limit = {
-                OR = {
-                    NOT = { has_variable_list = nesnd_b_loss_regions }
-                    any_in_list = { variable = nesnd_b_loss_regions NOT = { var:nesnd_b_loss_home ?= prev } }
-                }
-            }
-            remove_variable = nesnd_b_loss_queued
-            clear_variable_list = nesnd_b_loss_regions
-            nesnd_b_loss_start = yes
-        }
-        else_if = {
-            limit = { NOT = { has_variable = nesnd_b_loss_queued } }
-            nesnd_b_loss_refresh = yes
-        }
-    }
-}
-
-# B-020. Only the affected region is revisited on a state callback.
-nesnd_b_eur_change = {
-    trigger = {
-        state_region = { var:nesnd_b_eur_book.owner ?= { nesnd_cne_b_live = yes } }
-    }
-    effect = {
-        state_region = {
-            var:nesnd_b_eur_book.owner ?= { save_temporary_scope_as = nesnd_b_actor }
-            if = { limit = { exists = scope:nesnd_b_actor } nesnd_b_eur_check_region = yes }
-        }
-    }
-}
-
-# B-040. Inspect all shares on a change, including the residual share of a divided state.
-nesnd_b_pac_transfer = {
-    trigger = {
-        state_region = {
-            nesnd_b_dip_pac = yes
-            var:nesnd_b_loss_home ?= { has_journal_entry = nesnd_cne_b_pac }
-        }
-    }
-    effect = {
-        nesnd_b_pac_find_book = yes
-        if = {
-            limit = { exists = scope:nesnd_b_actor exists = scope:nesnd_b_book }
-            state_region = { every_scope_state = { nesnd_b_overseas_recheck = { ZONE = pac } } }
-        }
-    }
-}
-
-# B-060. State scope. A new share can invalidate earlier records on either side of the split.
-nesnd_b_atl_owner_changed = {
-    trigger = {
-        state_region ?= {
-            nesnd_b_dip_atl = yes
-            var:nesnd_b_loss_home ?= { has_journal_entry = nesnd_cne_b_atl }
-        }
-    }
-    effect = {
-        state_region = {
-            var:nesnd_b_loss_home ?= {
-                save_temporary_scope_as = nesnd_b_actor
-                je:nesnd_cne_b_atl ?= { save_temporary_scope_as = nesnd_b_book }
-            }
-            if = {
-                limit = { exists = scope:nesnd_b_book }
-                every_scope_state = { nesnd_b_overseas_recheck = { ZONE = atl } }
-            }
-        }
-    }
-}
-
-# B-080–084. Monthly safety net; never reopen or refund an old claim.
-nesnd_b_dip_monthly = {
-    trigger = { has_variable = nesnd_b_dip_serial }
-    effect = {
-        if = { limit = { nesnd_cne_b_live = yes } nesnd_b_dip_refresh = yes }
-        else_if = { limit = { has_variable = nesnd_cne_b_result } nesnd_b_dip_cleanup = yes }
-        else = { nesnd_b_dip_discard = yes }
-    }
-}
-
-# A change of identity must not inherit a pending answer. Keep issued rights.
-nesnd_b_dip_identity = {
-    trigger = { OR = { has_variable = nesnd_b_draft_size has_variable = nesnd_b_dip_window } }
-    effect = {
-        nesnd_b_dip_clear_notice = yes
-        set_variable = { name = nesnd_b_notice_code value = 18 }
-        nesnd_b_dip_discard = yes
-    }
-}
-
-# State creation or a change of owner cancels the affected draft immediately,
-# even if the original holder returns before the next monthly pulse.
-nesnd_b_dip_state_changed = {
-    trigger = {
-        has_global_variable_list = nesnd_b_dip_offices
-        state_region = { OR = { nesnd_b_dip_eur = yes nesnd_b_dip_pac = yes nesnd_b_dip_atl = yes } }
-    }
-    effect = {
-        every_in_global_list = {
-            variable = nesnd_b_dip_offices
-            if = {
-                limit = { is_target_in_variable_list = { name = nesnd_b_draft_regions target = root.state_region } }
-                nesnd_b_dip_clear_notice = yes
-                set_variable = { name = nesnd_b_notice_area value = root.state_region }
-                set_variable = { name = nesnd_b_notice_code value = 2 }
-                if = {
-                    limit = { var:nesnd_b_draft_1 ?= { state_region = root.state_region } }
-                    set_variable = { name = nesnd_b_notice_position value = 1 }
-                }
-                else_if = {
-                    limit = { var:nesnd_b_draft_2 ?= { state_region = root.state_region } }
-                    set_variable = { name = nesnd_b_notice_position value = 2 }
-                }
-                else_if = {
-                    limit = { var:nesnd_b_draft_3 ?= { state_region = root.state_region } }
-                    set_variable = { name = nesnd_b_notice_position value = 3 }
-                }
-                else_if = {
-                    limit = { var:nesnd_b_draft_4 ?= { state_region = root.state_region } }
-                    set_variable = { name = nesnd_b_notice_position value = 4 }
-                }
-                else_if = {
-                    limit = { var:nesnd_b_draft_5 ?= { state_region = root.state_region } }
-                    set_variable = { name = nesnd_b_notice_position value = 5 }
-                }
-                else_if = {
-                    limit = { var:nesnd_b_draft_6 ?= { state_region = root.state_region } }
-                    set_variable = { name = nesnd_b_notice_position value = 6 }
-                }
-                nesnd_b_dip_discard = yes
-            }
-            else_if = {
-                limit = { is_key_in_variable_map = { name = nesnd_b_page_count target = root.state_region } }
-                nesnd_b_dip_close = yes
-            }
         }
     }
 }
