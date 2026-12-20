@@ -1,6 +1,6 @@
 ﻿# nesnd_cne_confidence.txt
 # Native political revolutions/secessions, not the scripted republican campaign.
-on_revolution_start = { on_actions = { nesnd_cne_native_revolution_notice nesnd_cne_urban_note_uprising nesnd_cne_pol_fail_civil_war } }
+on_revolution_start = { on_actions = { nesnd_cne_native_revolution_notice nesnd_cne_urban_note_uprising nesnd_cne_pol_native_revolution } }
 on_secession_start = { on_actions = { nesnd_cne_native_revolution_notice nesnd_cne_pol_fail_civil_war } }
 nesnd_cne_native_revolution_notice = {
  effect = { if = { limit = { nesnd_reform_active = yes has_journal_entry = ce_cne_land_reform } set_variable = nesnd_cne_native_revolution_began } }
@@ -15,6 +15,58 @@ nesnd_cne_pol_fail_civil_war = {
  effect = {
   nesnd_cne_pol_fail_count_sub = yes
   set_variable = nesnd_cne_pol_fail_civil_war
+ }
+}
+# 01 期间本国爆发原版革命（作者 2026-12-20）：红色革命（社会主义、共产主义、无政府主义运动）把红褐条推到红端，
+# 褐色革命（法团主义、法西斯运动）推到褐端（+100，条在 ±50 封顶），失败计数照旧扣 1；其他革命直接算主日志失败（计数归 0，走失败结局）。
+# 运动分类同 nesnd_cne_pol_red_movement / nesnd_cne_pol_brown_movement；找刚爆发的那场照原版 on_revolution_start_set_civil_war_variables_effect（civil_war_progress >= 1）。
+nesnd_cne_pol_native_revolution = {
+ trigger = { has_journal_entry = nesnd_cne_pol_journal }
+ effect = {
+  if = {
+   limit = {
+    any_civil_war = {
+     is_civil_war_type = revolution
+     civil_war_progress >= 1
+     political_movement ?= {
+      OR = {
+       is_political_movement_type = movement_socialist
+       is_political_movement_type = movement_communist
+       is_political_movement_type = movement_anarchist
+      }
+     }
+    }
+   }
+   je:nesnd_cne_bal_journal ?= { add_progress = { name = nesnd_cne_bal_bar value = 100 } }
+   if = {
+    limit = { NOT = { has_variable = nesnd_cne_pol_fail_civil_war } }
+    nesnd_cne_pol_fail_count_sub = yes
+    set_variable = nesnd_cne_pol_fail_civil_war
+   }
+  }
+  else_if = {
+   limit = {
+    any_civil_war = {
+     is_civil_war_type = revolution
+     civil_war_progress >= 1
+     political_movement ?= {
+      OR = {
+       is_political_movement_type = movement_corporatist
+       is_political_movement_type = movement_fascist
+      }
+     }
+    }
+   }
+   je:nesnd_cne_bal_journal ?= { add_progress = { name = nesnd_cne_bal_bar value = -100 } }
+   if = {
+    limit = { NOT = { has_variable = nesnd_cne_pol_fail_civil_war } }
+    nesnd_cne_pol_fail_count_sub = yes
+    set_variable = nesnd_cne_pol_fail_civil_war
+   }
+  }
+  else = {
+   set_variable = { name = nesnd_cne_pol_fail_count value = 0 }
+  }
  }
 }
 # 失败事件链期间走链的国家被吞并（作者 2026-12-20）：撤袁世凯的不死、不准流放和防转移标记。
