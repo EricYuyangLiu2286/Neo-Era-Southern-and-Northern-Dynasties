@@ -2,5 +2,6 @@
 
 - [议政、阅兵、代书铺、丝厂](../land-review/issues/03-event-art.md)
 - [达成协议、递交信件、讲学、启航](issues/01-southern-court-and-voyage.md)
+- [按中洲文化复用 39 处事件画](issues/02-parade-culture.md)
 
-画名描述画面，事件标题沿用本地化。后续可按场景复用同一文件。工作台的[替换计划](<D:/Users/Eric Liu/Documents/Paradox Interactive/Victoria 3/nesnd-workbench/reports/2026-12-19-event-art-02/通用事件画/替换计划.md>)列出待审事件。
+画名描述画面，事件标题沿用本地化。后续可按场景复用同一文件。工作台的[替换计划](<D:/Users/Eric Liu/Documents/Paradox Interactive/Victoria 3/nesnd-workbench/reports/2026-12-19-event-art-02/通用事件画/替换计划.md>)列出已接入、候补与保留的事件。
