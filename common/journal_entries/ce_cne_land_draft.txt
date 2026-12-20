@@ -504,3 +504,974 @@ je_nesnd_cne_global_power = {
 	weight = 90
 	should_be_pinned_by_default_uninvolved_or_context = yes
 }
+
+# Stage II: this country and all its children are added by effect only.
+nesnd_cne_urban_journal = {
+    icon = "gfx/interface/icons/event_icons/nesnd_cne_urban.dds"
+    group = je_group_nesnd_national_economy
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    scripted_button = nesnd_land_military
+
+    immediate = {
+        if = {
+            limit = { NOT = { has_variable = nesnd_cne_urban_start } }
+            set_variable = { name = nesnd_cne_urban_start value = nesnd_cne_urban_center_levels }
+            every_scope_state = {
+                if = {
+                    limit = { state_has_building_type_levels = { target = bt:building_urban_center value >= 10 } }
+                    owner = { add_to_variable_list = { name = nesnd_cne_urban_old_regions target = prev.state_region } }
+                }
+                else = { nesnd_cne_urban_register_city = yes }
+            }
+            add_journal_entry = { type = nesnd_cne_urban_provinces }
+            add_journal_entry = { type = nesnd_cne_urban_motors }
+            add_journal_entry = { type = nesnd_cne_urban_pressure_journal }
+            trigger_event = { id = nesnd_cne_urban.1 popup = yes }
+        }
+    }
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = { has_variable = nesnd_cne_midgame_industry_first }
+                desc = nesnd_cne_urban_industry_status
+            }
+            triggered_desc = {
+                trigger = { has_variable = nesnd_cne_reform_conceded }
+                desc = nesnd_cne_urban_concession_status
+            }
+            desc = nesnd_cne_urban_life_status
+        }
+    }
+    scaling_modifiers_while_active = {
+        modifier = nesnd_cne_urban_pressure_modifier
+        value = { value = nesnd_cne_urban_pressure_points_now divide = 1000 }
+    }
+    # A speed penalty P/(2000+P) yields 1+P/2000 times baseline duration.
+    scaling_modifiers_while_active = {
+        modifier = nesnd_cne_urban_pressure_incorporation
+        value = {
+            value = nesnd_cne_urban_pressure_points_now
+            divide = { value = 2000 add = nesnd_cne_urban_pressure_points_now }
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { num_states < 5 }
+        effect = { nesnd_cne_urban_clear_cities = yes }
+    }
+    outcome = {
+        header = nesnd_cne_urban_skip_header
+        effect_header = nesnd_cne_urban_skip_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_urban_skip_conclusion
+        trigger = {
+            hidden_trigger = { num_states >= 5 }
+            custom_tooltip = {
+                text = nesnd_cne_urban_no_owner_tt
+                NOT = { nesnd_cne_urban_owner = yes }
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_urban_skip_conclusion
+            hidden_effect = { nesnd_cne_urban_clear_cities = yes }
+        }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_cne_urban_conclusion
+        trigger = {
+            hidden_trigger = {
+                nesnd_cne_urban_live = yes
+                has_variable = nesnd_cne_urban_start
+            }
+            custom_tooltip = { text = nesnd_cne_urban_provinces_done_tt has_variable = nesnd_cne_urban_province_done }
+            custom_tooltip = { text = nesnd_cne_urban_motors_done_tt has_variable = nesnd_cne_urban_motor_done }
+            custom_tooltip = { text = nesnd_cne_urban_route_done_tt nesnd_cne_urban_route_done = yes }
+            custom_tooltip = {
+                text = nesnd_cne_urban_growth_tt
+                nesnd_cne_urban_center_levels >= nesnd_cne_urban_goal
+            }
+        }
+        effect = {
+            if = {
+                limit = {
+                    num_states >= 5
+                    nesnd_cne_urban_owner = yes
+                    has_variable = nesnd_cne_urban_start
+                    NOT = { has_variable = nesnd_cne_urban_result }
+                    has_variable = nesnd_cne_urban_province_done
+                    has_variable = nesnd_cne_urban_motor_done
+                    nesnd_cne_urban_route_done = yes
+                    nesnd_cne_urban_center_levels >= nesnd_cne_urban_goal
+                }
+                hidden_effect = { set_variable = { name = nesnd_cne_urban_result value = var:nesnd_cne_urban_route } }
+            }
+            if = {
+                limit = { has_variable = nesnd_cne_urban_route var:nesnd_cne_urban_route = 1 }
+                custom_tooltip = nesnd_cne_urban_result_a_tt
+                # Read the award-time regions, even if later ceded.
+                if = {
+                    limit = { has_variable = nesnd_cne_urban_a_solution }
+                    if = {
+                        limit = { var:nesnd_cne_urban_a_solution = 1 }
+                        custom_tooltip = nesnd_cne_urban_report_a_light
+                    }
+                    else_if = {
+                        limit = { var:nesnd_cne_urban_a_solution = 2 }
+                        custom_tooltip = nesnd_cne_urban_report_a_heavy
+                    }
+                    if = {
+                        limit = { has_variable_list = nesnd_cne_urban_a_regions }
+                        every_in_list = {
+                            variable = nesnd_cne_urban_a_regions
+                            custom_tooltip = nesnd_cne_urban_report_a_region
+                        }
+                    }
+                    else = { custom_tooltip = nesnd_cne_urban_report_a_missing }
+                }
+            }
+            else_if = {
+                limit = { has_variable = nesnd_cne_urban_route var:nesnd_cne_urban_route = 2 }
+                custom_tooltip = nesnd_cne_urban_result_b_tt
+            }
+            else_if = {
+                limit = { has_variable = nesnd_cne_urban_route var:nesnd_cne_urban_route = 3 }
+                custom_tooltip = nesnd_cne_urban_result_c_tt
+                # Do not predict a technological or legal result before the receipt exists.
+                if = {
+                    limit = { has_variable = nesnd_cne_urban_c_solution }
+                    if = {
+                        limit = { var:nesnd_cne_urban_c_solution = 1 }
+                        custom_tooltip = nesnd_cne_urban_report_c_uni
+                        if = {
+                            limit = { has_technology_researched = nesnd_cne_urban_university_tech }
+                            custom_tooltip = nesnd_cne_urban_report_c_tech_current
+                        }
+                        else = { custom_tooltip = nesnd_cne_urban_report_c_tech_absent }
+                    }
+                    else_if = {
+                        limit = { var:nesnd_cne_urban_c_solution = 2 }
+                        custom_tooltip = nesnd_cne_urban_report_c_art
+                        if = {
+                            limit = { has_technology_researched = nesnd_cne_urban_art_academy_tech }
+                            custom_tooltip = nesnd_cne_urban_report_c_tech_current
+                        }
+                        else = { custom_tooltip = nesnd_cne_urban_report_c_tech_absent }
+                    }
+                    if = {
+                        limit = { has_variable = nesnd_cne_urban_c_tech_verified }
+                        custom_tooltip = nesnd_cne_urban_report_c_verified
+                    }
+                    else = { custom_tooltip = nesnd_cne_urban_report_c_unverified }
+                    if = {
+                        limit = { var:nesnd_cne_urban_c_vote_law ?= 1 }
+                        custom_tooltip = nesnd_cne_urban_report_vote_1
+                    }
+                    else_if = {
+                        limit = { var:nesnd_cne_urban_c_vote_law ?= 2 }
+                        custom_tooltip = nesnd_cne_urban_report_vote_2
+                    }
+                    else_if = {
+                        limit = { var:nesnd_cne_urban_c_vote_law ?= 3 }
+                        custom_tooltip = nesnd_cne_urban_report_vote_3
+                    }
+                    else_if = {
+                        limit = { var:nesnd_cne_urban_c_vote_law ?= 4 }
+                        custom_tooltip = nesnd_cne_urban_report_vote_4
+                    }
+                    else = { custom_tooltip = nesnd_cne_urban_report_vote_unknown }
+                    if = {
+                        limit = { any_active_law = { type = { is_same_law_group_as = law_type:law_nesnd_keju_voting } } }
+                        custom_tooltip = nesnd_cne_urban_report_vote_now
+                    }
+                    else = { custom_tooltip = nesnd_cne_urban_report_vote_absent }
+                    if = {
+                        limit = { var:nesnd_cne_urban_c_edu_law ?= 1 }
+                        custom_tooltip = nesnd_cne_urban_report_edu_1
+                    }
+                    else_if = {
+                        limit = { var:nesnd_cne_urban_c_edu_law ?= 2 }
+                        custom_tooltip = nesnd_cne_urban_report_edu_2
+                    }
+                    else_if = {
+                        limit = { var:nesnd_cne_urban_c_edu_law ?= 3 }
+                        custom_tooltip = nesnd_cne_urban_report_edu_3
+                    }
+                    else_if = {
+                        limit = { var:nesnd_cne_urban_c_edu_law ?= 4 }
+                        custom_tooltip = nesnd_cne_urban_report_edu_4
+                    }
+                    else = { custom_tooltip = nesnd_cne_urban_report_edu_unknown }
+                    if = {
+                        limit = { any_active_law = { type = { is_same_law_group_as = law_type:law_academy_schools } } }
+                        custom_tooltip = nesnd_cne_urban_report_edu_now
+                    }
+                    else = { custom_tooltip = nesnd_cne_urban_report_edu_absent }
+                }
+            }
+            else = { custom_tooltip = nesnd_cne_urban_result_pending_tt }
+            hidden_effect = { nesnd_cne_urban_clear_cities = yes }
+        }
+    }
+    weight = 1150
+}
+
+nesnd_cne_urban_provinces = {
+    icon = "gfx/interface/icons/event_icons/event_industry.dds"
+    group = je_group_nesnd_national_economy
+    transferable = no
+    can_revolution_inherit = no
+    activation_description = { always = yes }
+    immediate = { scope:journal_entry = { set_variable = nesnd_cne_urban_opened } }
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_cne_urban_provinces_status } } }
+    # Map preview of the same initiating/receiving cohorts and current state test.
+    map_color = {
+        if = {
+            limit = { owner ?= { has_journal_entry = nesnd_cne_urban_provinces } }
+            if = {
+                limit = { nesnd_cne_urban_new_city = yes }
+                value = "reconstruction_completed_green"
+            }
+            else_if = {
+                limit = {
+                    owner = {
+                        is_target_in_variable_list = { name = nesnd_cne_urban_low_regions target = prev.state_region }
+                        NOT = { is_target_in_variable_list = { name = nesnd_cne_urban_old_regions target = prev.state_region } }
+                    }
+                }
+                value = "reconstruction_partial_yellow"
+            }
+            else = { value = "reconstruction_not_completed_red" }
+        }
+    }
+    map_tooltip = {
+        if = {
+            limit = { owner ?= { has_journal_entry = nesnd_cne_urban_provinces } }
+            custom_tooltip_no_bullet = nesnd_cne_urban_map_details
+            if = {
+                limit = {
+                    owner = { is_target_in_variable_list = { name = nesnd_cne_urban_old_regions target = prev.state_region } }
+                }
+                custom_tooltip_no_bullet = nesnd_cne_urban_map_old
+            }
+            else_if = {
+                limit = {
+                    owner = { NOT = { is_target_in_variable_list = { name = nesnd_cne_urban_low_regions target = prev.state_region } } }
+                }
+                custom_tooltip_no_bullet = nesnd_cne_urban_map_received
+            }
+            else_if = {
+                limit = { is_incorporated = no }
+                custom_tooltip_no_bullet = nesnd_cne_urban_map_unincorporated
+            }
+            else_if = {
+                limit = { nesnd_cne_urban_new_city = yes }
+                custom_tooltip_no_bullet = nesnd_cne_urban_map_in
+            }
+            else = { custom_tooltip_no_bullet = nesnd_cne_urban_map_below }
+        }
+        else = { custom_tooltip_no_bullet = nesnd_cne_urban_map_foreign }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_urban_journal } }
+        effect = { nesnd_cne_urban_clear_census = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = {
+                scope:journal_entry ?= { has_variable = nesnd_cne_urban_opened }
+                nesnd_cne_urban_live = yes
+                NOT = { has_variable = nesnd_cne_urban_province_done }
+            }
+            any_scope_state = { count >= 3 nesnd_cne_urban_new_city = yes }
+        }
+        effect = {
+            if = {
+                limit = {
+                    nesnd_cne_urban_live = yes
+                    NOT = { has_variable = nesnd_cne_urban_province_done }
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_urban_child_done_tt
+                    set_variable = nesnd_cne_urban_province_done
+                }
+            }
+            else = { custom_tooltip = nesnd_cne_urban_expired_tt }
+            hidden_effect = { nesnd_cne_urban_clear_census = yes }
+        }
+    }
+    weight = 1100
+}
+
+nesnd_cne_urban_motors = {
+    icon = "gfx/interface/icons/event_icons/event_industry.dds"
+    group = je_group_nesnd_national_economy
+    transferable = no
+    can_revolution_inherit = no
+    activation_description = { always = yes }
+    immediate = { scope:journal_entry = { set_variable = nesnd_cne_urban_opened } }
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_cne_urban_motors_status } } }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_urban_journal } }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = {
+                scope:journal_entry ?= { has_variable = nesnd_cne_urban_opened }
+                nesnd_cne_urban_live = yes
+                NOT = { has_variable = nesnd_cne_urban_motor_done }
+            }
+            country_has_building_type_levels = { target = bt:building_motor_industry value >= 25 }
+            any_scope_building = {
+                filter = { is_building_type = building_motor_industry }
+                occupancy >= 1
+                weekly_profit > 0
+                percent = 1
+            }
+        }
+        effect = {
+            if = {
+                limit = {
+                    nesnd_cne_urban_live = yes
+                    NOT = { has_variable = nesnd_cne_urban_motor_done }
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_urban_child_done_tt
+                    set_variable = nesnd_cne_urban_motor_done
+                }
+            }
+            else = { custom_tooltip = nesnd_cne_urban_expired_tt }
+        }
+    }
+    weight = 1100
+}
+
+# U-020. Only the urbanization choice adds this entry. Both branches are automatic.
+nesnd_cne_urban_a = {
+    icon = "gfx/interface/icons/event_icons/event_industry.dds"
+    group = je_group_nesnd_national_economy
+    transferable = no
+    can_revolution_inherit = no
+    activation_description = { always = yes }
+    immediate = { scope:journal_entry = { set_variable = nesnd_cne_urban_opened } }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = { has_state_in_state_region = STATE_HENAN }
+                desc = nesnd_cne_urban_a_home_status
+            }
+            triggered_desc = {
+                trigger = { nesnd_cne_urban_a_has_local = yes }
+                desc = nesnd_cne_urban_a_partial_status
+            }
+            desc = nesnd_cne_urban_a_capital_status
+        }
+    }
+    map_color = {
+        if = {
+            limit = { owner ?= { has_journal_entry = nesnd_cne_urban_a } }
+            if = {
+                limit = { nesnd_cne_urban_a_light_target = yes nesnd_cne_urban_a_heavy_target = yes }
+                value = "golden"
+            }
+            else_if = {
+                limit = { nesnd_cne_urban_a_light_target = yes }
+                value = "reconstruction_completed_green"
+            }
+            else_if = {
+                limit = { nesnd_cne_urban_a_heavy_target = yes }
+                value = "reconstruction_unionist_blue"
+            }
+        }
+    }
+    map_tooltip = {
+        if = {
+            limit = { owner ?= { has_journal_entry = nesnd_cne_urban_a } }
+            if = {
+                limit = { nesnd_cne_urban_a_light_target = yes }
+                if = {
+                    limit = { OR = { state_region = s:STATE_YILUO state_region = s:STATE_NANYANG } }
+                    custom_tooltip_no_bullet = nesnd_cne_urban_a_map_light_20
+                }
+                else = { custom_tooltip_no_bullet = nesnd_cne_urban_a_map_light_40 }
+            }
+            if = {
+                limit = { nesnd_cne_urban_a_heavy_target = yes }
+                custom_tooltip_no_bullet = nesnd_cne_urban_a_map_heavy
+            }
+        }
+    }
+
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_urban_journal } }
+    }
+    outcome = {
+        header = nesnd_cne_urban_a_light_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_cne_urban_a_light_conclusion
+        trigger = {
+            hidden_trigger = {
+                scope:journal_entry ?= { has_variable = nesnd_cne_urban_opened }
+                nesnd_cne_urban_a_live = yes
+            }
+            nesnd_cne_urban_a_light_ready = yes
+        }
+        effect = {
+            nesnd_cne_urban_a_finish = {
+                READY = nesnd_cne_urban_a_light_ready
+                REGION_TEST = nesnd_cne_urban_a_light_target
+                HOME_TEST = nesnd_cne_urban_a_has_local
+                SOLUTION = 1
+            }
+        }
+    }
+    outcome = {
+        header = nesnd_cne_urban_a_heavy_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_cne_urban_a_heavy_conclusion
+        trigger = {
+            hidden_trigger = {
+                scope:journal_entry ?= { has_variable = nesnd_cne_urban_opened }
+                nesnd_cne_urban_a_live = yes
+            }
+            nesnd_cne_urban_a_heavy_ready = yes
+        }
+        effect = {
+            nesnd_cne_urban_a_finish = {
+                READY = nesnd_cne_urban_a_heavy_ready
+                REGION_TEST = nesnd_cne_urban_a_heavy_target
+                HOME_TEST = nesnd_cne_urban_a_has_kaifeng
+                SOLUTION = 2
+            }
+        }
+    }
+    weight = 1100
+}
+
+# U-030 to U-033. Only the national urbanization choice adds this entry.
+nesnd_cne_urban_b = {
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_nesnd_national_economy
+    transferable = no
+    can_revolution_inherit = no
+    activation_description = { always = yes }
+    immediate = { scope:journal_entry = { set_variable = nesnd_cne_urban_opened } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = { nesnd_cne_urban_b_has_xian = yes }
+                desc = nesnd_cne_urban_b_xian_status
+            }
+            desc = nesnd_cne_urban_b_capital_status
+        }
+    }
+    map_color = {
+        if = {
+            limit = {
+                owner ?= { has_journal_entry = nesnd_cne_urban_b }
+                nesnd_cne_urban_b_city = yes
+            }
+            if = {
+                limit = { nesnd_cne_urban_b_local_levels < 3 }
+                value = "reconstruction_not_completed_red"
+            }
+            else = { value = "reconstruction_completed_green" }
+        }
+    }
+    map_tooltip = {
+        if = {
+            limit = { owner ?= { has_journal_entry = nesnd_cne_urban_b } }
+            if = {
+                limit = { nesnd_cne_urban_b_city = yes }
+                custom_tooltip_no_bullet = nesnd_cne_urban_b_state_tt
+            }
+            else = { custom_tooltip_no_bullet = nesnd_cne_urban_b_rural_tt }
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_urban_journal } }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_cne_urban_b_conclusion
+        trigger = {
+            hidden_trigger = {
+                scope:journal_entry ?= { has_variable = nesnd_cne_urban_opened }
+                nesnd_cne_urban_b_live = yes
+            }
+            has_technology_researched = rifling
+            has_technology_researched = breech_loading_artillery
+            country_has_building_type_levels = { target = bt:building_arms_industry value >= 40 }
+            country_has_building_type_levels = { target = bt:building_artillery_foundry value >= 30 }
+            country_has_building_type_levels = { target = bt:building_munition_plant value >= 20 }
+            any_scope_state = { count >= 3 nesnd_cne_urban_b_city = yes }
+            custom_tooltip = {
+                text = nesnd_cne_urban_b_distribution_tt
+                NOT = { any_scope_state = { nesnd_cne_urban_b_short = yes } }
+            }
+            trigger_if = {
+                limit = { nesnd_cne_urban_b_has_xian = yes }
+                any_scope_state = {
+                    state_region = s:STATE_XIAN
+                    state_has_building_type_levels = { target = bt:building_arms_industry value >= 5 }
+                }
+            }
+            trigger_else = {
+                capital = { state_has_building_type_levels = { target = bt:building_arms_industry value >= 5 } }
+            }
+        }
+        # Display-only list of every short state. Map and success test use the same state values.
+        event_outcome_effect_desc = {
+            header = nesnd_cne_urban_b_short_header
+            effect = {
+                if = {
+                    limit = { any_scope_state = { nesnd_cne_urban_b_short = yes } }
+                    every_scope_state = {
+                        limit = { nesnd_cne_urban_b_short = yes }
+                        custom_tooltip = nesnd_cne_urban_b_state_tt
+                    }
+                }
+                else = { custom_tooltip = nesnd_cne_urban_b_none_tt }
+            }
+        }
+        effect = {
+            if = {
+                limit = { nesnd_cne_urban_b_live = yes }
+                every_primary_culture = {
+                    limit = { NOT = { has_cultural_obsession = small_arms } }
+                    add_cultural_obsession = small_arms
+                }
+                custom_tooltip = nesnd_cne_urban_b_culture_tt
+                add_modifier = { name = nesnd_cne_urban_b_military months = 600 is_decaying = yes }
+                set_variable = { name = nesnd_cne_urban_b_month value = { value = year multiply = 12 add = month } }
+
+                if = {
+                    limit = { nesnd_cne_urban_b_has_xian = yes }
+                    custom_tooltip = nesnd_cne_urban_b_xian_tt
+                    if = {
+                        limit = { has_company = company_type:company_nesnd_xibei_gongye }
+                        custom_tooltip = nesnd_cne_urban_b_home_tt
+                    }
+                    else_if = {
+                        limit = { any_country = { has_company = company_type:company_nesnd_xibei_gongye } }
+                        custom_tooltip = nesnd_cne_urban_b_foreign_tt
+                    }
+                    else = { custom_tooltip = nesnd_cne_urban_b_found_tt }
+                }
+                else = { custom_tooltip = nesnd_cne_urban_b_skip_tt }
+
+                # One immutable receipt. Tens: 0 none, 1 retained, 2 newly chartered.
+                # Add 2 to the tens digit only when a deferral was actually removed.
+                # Units: 0 skipped, 1 already domestic, 2 foreign, 3 founded, 4 not verified.
+                hidden_effect = {
+                    set_local_variable = { name = nesnd_cne_urban_b_receipt value = 0 }
+                    if = {
+                        limit = { has_variable = nesnd_co_xibei_chartered }
+                        change_local_variable = { name = nesnd_cne_urban_b_receipt add = 10 }
+                    }
+                    if = {
+                        limit = { nesnd_cne_urban_b_has_xian = yes }
+                        if = {
+                            limit = { NOT = { has_variable = nesnd_co_xibei_chartered } }
+                            nesnd_co_xibei_grant_charter = yes
+                            change_local_variable = { name = nesnd_cne_urban_b_receipt add = 20 }
+                        }
+                        if = {
+                            limit = { has_variable = nesnd_co_xibei_deferred }
+                            remove_variable = nesnd_co_xibei_deferred
+                            change_local_variable = { name = nesnd_cne_urban_b_receipt add = 20 }
+                        }
+                        if = {
+                            limit = { has_company = company_type:company_nesnd_xibei_gongye }
+                            change_local_variable = { name = nesnd_cne_urban_b_receipt add = 1 }
+                        }
+                        else_if = {
+                            limit = { any_country = { has_company = company_type:company_nesnd_xibei_gongye } }
+                            change_local_variable = { name = nesnd_cne_urban_b_receipt add = 2 }
+                        }
+                        else = {
+                            add_modifier = { name = nesnd_cne_urban_b_slot months = -1 }
+                            add_company = company_type:company_nesnd_xibei_gongye
+                            if = {
+                                limit = {
+                                    has_company = company_type:company_nesnd_xibei_gongye
+                                    company:company_nesnd_xibei_gongye ?= {
+                                        is_company_type = company_type:company_nesnd_xibei_gongye
+                                    }
+                                }
+                                change_local_variable = { name = nesnd_cne_urban_b_receipt add = 3 }
+                            }
+                            else = {
+                                remove_modifier = nesnd_cne_urban_b_slot
+                                change_local_variable = { name = nesnd_cne_urban_b_receipt add = 4 }
+                            }
+                        }
+                        set_variable = { name = nesnd_cne_urban_b_solution value = 1 }
+                    }
+                    else = { set_variable = { name = nesnd_cne_urban_b_solution value = 2 } }
+                    set_variable = { name = nesnd_cne_urban_b_company value = local_var:nesnd_cne_urban_b_receipt }
+                }
+                custom_tooltip = nesnd_cne_urban_child_done_tt
+            }
+            else = { custom_tooltip = nesnd_cne_urban_expired_tt }
+        }
+    }
+    weight = 1100
+}
+
+# U-040. Activated only by nesnd_cne_urban.1.
+nesnd_cne_urban_c = {
+    icon = "gfx/interface/icons/event_icons/event_newspaper.dds"
+    group = je_group_nesnd_society_people
+    transferable = no
+    can_revolution_inherit = no
+    activation_description = { always = yes }
+    immediate = {
+        # Preserve the country in the same way as je_struggle_for_the_highveld.
+        save_scope_as = nesnd_cne_urban_c_recipient
+        scope:journal_entry = {
+            set_variable = { name = nesnd_cne_urban_c_sol_start value = root.average_sol }
+            set_variable = { name = nesnd_cne_urban_c_round value = 0 }
+            set_variable = nesnd_cne_urban_opened
+        }
+    }
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = { je:nesnd_cne_urban_c ?= { has_variable = nesnd_cne_urban_c_pending } }
+                desc = nesnd_cne_urban_c_pending_status
+            }
+            triggered_desc = {
+                trigger = { je:nesnd_cne_urban_c ?= { has_variable = nesnd_cne_urban_c_reply } }
+                desc = nesnd_cne_urban_c_reply_status
+            }
+            desc = nesnd_cne_urban_c_status
+        }
+    }
+    on_weekly_pulse = {
+        effect = {
+            if = {
+                limit = { nesnd_cne_urban_c_open = yes }
+                # A lost answer never silently grants the other route.
+                if = {
+                    limit = {
+                        OR = {
+                            nesnd_cne_urban_c_households = no
+                            NOR = { nesnd_cne_urban_c_university = yes nesnd_cne_urban_c_art = yes }
+                        }
+                    }
+                    scope:journal_entry = {
+                        remove_variable = nesnd_cne_urban_c_pending
+                        remove_variable = nesnd_cne_urban_c_reply
+                    }
+                }
+                else = {
+                    if = {
+                        limit = {
+                            OR = {
+                                AND = { scope:journal_entry.var:nesnd_cne_urban_c_reply ?= 1 nesnd_cne_urban_c_university = no }
+                                AND = { scope:journal_entry.var:nesnd_cne_urban_c_reply ?= 2 nesnd_cne_urban_c_art = no }
+                            }
+                        }
+                        scope:journal_entry = { remove_variable = nesnd_cne_urban_c_reply }
+                    }
+                    if = {
+                        limit = {
+                            scope:journal_entry = {
+                                NOR = {
+                                    has_variable = nesnd_cne_urban_c_pending
+                                    has_variable = nesnd_cne_urban_c_reply
+                                }
+                            }
+                            OR = {
+                                scope:journal_entry.var:nesnd_cne_urban_c_round > 0
+                                AND = { nesnd_cne_urban_c_university = yes nesnd_cne_urban_c_art = yes }
+                            }
+                        }
+                        scope:journal_entry = {
+                            change_variable = { name = nesnd_cne_urban_c_round add = 1 }
+                            set_variable = nesnd_cne_urban_c_pending
+                        }
+                        save_scope_value_as = { name = nesnd_cne_urban_c_ticket value = scope:journal_entry.var:nesnd_cne_urban_c_round }
+                        trigger_event = { id = nesnd_cne_urban.2 popup = yes }
+                    }
+                }
+            }
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_urban_journal } }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_cne_urban_c_conclusion
+        trigger = { nesnd_cne_urban_c_success = yes }
+        event_outcome_effect_desc = {
+            header = nesnd_cne_urban_c_university_header
+            effect = {
+                if = {
+                    limit = { any_scope_state = { nesnd_cne_urban_c_lacks_university = yes } }
+                    every_scope_state = {
+                        limit = { nesnd_cne_urban_c_lacks_university = yes }
+                        custom_tooltip = nesnd_cne_urban_c_missing_state_tt
+                    }
+                }
+                else = { custom_tooltip = nesnd_cne_urban_c_coverage_met_tt }
+            }
+        }
+        event_outcome_effect_desc = {
+            header = nesnd_cne_urban_c_art_header
+            effect = {
+                if = {
+                    limit = { any_scope_state = { nesnd_cne_urban_c_lacks_art = yes } }
+                    every_scope_state = {
+                        limit = { nesnd_cne_urban_c_lacks_art = yes }
+                        custom_tooltip = nesnd_cne_urban_c_missing_state_tt
+                    }
+                }
+                else = { custom_tooltip = nesnd_cne_urban_c_coverage_met_tt }
+            }
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_urban_c_grant_tt
+            show_as_tooltip = { add_modifier = { name = nesnd_cne_urban_c_victory months = 600 is_decaying = yes } }
+            hidden_effect = {
+                if = {
+                    limit = {
+                        nesnd_cne_urban_c_open = yes
+                        literacy_rate >= 0.60
+                        scope:journal_entry = {
+                            NOT = { has_variable = nesnd_cne_urban_c_pending }
+                            nesnd_cne_urban_c_sol_at_completion <= root.average_sol
+                        }
+                    }
+                    if = {
+                        limit = {
+                            nesnd_cne_urban_c_university = yes
+                            nesnd_cne_urban_c_accepts = { OTHER = art SOLUTION = 1 }
+                        }
+                        nesnd_cne_urban_c_grant = { PATH = university SOLUTION = 1 }
+                    }
+                    else_if = {
+                        limit = {
+                            nesnd_cne_urban_c_art = yes
+                            nesnd_cne_urban_c_accepts = { OTHER = university SOLUTION = 2 }
+                        }
+                        nesnd_cne_urban_c_grant = { PATH = art SOLUTION = 2 }
+                    }
+                }
+            }
+        }
+    }
+}
+
+# Preserve the entry conditions, outcomes, timeouts and events. Test both methods
+# on the same academy, so a mixture never counts an academy twice.
+REPLACE:je_realism = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_technology
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        NOT = { has_variable = realism_je_done }
+        has_technology_researched = romanticism
+        NOT = { has_technology_researched = camera }
+        NOT = { is_country_type = unrecognized }
+    }
+    possible = {
+        has_technology_researched = realism
+        any_scope_building = { is_building_type = building_art_academy }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            any_scope_building = {
+                filter = { is_building_type = building_art_academy }
+                occupancy >= 0.9
+                OR = {
+                    has_active_production_method = pm_realist_art
+                    has_active_production_method = pm_nesnd_cne_realist_art
+                }
+                percent = 1
+            }
+        }
+        effect = {
+            trigger_event = { id = dt_society_events.2 }
+            set_variable = { name = realism_je_done }
+        }
+    }
+    timeout = 3650
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = { je_realism_cleanup = yes }
+    }
+}
+
+REPLACE:je_camera = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_technology
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        NOT = { has_variable = camera_je_done }
+        has_technology_researched = realism
+        NOT = { has_technology_researched = film }
+        NOT = { is_country_type = unrecognized }
+    }
+    possible = {
+        has_technology_researched = camera
+        any_scope_building = { is_building_type = building_art_academy level >= 3 }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            any_scope_building = {
+                is_building_type = building_art_academy
+                level >= 5
+                OR = {
+                    has_active_production_method = pm_photographic_art
+                    has_active_production_method = pm_nesnd_cne_photographic_art
+                }
+            }
+            any_scope_building = {
+                filter = { is_building_type = building_art_academy }
+                percent > 0.75
+                OR = {
+                    has_active_production_method = pm_photographic_art
+                    has_active_production_method = pm_nesnd_cne_photographic_art
+                }
+                occupancy > 0.75
+            }
+        }
+        effect = {
+            set_variable = camera_je_done
+            trigger_event = { id = camera_film_pm_events.1 }
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { has_technology_researched = film }
+        effect = { je_camera_cleanup = yes }
+    }
+    timeout = 3650
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = { je_camera_cleanup = yes }
+    }
+}
+
+REPLACE:je_film = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_technology
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        NOT = { has_variable = film_je_done }
+        has_technology_researched = camera
+        NOT = { is_country_type = unrecognized }
+    }
+    possible = {
+        has_technology_researched = film
+        any_scope_building = { is_building_type = building_art_academy level >= 3 }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            any_scope_building = {
+                is_building_type = building_art_academy
+                level >= 5
+                OR = {
+                    has_active_production_method = pm_film_art
+                    has_active_production_method = pm_nesnd_cne_film_art
+                }
+            }
+            any_scope_building = {
+                filter = { is_building_type = building_art_academy }
+                percent > 0.75
+                OR = {
+                    has_active_production_method = pm_film_art
+                    has_active_production_method = pm_nesnd_cne_film_art
+                }
+                occupancy > 0.75
+            }
+        }
+        effect = {
+            set_variable = film_je_done
+            trigger_event = { id = camera_film_pm_events.2 }
+        }
+    }
+    timeout = 3650
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = { je_film_cleanup = yes }
+    }
+}
+
+# U-050. The parent dispatches this entry once and owns both scaling modifiers.
+nesnd_cne_urban_pressure_journal = {
+    icon = "gfx/interface/icons/event_icons/nesnd_cne_lamp.dds"
+    group = je_group_nesnd_society_people
+    can_revolution_inherit = no
+    transferable = no
+    activation_description = { always = yes }
+    scripted_progress_bar = nesnd_cne_urban_pressure_bar
+    status_desc = { desc = nesnd_cne_urban_pressure_status }
+
+    # A visible closure, not the silent invalid_outcome. This entry never grants credit.
+    outcome = {
+        header = nesnd_cne_urban_pressure_end_header
+        effect_header = nesnd_cne_urban_pressure_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_urban_pressure_conclusion
+        trigger = { NOT = { has_journal_entry = nesnd_cne_urban_journal } }
+        effect = { custom_tooltip = nesnd_cne_urban_pressure_end_tt }
+    }
+    weight = 1140
+}

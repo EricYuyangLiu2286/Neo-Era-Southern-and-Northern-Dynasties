@@ -51,7 +51,7 @@
     map_tooltip = {
         owner ?= { save_scope_as = nesnd_yn_map_owner }
         if = {
-            limit = { c:YN1 ?= owner nesnd_yn_home = yes }
+            limit = { owner ?= { nesnd_yn_original_country = yes } nesnd_yn_home = yes }
             if = { limit = { has_modifier = nesnd_yn_focus_industry } custom_tooltip_no_bullet = nesnd_yn_map_industry }
             else_if = { limit = { has_modifier = nesnd_yn_focus_shops } custom_tooltip_no_bullet = nesnd_yn_map_shops }
             else_if = { limit = { has_modifier = nesnd_yn_focus_labour } custom_tooltip_no_bullet = nesnd_yn_map_labour }
@@ -67,7 +67,7 @@
     }
     map_color = {
         if = {
-            limit = { c:YN1 ?= owner nesnd_yn_home = yes }
+            limit = { owner ?= { nesnd_yn_original_country = yes } nesnd_yn_home = yes }
             if = { limit = { has_modifier = nesnd_yn_focus_industry } value = "nesnd_yn_color_industry" }
             else_if = { limit = { has_modifier = nesnd_yn_focus_shops } value = "nesnd_yn_color_shops" }
             else_if = { limit = { has_modifier = nesnd_yn_focus_labour } value = "nesnd_yn_color_labour" }
@@ -694,7 +694,7 @@ nesnd_yn_americas = {
     immediate = {
         scope:journal_entry = { set_variable = nesnd_yn_opened }
         if = {
-            limit = { NOT = { has_variable = nesnd_yn_americas_started } }
+            limit = { NOR = { has_variable = nesnd_yn_americas_started nesnd_yn_americas_no_target = yes } }
             set_variable = nesnd_yn_americas_started
             set_variable = { name = nesnd_yn_americas_support years = 30 }
             add_involvement = { strategic_region = sr:region_brazil value = 500 }
@@ -765,10 +765,7 @@ nesnd_yn_americas = {
             hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_yn_opened } }
             custom_tooltip = {
                 text = nesnd_yn_americas_subject_tt
-                any_subject_or_below = {
-                    capital ?= { is_in_geographic_region = geographic_region_south_america }
-                    any_scope_state = { count >= 6 }
-                }
+                nesnd_yn_americas_subject_eligible = yes
             }
         }
         effect = {
@@ -798,6 +795,27 @@ nesnd_yn_americas = {
             add_modifier = { name = nesnd_yn_americas_influence years = 25 is_decaying = yes }
             ig:ig_armed_forces ?= { add_modifier = { name = nesnd_yn_americas_army years = 25 is_decaying = yes } }
             hidden_effect = { set_variable = nesnd_yn_americas_done }
+        }
+    }
+    outcome = {
+        header = nesnd_yn_americas_skip_header
+        effect_header = nesnd_yn_americas_on_skip_header
+        color = "white_outcome"
+        conclusion_desc = nesnd_yn_americas_skip_desc
+        trigger = {
+            hidden_trigger = {
+                scope:journal_entry ?= { has_variable = nesnd_yn_opened }
+                nesnd_yn_original_country = yes
+                is_subject = no
+            }
+            custom_tooltip = { text = nesnd_yn_americas_all_owned_tt nesnd_yn_americas_no_target = yes }
+        }
+        effect = {
+            custom_tooltip = nesnd_yn_americas_no_reward_tt
+            hidden_effect = {
+                set_variable = nesnd_yn_americas_done
+                remove_variable = nesnd_yn_americas_support
+            }
         }
     }
     weight = 1000
@@ -1326,9 +1344,9 @@ nesnd_yn_overseas = {
     should_be_pinned_by_default_uninvolved_or_context = yes
     can_revolution_inherit = no
     activation_description = { always = yes }
-    is_shown_when_inactive = { c:YN1 ?= this has_variable = nesnd_yn_live_contract  }
+    is_shown_when_inactive = { global_var:nesnd_lobby_yn1 ?= this has_variable = nesnd_yn_live_contract  }
     possible = {
-        hidden_trigger = { c:YN1 ?= this has_variable = nesnd_yn_live_contract  }
+        hidden_trigger = { global_var:nesnd_lobby_yn1 ?= this has_variable = nesnd_yn_live_contract  }
         custom_tooltip = { text = nesnd_yn_overseas_open_tt has_variable = nesnd_yn_live_contract }
     }
     on_monthly_pulse = {
@@ -1341,7 +1359,7 @@ nesnd_yn_overseas = {
         color = gold_positive
         conclusion_desc = nesnd_yn_overseas_end_1_conclusion
         trigger = {
-            hidden_trigger = { c:YN1 ?= this has_variable = nesnd_yn_live_contract NOT = { has_variable = nesnd_yn_breach } }
+            hidden_trigger = { global_var:nesnd_lobby_yn1 ?= this has_variable = nesnd_yn_live_contract NOT = { has_variable = nesnd_yn_breach } }
             var:nesnd_yn_client ?= {
                 hidden_trigger = { nesnd_yn_trade_valid = yes has_variable = nesnd_yn_deadline NOT = { has_variable = nesnd_yn_breach } }
                 trigger_if = {
@@ -1373,7 +1391,7 @@ nesnd_yn_overseas = {
         color = blue_negative
         conclusion_desc = nesnd_yn_overseas_end_2_conclusion
         trigger = {
-            hidden_trigger = { c:YN1 ?= this has_variable = nesnd_yn_live_contract }
+            hidden_trigger = { global_var:nesnd_lobby_yn1 ?= this has_variable = nesnd_yn_live_contract }
             custom_tooltip = {
                 text = nesnd_yn_overseas_fail_tt
                 OR = {
@@ -1390,7 +1408,7 @@ nesnd_yn_overseas = {
             var:nesnd_yn_client ?= {
                 if = { limit = { has_variable = nesnd_yn_breach } nesnd_yn_repudiate = yes }
                 hidden_effect = {
-                    if = { limit = { c:YN1 ?= { has_variable = nesnd_yn_breach } } set_variable = nesnd_yn_breach }
+                    if = { limit = { root = { has_variable = nesnd_yn_breach } } set_variable = nesnd_yn_breach }
                     set_variable = { name = nesnd_yn_trade_result value = 2 }
                     nesnd_yn_trade_end = yes
                 }
@@ -1405,7 +1423,7 @@ nesnd_yn_overseas = {
             custom_tooltip = {
                 text = nesnd_yn_ui_overseas_exit
                 NOT = {
-                    AND = { c:YN1 ?= this has_variable = nesnd_yn_live_contract }
+                    AND = { global_var:nesnd_lobby_yn1 ?= this has_variable = nesnd_yn_live_contract }
                 }
             }
         }
@@ -1432,12 +1450,12 @@ nesnd_yn_consortium = {
     can_revolution_inherit = no
     activation_description = { always = yes }
     is_shown_when_inactive = {
-        NOT = { c:YN1 ?= this }
+        NOT = { global_var:nesnd_lobby_yn1 ?= this }
         OR = { has_variable = nesnd_yn_live_contract has_variable = nesnd_yn_trade_result }
     }
     possible = {
         hidden_trigger = {
-            NOT = { c:YN1 ?= this }
+            NOT = { global_var:nesnd_lobby_yn1 ?= this }
             OR = { has_variable = nesnd_yn_live_contract has_variable = nesnd_yn_trade_result }
         }
         custom_tooltip = { text = nesnd_yn_consortium_open_tt has_variable = nesnd_yn_live_contract }
@@ -1447,7 +1465,7 @@ nesnd_yn_consortium = {
             if = {
                 limit = {
                     has_variable = nesnd_yn_live_contract
-                    NOT = { c:YN1 ?= { is_country_alive = yes var:nesnd_yn_client ?= prev } }
+                    NOT = { global_var:nesnd_lobby_yn1 ?= { nesnd_yn_original_country = yes var:nesnd_yn_client ?= prev } }
                 }
                 set_variable = { name = nesnd_yn_trade_result value = 2 }
                 nesnd_yn_trade_end = yes
@@ -1462,7 +1480,7 @@ nesnd_yn_consortium = {
         conclusion_desc = nesnd_yn_consortium_end_1_conclusion
         trigger = {
             hidden_trigger = {
-                NOT = { c:YN1 ?= this }
+                NOT = { global_var:nesnd_lobby_yn1 ?= this }
                 OR = { has_variable = nesnd_yn_live_contract has_variable = nesnd_yn_trade_result }
             }
             custom_tooltip = { text = nesnd_yn_consortium_success_tt var:nesnd_yn_trade_result ?= 1 }
@@ -1511,7 +1529,7 @@ nesnd_yn_consortium = {
         conclusion_desc = nesnd_yn_consortium_end_2_conclusion
         trigger = {
             hidden_trigger = {
-                NOT = { c:YN1 ?= this }
+                NOT = { global_var:nesnd_lobby_yn1 ?= this }
                 OR = { has_variable = nesnd_yn_live_contract has_variable = nesnd_yn_trade_result }
             }
             custom_tooltip = { text = nesnd_yn_consortium_fail_tt var:nesnd_yn_trade_result ?= 2 }
@@ -1530,7 +1548,7 @@ nesnd_yn_consortium = {
             custom_tooltip = {
                 text = nesnd_yn_ui_consortium_exit
                 NOT = {
-                    NOT = { c:YN1 ?= this }
+                    NOT = { global_var:nesnd_lobby_yn1 ?= this }
                     OR = { has_variable = nesnd_yn_live_contract has_variable = nesnd_yn_trade_result }
                 }
             }
@@ -1662,6 +1680,10 @@ nesnd_yn_equal_standing = {
     }
     status_desc = {
         first_valid = {
+            triggered_desc = {
+                trigger = { is_subject = yes has_variable = nesnd_yn_equal_sent NOT = { var:nesnd_yn_equal_sent ?= overlord } }
+                desc = nesnd_yn_equal_standing_status_changed
+            }
             triggered_desc = { trigger = { has_variable = nesnd_yn_equal_sent } desc = nesnd_yn_equal_standing_status_sent }
             triggered_desc = { desc = nesnd_yn_equal_standing_status }
         }
@@ -1670,7 +1692,7 @@ nesnd_yn_equal_standing = {
         flags = { hidden invalid_outcome }
         conclusion_desc = je_standard_failure_conclusion_desc
         trigger = { nesnd_yn_lost = yes }
-        effect = { remove_modifier = nesnd_yn_independence_drive }
+        effect = { remove_variable = nesnd_yn_equal_sent remove_modifier = nesnd_yn_independence_drive }
     }
     outcome = {
         header = je_standard_completion_header

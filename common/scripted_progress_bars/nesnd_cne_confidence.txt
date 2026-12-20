@@ -129,3 +129,196 @@ nesnd_cne_confidence_bar = {
   }
  }
 }
+
+# U-051. Store B only. Monthly entries below change B, not pressure P = 1000 - B.
+nesnd_cne_urban_pressure_bar = {
+    name = nesnd_cne_urban_pressure_journal
+    desc = nesnd_cne_urban_pressure_bar_desc
+    second_desc = nesnd_cne_urban_pressure_rules_link
+    progress_texture = "gfx/interface/progressbar/progressbar_white.dds"
+    background_texture = "gfx/interface/progressbar/progressbar_bad.dds"
+    glow_texture = "gfx/interface/progressbar/progressbar_white_glow.dds"
+    glow_line_texture = "gfx/interface/progressbar/progressbar_white_glow_line.dds"
+    marker = yes
+    start_value = 750
+    min_value = 0
+    max_value = 1000
+
+    monthly_progress = {
+        # Every visible factor has its own limit. This includes the first-day guard.
+        progress_condition = {
+            limit = { nesnd_cne_urban_pressure_can_update = yes scaled_debt >= 0.25 }
+            add = {
+                desc = nesnd_cne_urban_pressure_debt
+                value = 0
+                if = { limit = { scaled_debt >= 1 } add = -2 }
+                else_if = { limit = { scaled_debt >= 0.90 } add = -1.5 }
+                else_if = { limit = { scaled_debt >= 0.75 } add = -1 }
+                else_if = { limit = { scaled_debt >= 0.50 } add = -0.5 }
+                else_if = { limit = { scaled_debt >= 0.25 } add = -0.25 }
+            }
+        }
+        progress_condition = {
+            limit = { nesnd_cne_urban_pressure_can_update = yes OR = { average_sol < 10 average_sol > 11 } }
+            add = {
+                desc = nesnd_cne_urban_pressure_sol
+                value = 0
+                if = { limit = { average_sol < 10 } add = -0.5 }
+                else_if = { limit = { average_sol > 11 } add = 0.5 }
+            }
+        }
+        progress_condition = {
+            limit = { nesnd_cne_urban_pressure_can_update = yes num_states > 0 }
+            add = {
+                desc = nesnd_cne_urban_pressure_famine
+                value = 0
+                every_scope_state = {
+                    limit = { has_famine = yes }
+                    add = -0.25
+                }
+            }
+        }
+        progress_condition = {
+            limit = { nesnd_cne_urban_pressure_can_update = yes exists = market }
+            add = {
+                desc = nesnd_cne_urban_pressure_shortages
+                value = 0
+                market ?= {
+                    every_market_goods = {
+                        limit = { market_goods_has_goods_shortage = yes }
+                        add = -0.25
+                    }
+                }
+                min = -1.25
+            }
+        }
+
+        # Approval of +3 is neutral. All eight groups count independently.
+        progress_condition = {
+            limit = {
+                nesnd_cne_urban_pressure_can_update = yes
+                ig:ig_landowners ?= { NOT = { ig_approval = 3 } }
+            }
+            add = {
+                desc = nesnd_cne_urban_pressure_ig_landowners
+                value = nesnd_cne_urban_pressure_ig_landowners_change
+                multiply = -1
+            }
+        }
+        progress_condition = {
+            limit = {
+                nesnd_cne_urban_pressure_can_update = yes
+                ig:ig_intelligentsia ?= { NOT = { ig_approval = 3 } }
+            }
+            add = {
+                desc = nesnd_cne_urban_pressure_ig_intelligentsia
+                value = nesnd_cne_urban_pressure_ig_intelligentsia_change
+                multiply = -1
+            }
+        }
+        progress_condition = {
+            limit = {
+                nesnd_cne_urban_pressure_can_update = yes
+                ig:ig_armed_forces ?= { NOT = { ig_approval = 3 } }
+            }
+            add = {
+                desc = nesnd_cne_urban_pressure_ig_armed_forces
+                value = nesnd_cne_urban_pressure_ig_armed_forces_change
+                multiply = -1
+            }
+        }
+        progress_condition = {
+            limit = {
+                nesnd_cne_urban_pressure_can_update = yes
+                ig:ig_devout ?= { NOT = { ig_approval = 3 } }
+            }
+            add = {
+                desc = nesnd_cne_urban_pressure_ig_devout
+                value = nesnd_cne_urban_pressure_ig_devout_change
+                multiply = -1
+            }
+        }
+        progress_condition = {
+            limit = {
+                nesnd_cne_urban_pressure_can_update = yes
+                ig:ig_rural_folk ?= { NOT = { ig_approval = 3 } }
+            }
+            add = {
+                desc = nesnd_cne_urban_pressure_ig_rural_folk
+                value = nesnd_cne_urban_pressure_ig_rural_folk_change
+                multiply = -1
+            }
+        }
+        progress_condition = {
+            limit = {
+                nesnd_cne_urban_pressure_can_update = yes
+                ig:ig_petty_bourgeoisie ?= { NOT = { ig_approval = 3 } }
+            }
+            add = {
+                desc = nesnd_cne_urban_pressure_ig_petty_bourgeoisie
+                value = nesnd_cne_urban_pressure_ig_petty_bourgeoisie_change
+                multiply = -1
+            }
+        }
+        progress_condition = {
+            limit = {
+                nesnd_cne_urban_pressure_can_update = yes
+                ig:ig_industrialists ?= { NOT = { ig_approval = 3 } }
+            }
+            add = {
+                desc = nesnd_cne_urban_pressure_ig_industrialists
+                value = nesnd_cne_urban_pressure_ig_industrialists_change
+                multiply = -1
+            }
+        }
+        progress_condition = {
+            limit = {
+                nesnd_cne_urban_pressure_can_update = yes
+                ig:ig_trade_unions ?= { NOT = { ig_approval = 3 } }
+            }
+            add = {
+                desc = nesnd_cne_urban_pressure_ig_trade_unions
+                value = nesnd_cne_urban_pressure_ig_trade_unions_change
+                multiply = -1
+            }
+        }
+
+        # Each level after the first reduces pressure.
+        progress_condition = {
+            limit = {
+                nesnd_cne_urban_pressure_can_update = yes
+                has_institution = institution_schools
+                institution_investment_level = { institution = institution_schools value >= 2 }
+            }
+            add = {
+                desc = nesnd_cne_urban_pressure_schools
+                value = nesnd_cne_urban_pressure_schools_change
+                multiply = -1
+            }
+        }
+        progress_condition = {
+            limit = {
+                nesnd_cne_urban_pressure_can_update = yes
+                has_institution = institution_police
+                institution_investment_level = { institution = institution_police value >= 2 }
+            }
+            add = {
+                desc = nesnd_cne_urban_pressure_police
+                value = nesnd_cne_urban_pressure_police_change
+                multiply = -1
+            }
+        }
+        progress_condition = {
+            limit = {
+                nesnd_cne_urban_pressure_can_update = yes
+                has_institution = institution_social_security
+                institution_investment_level = { institution = institution_social_security value >= 2 }
+            }
+            add = {
+                desc = nesnd_cne_urban_pressure_social_security
+                value = nesnd_cne_urban_pressure_social_security_change
+                multiply = -1
+            }
+        }
+    }
+}

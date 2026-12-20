@@ -127,7 +127,7 @@ nesnd_cne_concession_holder_ig = {
 # nesnd_cne_military_estates.txt
 nesnd_cne_estate_laws_unlocked = {
     trigger_if = {
-        limit = { c:CNE ?= this has_modifier = nesnd_cne_estate_settlement }
+        limit = { nesnd_theme_cne_trigger = yes has_modifier = nesnd_cne_estate_settlement }
         custom_tooltip = { text = nesnd_cne_estate_lock_tt always = no }
     }
 }
@@ -159,11 +159,11 @@ nesnd_cne_program_can_start = {
 nesnd_cne_funding_target_valid = {
     trigger_if = {
         limit = { exists = scope:nesnd_cne_funding_state }
-        nesnd_cne_programs_live = yes
-        custom_tooltip = { text = nesnd_ui_cne_funding_pending_tt has_variable = nesnd_cne_funding_pending }
+        hidden_trigger = { nesnd_cne_programs_live = yes }
+        custom_tooltip = { text = nesnd_cne_funding_current_tt nesnd_cne_funding_current = yes }
         scope:nesnd_cne_funding_state = { owner = root nesnd_reform_region = yes }
     }
-    trigger_else = { always = no }
+    custom_tooltip = { text = nesnd_cne_funding_state_exists_tt exists = scope:nesnd_cne_funding_state }
 }
 
 nesnd_cne_camp_ganliang_ready = {
@@ -239,10 +239,15 @@ nesnd_cne_coup_has_succeeded = {
 nesnd_cne_relief_target_valid = {
     trigger_if = {
         limit = { exists = scope:nesnd_cne_funding_state }
-        nesnd_cne_funding_target_valid = yes
-        scope:nesnd_cne_funding_state = { any_scope_pop = { OR = { is_in_mild_starvation = yes is_in_severe_starvation = yes } } }
+        hidden_trigger = { nesnd_cne_relief_live = yes }
+        custom_tooltip = { text = nesnd_cne_funding_current_tt nesnd_cne_funding_current = yes }
+        scope:nesnd_cne_funding_state = {
+            owner = root
+            nesnd_reform_region = yes
+            any_scope_pop = { OR = { is_in_mild_starvation = yes is_in_severe_starvation = yes } }
+        }
     }
-    trigger_else = { always = no }
+    custom_tooltip = { text = nesnd_cne_funding_state_exists_tt exists = scope:nesnd_cne_funding_state }
 }
 nesnd_cne_ai_program_safe = {
     trigger_if = { limit = { hidden_trigger = { has_variable = nesnd_cne_confidence } }
@@ -349,9 +354,9 @@ nesnd_reform_local_crisis = {
     any_scope_state = { nesnd_reform_local_state = yes }
 }
 nesnd_reform_can_invest = {
-    nesnd_cne_programs_live = yes
+    custom_tooltip = { text = nesnd_cne_investment_phase_tt nesnd_cne_programs_live = yes }
     trigger_if = { limit = { is_ai = yes } bureaucracy >= 0 NOT = { has_modifier = declared_bankruptcy } }
-    scaled_debt <= 0.25
+    custom_tooltip = { text = nesnd_reform_debt_limit_tt scaled_debt <= 0.25 }
     custom_tooltip = { text = nesnd_ui_not_reform_investment_cooldown_tt NOT = { has_variable = nesnd_reform_investment_cooldown } }
     any_scope_state = { nesnd_reform_region = yes }
 }
@@ -376,8 +381,8 @@ nesnd_reform_can_review = {
     custom_tooltip = { text = nesnd_land_review_cooldown_tt NOT = { has_variable = nesnd_reform_review_cooldown } }
 }
 nesnd_reform_can_relieve = {
-    nesnd_cne_programs_live = yes
-    scaled_debt <= 0.25
+    custom_tooltip = { text = nesnd_cne_relief_phase_tt nesnd_cne_relief_live = yes }
+    custom_tooltip = { text = nesnd_reform_debt_limit_tt scaled_debt <= 0.25 }
     trigger_if = { limit = { is_ai = yes } NOT = { has_modifier = declared_bankruptcy } }
     custom_tooltip = { text = nesnd_ui_not_reform_relief_cooldown_tt NOT = { has_variable = nesnd_reform_relief_cooldown } }
     institution_investment_level = { institution = institution_social_security value >= 1 }
@@ -483,4 +488,341 @@ nesnd_cne_has_eligible_mutual_trade_partner = {
 			NOT = { has_treaty_foreign_investment_rights_with = { TARGET = c:SPA } }
 		}
 	}
+}
+
+# National Urbanization. Keep formation history distinct from an annexer's new tag.
+nesnd_cne_urban_owner = {
+    is_country_alive = yes
+    is_revolutionary = no
+    is_secessionist = no
+    NOR = {
+        has_variable = nesnd_cne_republic_restored
+        has_variable = nesnd_cne_republican_challenger
+        has_variable = nesnd_cne_urban_breakaway
+    }
+    OR = {
+        global_var:nesnd_lobby_cne ?= this
+        AND = {
+            nesnd_theme_cne_trigger = yes
+            OR = {
+                has_variable = nesnd_cne_midgame_livelihood_first
+                has_variable = nesnd_cne_midgame_industry_first
+                has_variable = nesnd_cne_urban_start
+            }
+        }
+    }
+}
+
+nesnd_cne_urban_live = {
+    has_journal_entry = nesnd_cne_urban_journal
+    has_variable = nesnd_cne_urban_start
+    NOT = { has_variable = nesnd_cne_urban_result }
+    num_states >= 5
+    nesnd_cne_urban_owner = yes
+}
+
+nesnd_cne_urban_can_choose = {
+    nesnd_cne_urban_live = yes
+    NOT = { has_variable = nesnd_cne_urban_route }
+}
+
+# Only the selected specialization's receipt can satisfy the parent.
+nesnd_cne_urban_route_done = {
+    has_variable = nesnd_cne_urban_route
+    OR = {
+        AND = {
+            var:nesnd_cne_urban_route = 1
+            has_variable = nesnd_cne_urban_a_solution
+            OR = { var:nesnd_cne_urban_a_solution = 1 var:nesnd_cne_urban_a_solution = 2 }
+        }
+        AND = {
+            var:nesnd_cne_urban_route = 2
+            has_variable = nesnd_cne_urban_b_solution
+            OR = { var:nesnd_cne_urban_b_solution = 1 var:nesnd_cne_urban_b_solution = 2 }
+        }
+        AND = {
+            var:nesnd_cne_urban_route = 3
+            has_variable = nesnd_cne_urban_c_solution
+            OR = { var:nesnd_cne_urban_c_solution = 1 var:nesnd_cne_urban_c_solution = 2 }
+        }
+    }
+}
+
+# State scope. Count each currently owned state once, irrespective of previous peaks.
+nesnd_cne_urban_new_city = {
+    is_incorporated = yes
+    state_has_building_type_levels = { target = bt:building_urban_center value >= 10 }
+    custom_tooltip = {
+        text = nesnd_cne_urban_province_count_tt
+        owner = {
+            has_variable_list = nesnd_cne_urban_low_regions
+            is_target_in_variable_list = { name = nesnd_cne_urban_low_regions target = prev.state_region }
+            NOT = { is_target_in_variable_list = { name = nesnd_cne_urban_old_regions target = prev.state_region } }
+        }
+    }
+}
+
+# U-020. Country scope. The parent owns identity, state count and final outcome.
+nesnd_cne_urban_a_live = {
+    nesnd_cne_urban_live = yes
+    NOT = { has_variable = nesnd_cne_urban_a_solution }
+    trigger_if = {
+        limit = { has_variable = nesnd_cne_urban_route }
+        var:nesnd_cne_urban_route = 1
+    }
+    trigger_else = { always = no }
+}
+nesnd_cne_urban_a_has_kaifeng = { has_state_in_state_region = STATE_HENAN }
+nesnd_cne_urban_a_has_local = {
+    OR = {
+        nesnd_cne_urban_a_has_kaifeng = yes
+        has_state_in_state_region = STATE_YILUO
+        has_state_in_state_region = STATE_NANYANG
+    }
+}
+
+# State scope. Reuse the exact same set for the map, preview, grant and historical list.
+nesnd_cne_urban_a_light_target = {
+    OR = {
+        state_region = s:STATE_HENAN
+        state_region = s:STATE_YILUO
+        state_region = s:STATE_NANYANG
+        AND = {
+            is_capital = yes
+            owner ?= { nesnd_cne_urban_a_has_local = no }
+        }
+    }
+}
+nesnd_cne_urban_a_heavy_target = {
+    OR = {
+        state_region = s:STATE_HENAN
+        AND = {
+            is_capital = yes
+            owner ?= { nesnd_cne_urban_a_has_kaifeng = no }
+        }
+    }
+}
+
+# Country scope. Show a separate check for each participating state, including split states.
+nesnd_cne_urban_a_light_ready = {
+    trigger_if = {
+        limit = { nesnd_cne_urban_a_has_local = yes }
+        trigger_if = {
+            limit = { nesnd_cne_urban_a_has_kaifeng = yes }
+            custom_tooltip = {
+                text = nesnd_cne_urban_a_kaifeng_tt
+                nesnd_cne_urban_a_kaifeng >= 40
+            }
+        }
+        trigger_if = {
+            limit = { has_state_in_state_region = STATE_YILUO }
+            custom_tooltip = {
+                text = nesnd_cne_urban_a_yiluo_tt
+                nesnd_cne_urban_a_yiluo >= 20
+            }
+        }
+        trigger_if = {
+            limit = { has_state_in_state_region = STATE_NANYANG }
+            custom_tooltip = {
+                text = nesnd_cne_urban_a_nanyang_tt
+                nesnd_cne_urban_a_nanyang >= 20
+            }
+        }
+    }
+    trigger_else_if = {
+        limit = { exists = capital }
+        custom_tooltip = {
+            text = nesnd_cne_urban_a_capital_light_tt
+            nesnd_cne_urban_a_capital_light >= 40
+        }
+    }
+    trigger_else = { exists = capital }
+}
+nesnd_cne_urban_a_heavy_ready = {
+    trigger_if = {
+        limit = { nesnd_cne_urban_a_has_kaifeng = yes }
+        custom_tooltip = {
+            text = nesnd_cne_urban_a_kaifeng_heavy_tt
+            nesnd_cne_urban_a_heavy >= 20
+        }
+    }
+    trigger_else_if = {
+        limit = { exists = capital }
+        custom_tooltip = {
+            text = nesnd_cne_urban_a_capital_heavy_tt
+            nesnd_cne_urban_a_heavy >= 20
+        }
+    }
+    trigger_else = { exists = capital }
+    custom_tooltip = {
+        text = nesnd_cne_urban_a_priority_tt
+        NOT = { nesnd_cne_urban_a_light_ready = yes }
+    }
+}
+
+# U-030. Country scope. A change of capital cannot bypass an owned part of Guanzhong.
+nesnd_cne_urban_b_live = {
+    nesnd_cne_urban_live = yes
+    has_variable = nesnd_cne_urban_route
+    var:nesnd_cne_urban_route = 2
+    NOT = { has_variable = nesnd_cne_urban_b_solution }
+}
+nesnd_cne_urban_b_has_xian = {
+    any_scope_state = { state_region = s:STATE_XIAN }
+}
+
+# State scope. Unincorporated and newly acquired urban states count immediately.
+nesnd_cne_urban_b_city = {
+    state_has_building_type_levels = { target = bt:building_urban_center value > 3 }
+}
+nesnd_cne_urban_b_short = {
+    nesnd_cne_urban_b_city = yes
+    nesnd_cne_urban_b_local_levels < 3
+}
+
+# U-034. Country scope. The standard charter is available outside the CNE route too.
+nesnd_co_xibei_can_answer = {
+    is_country_alive = yes
+    NOT = { has_variable = nesnd_co_xibei_chartered }
+    NOT = { has_variable = nesnd_co_xibei_deferred }
+    NOT = { any_country = { has_company = company_type:company_nesnd_xibei_gongye } }
+    has_technology_researched = rifling
+    ig:ig_armed_forces ?= { is_in_government = yes }
+    has_building_levels_in_state_region = { region = STATE_XIAN building = building_arms_industry levels >= 3 is_incorporated = yes }
+}
+
+# Local coverage excludes missing original regions, not unincorporated states.
+nesnd_cne_urban_c_lacks_university = {
+    nesnd_cne_initial_reform_state = yes
+    NOT = { any_scope_building = { is_building_type = building_university level >= 1 } }
+}
+nesnd_cne_urban_c_lacks_art = {
+    NOT = { any_scope_building = { is_building_type = building_art_academy level >= 1 } }
+}
+
+# U-040. Only a country with the live parent and a newly opened culture JE can claim.
+nesnd_cne_urban_c_unclaimed = {
+    nesnd_cne_urban_live = yes
+    has_variable = nesnd_cne_urban_route
+    var:nesnd_cne_urban_route = 3
+    NOT = { has_variable = nesnd_cne_urban_c_solution }
+}
+nesnd_cne_urban_c_households = {
+    literacy_rate >= 0.60
+    custom_tooltip = {
+        text = nesnd_cne_urban_c_sol_tt
+        average_sol >= nesnd_cne_urban_c_sol_goal
+    }
+}
+nesnd_cne_urban_c_university = {
+    has_technology_researched = philosophical_pragmatism
+    capital = {
+        any_scope_building = { is_building_type = building_university level >= 5 }
+    }
+    custom_tooltip = {
+        text = nesnd_cne_urban_c_university_tt
+        NOT = {
+            any_scope_state = { nesnd_cne_urban_c_lacks_university = yes }
+        }
+    }
+}
+nesnd_cne_urban_c_art = {
+    has_technology_researched = camera
+    capital = {
+        any_scope_building = { is_building_type = building_art_academy level >= 5 }
+    }
+    custom_tooltip = {
+        text = nesnd_cne_urban_c_art_tt
+        NOT = {
+            any_scope_state = { nesnd_cne_urban_c_lacks_art = yes }
+        }
+    }
+}
+# Scope: owning country, inside JE. Do not look up a closed JE by type in its outcome effect.
+nesnd_cne_urban_c_open = {
+    nesnd_cne_urban_c_unclaimed = yes
+    scope:journal_entry ?= {
+        has_variable = nesnd_cne_urban_opened
+        has_variable = nesnd_cne_urban_c_sol_start
+        has_variable = nesnd_cne_urban_c_round
+    }
+}
+nesnd_cne_urban_c_accepts = {
+    scope:journal_entry ?= {
+        NOT = { has_variable = nesnd_cne_urban_c_pending }
+        OR = {
+            AND = {
+                var:nesnd_cne_urban_c_round = 0
+                NOT = { has_variable = nesnd_cne_urban_c_reply }
+                root = { nesnd_cne_urban_c_$OTHER$ = no }
+            }
+            var:nesnd_cne_urban_c_reply ?= $SOLUTION$
+        }
+    }
+}
+nesnd_cne_urban_c_success = {
+    hidden_trigger = { nesnd_cne_urban_c_open = yes }
+    nesnd_cne_urban_c_households = yes
+    OR = {
+        AND = {
+            nesnd_cne_urban_c_university = yes
+            custom_tooltip = {
+                text = nesnd_cne_urban_c_university_choice_tt
+                nesnd_cne_urban_c_accepts = { OTHER = art SOLUTION = 1 }
+            }
+        }
+        AND = {
+            nesnd_cne_urban_c_art = yes
+            custom_tooltip = {
+                text = nesnd_cne_urban_c_art_choice_tt
+                nesnd_cne_urban_c_accepts = { OTHER = university SOLUTION = 2 }
+            }
+        }
+    }
+}
+# Scope: country event. Reacquire the in-progress JE and validate the dispatch token.
+nesnd_cne_urban_c_ticket_live = {
+    nesnd_cne_urban_c_unclaimed = yes
+    has_journal_entry = nesnd_cne_urban_c
+    exists = scope:nesnd_cne_urban_c_ticket
+    je:nesnd_cne_urban_c ?= {
+        has_variable = nesnd_cne_urban_opened
+        has_variable = nesnd_cne_urban_c_sol_start
+        has_variable = nesnd_cne_urban_c_pending
+        NOT = { has_variable = nesnd_cne_urban_c_reply }
+        var:nesnd_cne_urban_c_round ?= scope:nesnd_cne_urban_c_ticket
+    }
+}
+nesnd_cne_urban_c_can_answer = {
+    hidden_trigger = { nesnd_cne_urban_c_ticket_live = yes }
+    nesnd_cne_urban_c_households = yes
+    nesnd_cne_urban_c_$PATH$ = yes
+}
+
+# Both applications use one two-month pending flag. A reply is specific to one event chain.
+nesnd_cne_funding_current = {
+    trigger_if = {
+        limit = {
+            has_variable = nesnd_cne_funding_pending
+            has_variable = nesnd_cne_funding_serial
+            exists = scope:nesnd_cne_funding_ticket
+        }
+        var:nesnd_cne_funding_serial = scope:nesnd_cne_funding_ticket
+    }
+    trigger_else = { always = no }
+}
+
+# Only transitional relief can also be requested during National Urbanization.
+nesnd_cne_relief_live = {
+    OR = {
+        nesnd_cne_programs_live = yes
+        nesnd_cne_urban_live = yes
+    }
+}
+
+# U-051. Country. Keep the same activation and first-day guard on all fifteen visible factors.
+nesnd_cne_urban_pressure_can_update = {
+    nesnd_cne_urban_live = yes
+    has_journal_entry = nesnd_cne_urban_pressure_journal
+    je:nesnd_cne_urban_pressure_journal ?= { journal_entry_age > 0 }
 }

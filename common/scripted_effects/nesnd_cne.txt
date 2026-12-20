@@ -888,7 +888,7 @@ nesnd_reform_invest = {
   clear_saved_scope = nesnd_cne_funding_state
   ordered_scope_state = { limit = { nesnd_reform_region = yes } order_by = nesnd_reform_state_unemployment_rate position = 0 check_range_bounds = no save_scope_as = nesnd_cne_funding_state }
   if = { limit = { exists = scope:nesnd_cne_funding_state }
-  set_variable = { name = nesnd_cne_funding_pending months = 2 }
+  nesnd_cne_funding_register = yes
   trigger_event = { id = nesnd_cne_funding.1 popup = yes }
  }
 
@@ -909,7 +909,7 @@ nesnd_reform_relieve = {
   clear_saved_scope = nesnd_cne_funding_state
   ordered_scope_state = { limit = { nesnd_reform_region = yes any_scope_pop = { OR = { is_in_mild_starvation = yes is_in_severe_starvation = yes } } } order_by = nesnd_reform_state_unemployment_rate position = 0 check_range_bounds = no save_scope_as = nesnd_cne_funding_state }
   if = { limit = { exists = scope:nesnd_cne_funding_state }
-  set_variable = { name = nesnd_cne_funding_pending months = 2 }
+  nesnd_cne_funding_register = yes
   trigger_event = { id = nesnd_cne_funding.2 popup = yes }
  }
 
@@ -1376,4 +1376,324 @@ nesnd_cne_laoqin_exodus_week = {
 			set_bar_progress = { name = nesnd_cne_laoqin_exodus_bar value = 0 }
 		}
 	}
+}
+
+# State scope, called on initial registration and on acquisition. On loss the
+# current-owner filter immediately excludes the region. Replace any old entry
+# before testing a return, even after formation and even for a high-level city.
+nesnd_cne_urban_register_city = {
+    if = {
+        limit = {
+            owner = {
+                has_variable_list = nesnd_cne_urban_low_regions
+                is_target_in_variable_list = { name = nesnd_cne_urban_low_regions target = prev.state_region }
+            }
+        }
+        owner = { remove_list_variable = { name = nesnd_cne_urban_low_regions target = prev.state_region } }
+    }
+    if = {
+        limit = {
+            NOT = { state_has_building_type_levels = { target = bt:building_urban_center value >= 10 } }
+            owner = {
+                NOT = { is_target_in_variable_list = { name = nesnd_cne_urban_old_regions target = prev.state_region } }
+            }
+        }
+        owner = { add_to_variable_list = { name = nesnd_cne_urban_low_regions target = prev.state_region } }
+    }
+}
+
+nesnd_cne_urban_clear_census = {
+    if = {
+        limit = { has_variable_list = nesnd_cne_urban_low_regions }
+        clear_variable_list = nesnd_cne_urban_low_regions
+    }
+    if = {
+        limit = { has_variable_list = nesnd_cne_urban_old_regions }
+        clear_variable_list = nesnd_cne_urban_old_regions
+    }
+}
+
+# Parent exits only. The provinces objective can finish with relief still pending.
+nesnd_cne_urban_clear_cities = {
+    nesnd_cne_urban_clear_census = yes
+    if = {
+        limit = { has_variable = nesnd_cne_funding_pending }
+        remove_variable = nesnd_cne_funding_pending
+    }
+}
+
+# U-020 to U-022. Country scope. A preview requires no saved scopes or completion records.
+nesnd_cne_urban_a_finish = {
+    show_as_tooltip = {
+        custom_tooltip = nesnd_cne_urban_a_award_tt
+        every_scope_state = {
+            limit = { owner = root $REGION_TEST$ = yes }
+            custom_tooltip = nesnd_cne_urban_a_recipient_tt
+            add_modifier = { name = nesnd_cne_urban_a_planning }
+        }
+        add_modifier = { name = nesnd_cne_urban_a_enterprise }
+    }
+    hidden_effect = {
+        if = {
+            limit = {
+                nesnd_cne_urban_a_live = yes
+                $READY$ = yes
+            }
+            every_scope_state = {
+                limit = { owner = root $REGION_TEST$ = yes }
+                add_modifier = { name = nesnd_cne_urban_a_planning }
+                root = {
+                    # Only the capital substitution has an arbitrary region. Archive the award-time
+                    # region, not a mutable state or a reference to the country's future capital.
+                    if = {
+                        limit = { $HOME_TEST$ = no }
+                        set_variable = { name = nesnd_cne_urban_a_award_capital value = prev.state_region }
+                    }
+                    if = {
+                        limit = {
+                            NOT = {
+                                is_target_in_variable_list = {
+                                    name = nesnd_cne_urban_a_regions
+                                    target = prev.state_region
+                                }
+                            }
+                        }
+                        add_to_variable_list = { name = nesnd_cne_urban_a_regions target = prev.state_region }
+                    }
+                }
+            }
+            add_modifier = { name = nesnd_cne_urban_a_enterprise }
+            set_variable = { name = nesnd_cne_urban_a_solution value = $SOLUTION$ }
+        }
+    }
+}
+
+# U-032 and U-034 share the charter, never the ordinary event's payment.
+nesnd_co_xibei_grant_charter = {
+    set_variable = nesnd_co_xibei_chartered
+}
+
+# State scope. Store state regions on their owner, never a transient state or building.
+nesnd_cne_urban_c_replace_method = {
+    if = {
+        limit = {
+            owner = { has_variable = nesnd_cne_urban_c_tech_verified }
+            NOT = { is_production_method_active = { building_type = $BUILDING$ production_method = pm_nesnd_cne_$METHOD$ } }
+            can_activate_production_method = { building_type = $BUILDING$ production_method = pm_nesnd_cne_$METHOD$ }
+        }
+        activate_production_method = { building_type = $BUILDING$ production_method = pm_nesnd_cne_$METHOD$ }
+    }
+    if = {
+        limit = {
+            owner = { has_variable = nesnd_cne_urban_c_tech_verified }
+            any_scope_building = {
+                is_building_type = $BUILDING$
+                has_active_production_method = pm_nesnd_cne_$METHOD$
+            }
+        }
+        owner = { add_to_variable_list = { name = nesnd_cne_urban_c_pm_$METHOD$ target = prev.state_region } }
+    }
+    else = {
+        owner = { add_to_variable_list = { name = nesnd_cne_urban_c_pm_unverified target = prev.state_region } }
+    }
+}
+
+# Country -> its own states only. Snapshot before the technology can change the active method.
+nesnd_cne_urban_c_convert_university = {
+    every_scope_state = {
+        limit = { any_scope_building = { is_building_type = building_university level >= 1 } }
+        owner = { add_to_variable_list = { name = nesnd_cne_urban_c_pm_at_award target = prev.state_region } }
+        if = {
+            limit = { is_production_method_active = { building_type = building_university production_method = pm_scholastic_education } }
+            set_variable = { name = nesnd_cne_urban_c_before value = 1 }
+        }
+        else_if = {
+            limit = { is_production_method_active = { building_type = building_university production_method = pm_philosophy_department } }
+            set_variable = { name = nesnd_cne_urban_c_before value = 2 }
+        }
+        else_if = {
+            limit = { is_production_method_active = { building_type = building_university production_method = pm_analytical_philosophy_department } }
+            set_variable = { name = nesnd_cne_urban_c_before value = 3 }
+        }
+    }
+    if = {
+        limit = { NOT = { has_technology_researched = nesnd_cne_urban_university_tech } }
+        add_technology_researched = nesnd_cne_urban_university_tech
+    }
+    if = {
+        limit = {
+            has_technology_researched = nesnd_cne_urban_university_tech
+            NOT = { has_technology_researched = nesnd_cne_urban_art_academy_tech }
+        }
+        set_variable = nesnd_cne_urban_c_tech_verified
+    }
+    # Read-only receipt for the concluded journal, never a gate on rewards.
+    else_if = {
+        limit = { NOT = { has_technology_researched = nesnd_cne_urban_university_tech } }
+        set_variable = nesnd_cne_urban_c_tech_absent_at_award
+    }
+    every_scope_state = {
+        limit = { any_scope_building = { is_building_type = building_university level >= 1 } }
+        if = {
+            limit = { var:nesnd_cne_urban_c_before ?= 1 }
+            nesnd_cne_urban_c_replace_method = { BUILDING = building_university METHOD = scholastic_education }
+        }
+        else_if = {
+            limit = { var:nesnd_cne_urban_c_before ?= 2 }
+            nesnd_cne_urban_c_replace_method = { BUILDING = building_university METHOD = philosophy_department }
+        }
+        else_if = {
+            limit = { var:nesnd_cne_urban_c_before ?= 3 }
+            nesnd_cne_urban_c_replace_method = { BUILDING = building_university METHOD = analytical_philosophy_department }
+        }
+        else = {
+            owner = { add_to_variable_list = { name = nesnd_cne_urban_c_pm_unverified target = prev.state_region } }
+        }
+        remove_variable = nesnd_cne_urban_c_before
+    }
+}
+
+# Country -> its own states only. Snapshot before the technology can change the active method.
+nesnd_cne_urban_c_convert_art = {
+    every_scope_state = {
+        limit = { any_scope_building = { is_building_type = building_art_academy level >= 1 } }
+        owner = { add_to_variable_list = { name = nesnd_cne_urban_c_pm_at_award target = prev.state_region } }
+        if = {
+            limit = { is_production_method_active = { building_type = building_art_academy production_method = pm_traditional_art } }
+            set_variable = { name = nesnd_cne_urban_c_before value = 1 }
+        }
+        else_if = {
+            limit = { is_production_method_active = { building_type = building_art_academy production_method = pm_realist_art } }
+            set_variable = { name = nesnd_cne_urban_c_before value = 2 }
+        }
+        else_if = {
+            limit = { is_production_method_active = { building_type = building_art_academy production_method = pm_photographic_art } }
+            set_variable = { name = nesnd_cne_urban_c_before value = 3 }
+        }
+        else_if = {
+            limit = { is_production_method_active = { building_type = building_art_academy production_method = pm_film_art } }
+            set_variable = { name = nesnd_cne_urban_c_before value = 4 }
+        }
+    }
+    if = {
+        limit = { NOT = { has_technology_researched = nesnd_cne_urban_art_academy_tech } }
+        add_technology_researched = nesnd_cne_urban_art_academy_tech
+    }
+    if = {
+        limit = {
+            has_technology_researched = nesnd_cne_urban_art_academy_tech
+            NOT = { has_technology_researched = nesnd_cne_urban_university_tech }
+        }
+        set_variable = nesnd_cne_urban_c_tech_verified
+    }
+    # Read-only receipt for the concluded journal, never a gate on rewards.
+    else_if = {
+        limit = { NOT = { has_technology_researched = nesnd_cne_urban_art_academy_tech } }
+        set_variable = nesnd_cne_urban_c_tech_absent_at_award
+    }
+    every_scope_state = {
+        limit = { any_scope_building = { is_building_type = building_art_academy level >= 1 } }
+        if = {
+            limit = { var:nesnd_cne_urban_c_before ?= 1 }
+            nesnd_cne_urban_c_replace_method = { BUILDING = building_art_academy METHOD = traditional_art }
+        }
+        else_if = {
+            limit = { var:nesnd_cne_urban_c_before ?= 2 }
+            nesnd_cne_urban_c_replace_method = { BUILDING = building_art_academy METHOD = realist_art }
+        }
+        else_if = {
+            limit = { var:nesnd_cne_urban_c_before ?= 3 }
+            nesnd_cne_urban_c_replace_method = { BUILDING = building_art_academy METHOD = photographic_art }
+        }
+        else_if = {
+            limit = { var:nesnd_cne_urban_c_before ?= 4 }
+            nesnd_cne_urban_c_replace_method = { BUILDING = building_art_academy METHOD = film_art }
+        }
+        else = {
+            owner = { add_to_variable_list = { name = nesnd_cne_urban_c_pm_unverified target = prev.state_region } }
+        }
+        remove_variable = nesnd_cne_urban_c_before
+    }
+}
+
+# U-040. 1 retained, 2 imposed, 3 exact parent, 4 neither, 5 unreadable group.
+# No regular enactment or visibility test. Require positive evidence of a different active law.
+nesnd_cne_urban_c_enact = {
+    if = {
+        limit = { has_law = law_type:$EXACT$ }
+        set_variable = { name = $RECORD$ value = 1 }
+    }
+    else = {
+        activate_law = law_type:$EXACT$
+        if = {
+            limit = { has_law = law_type:$EXACT$ }
+            set_variable = { name = $RECORD$ value = 2 }
+        }
+        else_if = {
+            limit = {
+                any_active_law = {
+                    type = { is_same_law_group_as = law_type:$EXACT$ }
+                    NOT = { type = law_type:$EXACT$ }
+                }
+            }
+            if = {
+                limit = { NOT = { has_law = law_type:$PARENT$ } }
+                activate_law = law_type:$PARENT$
+            }
+            if = {
+                limit = { has_law = law_type:$PARENT$ }
+                set_variable = { name = $RECORD$ value = 3 }
+            }
+            else_if = {
+                limit = { has_law = law_type:$EXACT$ }
+                set_variable = { name = $RECORD$ value = 2 }
+            }
+            else_if = {
+                limit = { any_active_law = { type = { is_same_law_group_as = law_type:$EXACT$ } } }
+                set_variable = { name = $RECORD$ value = 4 }
+            }
+            else = { set_variable = { name = $RECORD$ value = 5 } }
+        }
+        else = { set_variable = { name = $RECORD$ value = 5 } }
+    }
+    every_active_law = {
+        limit = { type = { is_same_law_group_as = law_type:$EXACT$ } }
+        root = { set_variable = { name = $RECORD$_actual value = prev.type } }
+    }
+}
+
+# The sole caller is the culture JE's successful outcome. Publish its receipt last.
+nesnd_cne_urban_c_grant = {
+    if = {
+        limit = { nesnd_cne_urban_c_unclaimed = yes }
+        nesnd_cne_urban_c_convert_$PATH$ = yes
+        nesnd_cne_urban_c_enact = {
+            EXACT = law_nesnd_keju_voting
+            PARENT = law_wealth_voting
+            RECORD = nesnd_cne_urban_c_vote_law
+        }
+        nesnd_cne_urban_c_enact = {
+            EXACT = law_academy_schools
+            PARENT = law_community_schools
+            RECORD = nesnd_cne_urban_c_edu_law
+        }
+        add_modifier = { name = nesnd_cne_urban_c_victory months = 600 is_decaying = yes }
+        set_variable = { name = nesnd_cne_urban_c_granted_month value = nesnd_cne_urban_c_reward_month }
+        set_variable = { name = nesnd_cne_urban_c_solution value = $SOLUTION$ }
+    }
+}
+
+# Called only after the button effect rechecked eligibility, the shared lock and the chosen state.
+# Keep the serial when the pending flag expires or either journal closes.
+nesnd_cne_funding_register = {
+    if = {
+        limit = { has_variable = nesnd_cne_funding_serial }
+        change_variable = { name = nesnd_cne_funding_serial add = 1 }
+    }
+    else = { set_variable = { name = nesnd_cne_funding_serial value = 1 } }
+    if = {
+        limit = { has_variable = nesnd_cne_funding_serial }
+        save_scope_value_as = { name = nesnd_cne_funding_ticket value = var:nesnd_cne_funding_serial }
+        set_variable = { name = nesnd_cne_funding_pending months = 2 }
+    }
 }
