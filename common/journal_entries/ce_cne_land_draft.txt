@@ -1532,6 +1532,47 @@ nesnd_cne_pol_journal = {
             limit = { NOT = { has_technology_researched = corporatism } }
             add_technology_researched = corporatism
         }
+        # 方案 3.5：红褐条日志随主日志开。
+        add_journal_entry = { type = nesnd_cne_bal_journal }
+    }
+
+    # 方案 3.6：开满 2 年还没锁线的，按当时偏向的一侧锁；偏向一侧没有运动而另一侧有，锁有运动的一侧；两侧都没有运动、或两侧都有而条正好在 0，下个月再看。
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = {
+                    NOT = { has_variable = nesnd_cne_pol_line }
+                    scope:journal_entry = { journal_entry_age >= 730 }
+                }
+                if = {
+                    limit = {
+                        nesnd_cne_pol_red_movement = yes
+                        je:nesnd_cne_bal_journal ?= {
+                            scripted_bar_progress = { name = nesnd_cne_bal_bar value > 0 }
+                        }
+                    }
+                    nesnd_cne_pol_lock = { LINE = 1 }
+                }
+                else_if = {
+                    limit = {
+                        nesnd_cne_pol_brown_movement = yes
+                        je:nesnd_cne_bal_journal ?= {
+                            scripted_bar_progress = { name = nesnd_cne_bal_bar value < 0 }
+                        }
+                    }
+                    nesnd_cne_pol_lock = { LINE = 2 }
+                }
+                # 偏向一侧没有运动、另一侧有：锁有运动的一侧（Claude 2026-12-20，审查第②批）。
+                else_if = {
+                    limit = { nesnd_cne_pol_red_movement = yes nesnd_cne_pol_brown_movement = no }
+                    nesnd_cne_pol_lock = { LINE = 1 }
+                }
+                else_if = {
+                    limit = { nesnd_cne_pol_brown_movement = yes nesnd_cne_pol_red_movement = no }
+                    nesnd_cne_pol_lock = { LINE = 2 }
+                }
+            }
+        }
     }
 
     status_desc = { desc = nesnd_cne_pol_status }
@@ -1550,8 +1591,49 @@ nesnd_cne_pol_journal = {
     scripted_button = nesnd_cne_pol_decree_law
     scripted_button = nesnd_cne_pol_decree_confidence
     scripted_button = nesnd_cne_pol_decree_patronage
+    scripted_button = nesnd_cne_pol_lock_red
+    scripted_button = nesnd_cne_pol_lock_brown
 
     weight = 1100
+}
+
+# 01 红褐条日志（方案 3.5，照原版 je_congress_poland）。随主日志开、随主日志关。
+nesnd_cne_bal_journal = {
+    icon = "gfx/interface/icons/event_icons/event_protest.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_bal_opened
+        set_variable = { name = nesnd_cne_bal_tier_red value = 0 }
+        set_variable = { name = nesnd_cne_bal_tier_brown value = 0 }
+    }
+
+    scripted_progress_bar = nesnd_cne_bal_bar
+
+    # 偏红时工会、偏褐时小市民，最多 +20%（方案 3.5）；档位变化才重挂（第十一节第 14 条）。
+    on_monthly_pulse = {
+        effect = { nesnd_cne_bal_refresh = yes }
+    }
+
+    scripted_button = nesnd_cne_bal_assembly_button
+    scripted_button = nesnd_cne_bal_cabinet_button
+    scripted_button = nesnd_cne_bal_withdraw_bill_button
+    scripted_button = nesnd_cne_bal_official_unions_button
+    scripted_button = nesnd_cne_bal_martial_law_button
+    scripted_button = nesnd_cne_bal_military_regency_button
+
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = { nesnd_cne_bal_cleanup = yes }
+    }
+
+    weight = 1099
 }
 
 # B-001. Only the final national urbanization receipt admits a new country.

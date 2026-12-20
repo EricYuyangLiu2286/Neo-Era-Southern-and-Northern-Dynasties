@@ -889,9 +889,25 @@ nesnd_cne_pol_decree_patronage = {
     cost = nesnd_cne_pol_cost_regular_value
 
     # 方案 3.5b：点数 ≥ 10 + 价格，且本线集团（红：工会；褐：小市民）不强势时 50，否则 0。
-    # 「本线」要到第②批锁线才有，见第1批交付「未决」；此前恒为 0。
+    # 本线按锁的线，锁线前按红褐条的偏向（nesnd_cne_pol_leans_*）。
     ai_chance = {
         value = 0
+        if = {
+            limit = {
+                var:nesnd_cne_pol_points >= nesnd_cne_pol_ai_spare_regular_value
+                OR = {
+                    AND = {
+                        nesnd_cne_pol_leans_red = yes
+                        ig:ig_trade_unions ?= { is_powerful = no }
+                    }
+                    AND = {
+                        nesnd_cne_pol_leans_brown = yes
+                        ig:ig_petty_bourgeoisie ?= { is_powerful = no }
+                    }
+                }
+            }
+            add = 50
+        }
     }
 
     cooldown = { days = normal_modifier_time }
@@ -931,6 +947,294 @@ nesnd_cne_pol_decree_patronage = {
                     days = normal_modifier_time
                 }
             }
+        }
+    }
+}
+
+# 01 锁定路线（方案 3.6，照远南 nesnd_yn_hear_independence）：两个按钮在主日志上，锁定后另一个由 visible 隐藏。
+nesnd_cne_pol_lock_red = {
+    name = "nesnd_cne_pol_lock_red_name"
+    desc = "nesnd_cne_pol_lock_red_desc"
+
+    visible = {
+        NOT = { var:nesnd_cne_pol_line ?= 2 }
+    }
+
+    possible = {
+        custom_tooltip = {
+            text = nesnd_cne_pol_line_unset_tt
+            NOT = { has_variable = nesnd_cne_pol_line }
+        }
+        nesnd_cne_pol_red_movement = yes
+        OR = {
+            custom_tooltip = {
+                text = nesnd_cne_pol_lock_red_bar_tt
+                je:nesnd_cne_bal_journal ?= {
+                    scripted_bar_progress = { name = nesnd_cne_bal_bar value >= 15 }
+                }
+            }
+            nesnd_cne_pol_two_years = yes
+        }
+    }
+
+    effect = {
+        nesnd_cne_pol_lock = { LINE = 1 }
+    }
+
+    # 方案 3.6：AI 按条的方向锁。
+    ai_chance = {
+        value = 0
+        if = {
+            limit = {
+                je:nesnd_cne_bal_journal ?= {
+                    scripted_bar_progress = { name = nesnd_cne_bal_bar value > 0 }
+                }
+            }
+            add = 100
+        }
+    }
+}
+
+nesnd_cne_pol_lock_brown = {
+    name = "nesnd_cne_pol_lock_brown_name"
+    desc = "nesnd_cne_pol_lock_brown_desc"
+
+    visible = {
+        NOT = { var:nesnd_cne_pol_line ?= 1 }
+    }
+
+    possible = {
+        custom_tooltip = {
+            text = nesnd_cne_pol_line_unset_tt
+            NOT = { has_variable = nesnd_cne_pol_line }
+        }
+        nesnd_cne_pol_brown_movement = yes
+        OR = {
+            custom_tooltip = {
+                text = nesnd_cne_pol_lock_brown_bar_tt
+                je:nesnd_cne_bal_journal ?= {
+                    scripted_bar_progress = { name = nesnd_cne_bal_bar value <= -15 }
+                }
+            }
+            nesnd_cne_pol_two_years = yes
+        }
+    }
+
+    effect = {
+        nesnd_cne_pol_lock = { LINE = 2 }
+    }
+
+    ai_chance = {
+        value = 0
+        if = {
+            limit = {
+                je:nesnd_cne_bal_journal ?= {
+                    scripted_bar_progress = { name = nesnd_cne_bal_bar value < 0 }
+                }
+            }
+            add = 100
+        }
+    }
+}
+
+# 01 红褐条按钮（方案 3.5 表，AI 照 3.5b）。冷却 5 年，原生 cooldown（第十一节第 3 条）。
+# 文官：召开国家咨议大会。推红。
+nesnd_cne_bal_assembly_button = {
+    name = "nesnd_cne_bal_assembly_name"
+    desc = "nesnd_cne_bal_assembly_desc"
+
+    cooldown = { days = normal_modifier_time }
+
+    visible = { always = yes }
+
+    possible = {
+        custom_tooltip = {
+            text = nesnd_cne_bal_not_brown_tt
+            NOT = { var:nesnd_cne_pol_line ?= 2 }
+        }
+        nesnd_cne_pol_can_afford = { COST = flat }
+    }
+
+    effect = {
+        nesnd_cne_bal_push_red = yes
+        add_modifier = { name = nesnd_cne_bal_assembly days = normal_modifier_time }
+        nesnd_cne_pol_pay = { COST = flat }
+    }
+
+    ai_chance = {
+        value = 0
+        if = {
+            limit = { var:nesnd_cne_pol_line ?= 1 }
+            add = 100
+        }
+        else_if = {
+            limit = { nesnd_cne_pol_leans_red = yes }
+            add = 50
+        }
+    }
+}
+
+# 文官：召新共和党人入阁。推褐。
+nesnd_cne_bal_cabinet_button = {
+    name = "nesnd_cne_bal_cabinet_name"
+    desc = "nesnd_cne_bal_cabinet_desc"
+
+    cooldown = { days = normal_modifier_time }
+
+    visible = { always = yes }
+
+    possible = {
+        custom_tooltip = {
+            text = nesnd_cne_bal_not_red_tt
+            NOT = { var:nesnd_cne_pol_line ?= 1 }
+        }
+        nesnd_cne_pol_can_afford = { COST = flat }
+    }
+
+    effect = {
+        nesnd_cne_bal_push_brown = yes
+        add_modifier = { name = nesnd_cne_bal_cabinet days = normal_modifier_time }
+        nesnd_cne_pol_pay = { COST = flat }
+    }
+
+    ai_chance = {
+        value = 0
+        if = {
+            limit = { var:nesnd_cne_pol_line ?= 2 }
+            add = 100
+        }
+        else_if = {
+            limit = { nesnd_cne_pol_leans_brown = yes }
+            add = 50
+        }
+    }
+}
+
+# 劳资：撤回用工法案。推红。
+nesnd_cne_bal_withdraw_bill_button = {
+    name = "nesnd_cne_bal_withdraw_bill_name"
+    desc = "nesnd_cne_bal_withdraw_bill_desc"
+
+    cooldown = { days = normal_modifier_time }
+
+    visible = { always = yes }
+
+    possible = {
+        ig:ig_trade_unions ?= { ig_counts_as_marginal = no }
+    }
+
+    effect = {
+        nesnd_cne_bal_push_red = yes
+        add_modifier = { name = nesnd_cne_bal_withdraw_bill days = normal_modifier_time }
+    }
+
+    ai_chance = {
+        value = 0
+        if = {
+            limit = { var:nesnd_cne_pol_line ?= 1 }
+            add = 100
+        }
+        else_if = {
+            limit = { nesnd_cne_pol_leans_red = yes }
+            add = 50
+        }
+    }
+}
+
+# 劳资：扶持官办工会。推褐。
+nesnd_cne_bal_official_unions_button = {
+    name = "nesnd_cne_bal_official_unions_name"
+    desc = "nesnd_cne_bal_official_unions_desc"
+
+    cooldown = { days = normal_modifier_time }
+
+    visible = { always = yes }
+
+    possible = {
+        ig:ig_petty_bourgeoisie ?= { ig_counts_as_marginal = no }
+    }
+
+    effect = {
+        nesnd_cne_bal_push_brown = yes
+        add_modifier = { name = nesnd_cne_bal_official_unions days = normal_modifier_time }
+    }
+
+    ai_chance = {
+        value = 0
+        if = {
+            limit = { var:nesnd_cne_pol_line ?= 2 }
+            add = 100
+        }
+        else_if = {
+            limit = { nesnd_cne_pol_leans_brown = yes }
+            add = 50
+        }
+    }
+}
+
+# 军队：戒严。推褐。「失败计数 −1」第⑦批接（见第2批交付「未决」）。
+nesnd_cne_bal_martial_law_button = {
+    name = "nesnd_cne_bal_martial_law_name"
+    desc = "nesnd_cne_bal_martial_law_desc"
+
+    cooldown = { days = normal_modifier_time }
+
+    visible = { always = yes }
+
+    possible = {
+        # 「动荡或有起义国」：起义国第⑥批才有，本批只写动荡。
+        custom_tooltip = {
+            text = nesnd_cne_bal_turmoil_tt
+            radical_fraction = { value >= 0.1 }
+        }
+        nesnd_cne_pol_can_afford = { COST = flat }
+    }
+
+    effect = {
+        nesnd_cne_bal_push_brown = yes
+        add_modifier = { name = nesnd_cne_bal_martial_law days = normal_modifier_time }
+        nesnd_cne_pol_pay = { COST = flat }
+    }
+
+    # 方案 3.5b：有起义国或激进派 ≥ 20% 时 30。起义国第⑥批接。
+    ai_chance = {
+        value = 0
+        if = {
+            limit = { radical_fraction = { value >= 0.2 } }
+            add = 30
+        }
+    }
+}
+
+# 军队：军人辅政。推褐；开始累计「军人独揽」（方案 4.1，第⑦批计时扣计数）。
+nesnd_cne_bal_military_regency_button = {
+    name = "nesnd_cne_bal_military_regency_name"
+    desc = "nesnd_cne_bal_military_regency_desc"
+
+    cooldown = { days = normal_modifier_time }
+
+    visible = { always = yes }
+
+    possible = {
+        ig:ig_armed_forces ?= { ig_counts_as_marginal = no }
+    }
+
+    effect = {
+        nesnd_cne_bal_push_brown = yes
+        add_modifier = { name = nesnd_cne_bal_military_regency days = normal_modifier_time }
+        hidden_effect = {
+            if = {
+                limit = { NOT = { has_variable = nesnd_cne_pol_junta_begun } }
+                set_variable = nesnd_cne_pol_junta_begun
+            }
+        }
+    }
+
+    ai_chance = {
+        value = 0
+        if = {
+            limit = { radical_fraction = { value >= 0.2 } }
+            add = 30
         }
     }
 }
