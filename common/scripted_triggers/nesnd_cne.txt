@@ -858,27 +858,6 @@ nesnd_cne_mu_same_ruler = {
     ruler ?= scope:emperor_of_china_scope
 }
 
-# State scope. Trade is between the recipient and this particular state owner.
-nesnd_ac_can_negotiate_state = {
-    owner ?= { is_revolutionary = no num_states >= 2 }
-    is_capital = no
-    is_under_colonization = no
-    OR = {
-        root = { is_adjacent_to_state = prev }
-        AND = { is_coastal = yes root = { has_port_country = yes } }
-    }
-}
-
-# Country scope of the prospective transferred subject, not that of the overlord.
-nesnd_ac_can_negotiate_subject = {
-    overlord ?= { NOT = { this = root } is_revolutionary = no }
-    root = { can_transfer_subject = prev }
-    OR = {
-        root = { is_adjacent_to_country = prev }
-        AND = { has_port_country = yes root = { has_port_country = yes } }
-    }
-}
-
 # B-001. The original country's identity is tested only on admission.
 # 两条入口（02 重做方案第一节）：城市化结果 2，或 01 以法团国家结局收尾（nesnd_cne_pol_corporate_state_end）。
 # 法团国家一支另写身份条件，不用 nesnd_cne_urban_owner。
@@ -935,19 +914,9 @@ nesnd_cne_b_live = {
     is_subject = no
 }
 
-# 第②批重写：原来读三本子日志的收获，子日志已删。
+# 02 有收获（安置事件入口）：本国直接拥有任一总计划区域内的州。
 nesnd_cne_b_has_gain = {
-    always = no
-}
-
-# 第②批重写：原来读三本子日志与失地凭据的在办状态，均已删。
-nesnd_cne_b_busy = {
-    always = no
-}
-
-# 第②批重写：原来读三本子日志的就绪判定，子日志已删。
-nesnd_cne_b_ready = {
-    always = no
+    any_scope_state = { nesnd_cne_b_plan_state = yes }
 }
 
 # B-005. A pending offer is not an answer.
@@ -956,39 +925,87 @@ nesnd_cne_b_can_answer = {
     NOT = { has_variable = nesnd_cne_b_relief }
     nesnd_b_check_play = no
     nesnd_cne_b_has_gain = yes
-    nesnd_cne_b_busy = no
 }
 
-# B-009 to B-011. Reused in the AI check and at execution, including stale clicks.
+# B-009. Reused in the AI check and at execution, including stale clicks.
 nesnd_cne_b_peace = {
     hidden_trigger = { nesnd_cne_b_live = yes nesnd_b_can_proceed = yes }
-    custom_tooltip = { text = nesnd_cne_b_quiet_tt nesnd_cne_b_busy = no }
 }
 
+# 02 唯一结局「跨洲帝国」：三本总计划都已完成（02 重做方案第六节）。
 nesnd_cne_b_can_empire = {
     nesnd_cne_b_peace = yes
-    always = no # 第②批重写：子日志就绪判定
-}
-
-nesnd_cne_b_can_limited = {
-    nesnd_cne_b_peace = yes
-    custom_tooltip = { text = nesnd_cne_b_gain_tt nesnd_cne_b_has_gain = yes }
-    custom_tooltip = { text = nesnd_cne_b_incomplete_tt nesnd_cne_b_ready = no }
-}
-
-nesnd_cne_b_can_failure = {
-    nesnd_cne_b_peace = yes
-    custom_tooltip = { text = nesnd_cne_b_lost_tt nesnd_cne_b_has_gain = no }
-    always = no # 第②批重写：原 nesnd_b_confirmed_loss（失地凭据），已删
+    custom_tooltip = { text = nesnd_cne_b_north_done_tt has_variable = nesnd_cne_b_north_done }
+    custom_tooltip = { text = nesnd_cne_b_west_done_tt has_variable = nesnd_cne_b_west_done }
+    custom_tooltip = { text = nesnd_cne_b_south_done_tt has_variable = nesnd_cne_b_south_done }
 }
 
 nesnd_cne_b_population_met = { total_population_including_subjects_share >= 0.4 }
+# GDP 门槛 50%（02-大陆征服者史-改法.md 奖励表，原 25%）。
 nesnd_cne_b_economy_met = {
-    gdp > { value = global_gdp multiply = 0.25 }
+    gdp > { value = global_gdp multiply = 0.5 }
 }
 
-# B-009 to B-011. Only these three buttons permit explicit player confirmation.
-# Do not put this advisory test into nesnd_cne_b_busy, the gain or loss ledger.
+# 02 三本总计划的区域（02 重做方案第二节，州作用域）。战略区域照原版 kazakhstan_events.3.a 的 region = sr:… 写法；
+# 一律排除「天下一统之大势」的 104 州区（02-天下一统交互检查.md 第六节修法 1），那 20 个重叠州留给天下一统。
+nesnd_cne_b_north_state = {
+    state_region = { nesnd_uni_scope_region = no }
+    OR = {
+        region = sr:region_western_europe
+        region = sr:region_southern_europe
+        region = sr:region_balkans
+        region = sr:region_central_europe
+        region = sr:region_northern_europe
+        region = sr:region_russia
+        region = sr:region_eastern_europe
+        region = sr:region_siberia
+    }
+}
+nesnd_cne_b_west_state = {
+    state_region = { nesnd_uni_scope_region = no }
+    OR = {
+        region = sr:region_near_east
+        region = sr:region_arabia
+        region = sr:region_greater_persia
+        region = sr:region_central_asia
+        region = sr:region_south_india
+        region = sr:region_himalayas
+        region = sr:region_north_india
+        region = sr:region_north_africa
+        region = sr:region_nile_basin
+    }
+}
+nesnd_cne_b_south_state = {
+    state_region = { nesnd_uni_scope_region = no }
+    OR = {
+        region = sr:region_indochina
+        region = sr:region_indonesia
+        region = sr:region_oceania
+    }
+}
+nesnd_cne_b_plan_state = {
+    OR = {
+        nesnd_cne_b_north_state = yes
+        nesnd_cne_b_west_state = yes
+        nesnd_cne_b_south_state = yes
+    }
+}
+
+# 02 最后通牒的对象（国家作用域，root = 发出国；02 重做方案第四节）：不是本国，不是任何国家的附属国（本国附属国也在内），
+# 不是部落国家（不能结外交条约），没有正在答复的通牒；天下一统未宣告时不是《天下一统之大势》的参与者（交互检查修法 2）。
+nesnd_cne_b_target = {
+    NOT = { this = root }
+    is_subject = no
+    NOT = { is_country_type = decentralized }
+    NOT = { has_variable = nesnd_cne_b_ultimatum }
+    trigger_if = {
+        limit = { NOT = { has_global_variable = nesnd_uni_declared } }
+        NOT = { is_involved_in_journal_entry = nesnd_uni_trend }
+    }
+}
+
+# B-009. Only the empire button permits explicit player confirmation.
+# The AI does not conclude while a play may still change the plan regions.
 nesnd_b_can_proceed = {
     trigger_if = {
         limit = { is_ai = yes }
@@ -996,7 +1013,7 @@ nesnd_b_can_proceed = {
     }
 }
 
-# Current target country. Only actual non-treaty-port shares count.
+# Current target country. Only actual non-treaty-port shares in the plan regions count.
 # The opponent's side includes demands held by its partners in the play.
 nesnd_b_play_land_demand = {
     $OPPONENT$ = {
@@ -1007,31 +1024,13 @@ nesnd_b_play_land_demand = {
             play_side_has_war_goal_of_type_against = { type = unification target = prev }
         }
     }
-    save_temporary_scope_as = nesnd_b_play_holder
-    OR = {
-        s:STATE_TRANS_BAIKAL = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_IRKUTSK = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_UPPER_YENISEYSK = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_SURGUT = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_GALICH = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_CHUVASHIA = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_KAZAN = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_BURYATIA = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_KRASNOYARSK = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_TOMSK = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_TOBOLSK = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_URAL = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_PERM = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_VYATKA = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_JETISY = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_SEMIRECHE = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_AKMOLINSK = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_CHELYABINSK = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
-        s:STATE_UFA = { any_scope_state = { owner = scope:nesnd_b_play_holder is_treaty_port = no } }
+    any_scope_state = {
+        is_treaty_port = no
+        nesnd_cne_b_plan_state = yes
     }
 }
 
-# Country. Only committed enemies, never a neutral observer or an existing war.
+# Country. Only plays our country takes part in: committed enemies, never a neutral observer or an existing war.
 # These country predicates cannot tell which state a prewar demand names.
 nesnd_b_check_play = {
     hidden_trigger = {
@@ -1055,265 +1054,6 @@ nesnd_b_check_play = {
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-# B-060 / all theatres. Country. CHECK identifies one side or one actual holder;
-# the target is always the owner of the particular state being examined.
-# Country creation, state cessions and claim/reparation goals are not whole-country awards.
-nesnd_b_title_demand = {
-    OR = {
-        $CHECK$ = { type = annex_country target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = make_protectorate target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = make_dominion target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = make_tributary target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = restore_union target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = make_personal_union target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = make_chartered_company target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = make_crown_land target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = transfer_subject target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = liberate_subject target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = reduce_autonomy target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = wg_nesnd_usm_resubjugate target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = wg_nesnd_usm_resubjugate_puppet target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = wg_nesnd_usm_annex target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = wg_nesnd_cne_suppress_uprising target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = nesnd_sha_annex_yan target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = wg_nesnd_restoration_settlement target = scope:nesnd_b_title_owner }
-        $CHECK$ = { type = wg_nesnd_khanate_annex target = scope:nesnd_b_title_owner }
-    }
-}
-
-# War. Both participants must be present before negating the defending side.
-# X/triggers.log:10314,9776 and R/common/scripted_triggers/nesnd_poland.txt:300-319.
-nesnd_b_title_opposed = {
-    is_war_participant = scope:nesnd_b_title_claimant
-    is_war_participant = $OTHER$
-    trigger_if = {
-        limit = { is_on_defending_side = scope:nesnd_b_title_claimant }
-        NOT = { is_on_defending_side = $OTHER$ }
-    }
-    trigger_else = { is_on_defending_side = $OTHER$ }
-}
-
-# War. The country named by a subject transfer/liberation is the subject.
-# Its current overlord is the stakeholder, not a substitute for the named target.
-nesnd_b_title_war_candidate = {
-    is_holder_of_wargoal_in_war = scope:nesnd_b_title_claimant
-    is_target_of_wargoal_in_war = $TARGET$
-    has_war_goal = $GOAL$
-    nesnd_b_title_opposed = { OTHER = $STAKEHOLDER$ }
-}
-
-# Country H. The exact H -> target goal exists, but the country predicate
-# does not return a war. Count only wars matching all its observable facts.
-# Never filter the candidates on our participation before checking uniqueness.
-nesnd_b_title_bound_war = {
-    war_participant_has_war_goal_of_type_against = { type = $GOAL$ target = $TARGET$ }
-    save_temporary_scope_as = nesnd_b_title_claimant
-    any_scope_war = {
-        count = 1
-        nesnd_b_title_war_candidate = { GOAL = $GOAL$ TARGET = $TARGET$ STAKEHOLDER = $STAKEHOLDER$ }
-    }
-    any_scope_war = {
-        nesnd_b_title_war_candidate = { GOAL = $GOAL$ TARGET = $TARGET$ STAKEHOLDER = $STAKEHOLDER$ }
-        # Only independence/autonomy have the state owner as the claimant.
-        # We can back either side there. Otherwise we must oppose the claimant.
-        trigger_if = {
-            limit = { scope:nesnd_b_title_claimant = scope:nesnd_b_title_owner }
-            is_war_participant = scope:nesnd_b_actor
-        }
-        trigger_else = { nesnd_b_title_opposed = { OTHER = scope:nesnd_b_actor } }
-    }
-}
-
-# Country H, an enemy of the journal holder. Test the identical goal at both
-# country and war scope. No national war count and no global war iteration.
-nesnd_b_title_war_defence = {
-    OR = {
-        nesnd_b_title_bound_war = { GOAL = annex_country TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = make_protectorate TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = make_dominion TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = make_tributary TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = restore_union TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = make_personal_union TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = make_chartered_company TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = make_crown_land TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = reduce_autonomy TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = wg_nesnd_usm_resubjugate TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = wg_nesnd_usm_resubjugate_puppet TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = wg_nesnd_usm_annex TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = wg_nesnd_cne_suppress_uprising TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = nesnd_sha_annex_yan TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = wg_nesnd_restoration_settlement TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        nesnd_b_title_bound_war = { GOAL = wg_nesnd_khanate_annex TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner }
-        AND = {
-            scope:nesnd_b_title_owner = { exists = overlord }
-            OR = {
-                nesnd_b_title_bound_war = { GOAL = transfer_subject TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner.overlord }
-                nesnd_b_title_bound_war = { GOAL = liberate_subject TARGET = scope:nesnd_b_title_owner STAKEHOLDER = scope:nesnd_b_title_owner.overlord }
-            }
-        }
-    }
-}
-
-# State owner H. Its own independence/autonomy goal targets its direct overlord.
-# An outside supporter must actually have joined their fight. The old checks
-# for our own subject remain separate because its target is already our country.
-nesnd_b_title_subject_fight = {
-    is_subject = yes
-    exists = overlord
-    NOT = { is_direct_subject_of = scope:nesnd_b_actor }
-    OR = {
-        AND = {
-            scope:nesnd_b_actor = { is_at_war = yes }
-            OR = {
-                nesnd_b_title_bound_war = { GOAL = independence TARGET = scope:nesnd_b_title_owner.overlord STAKEHOLDER = scope:nesnd_b_title_owner.overlord }
-                nesnd_b_title_bound_war = { GOAL = increase_autonomy TARGET = scope:nesnd_b_title_owner.overlord STAKEHOLDER = scope:nesnd_b_title_owner.overlord }
-            }
-        }
-        AND = {
-            scope:nesnd_b_actor = { is_diplomatic_play_committed_participant = yes }
-            OR = {
-                play_participant_has_war_goal_of_type_against = { type = independence target = scope:nesnd_b_title_owner.overlord }
-                play_participant_has_war_goal_of_type_against = { type = increase_autonomy target = scope:nesnd_b_title_owner.overlord }
-            }
-            is_diplomatic_play_participant_with = scope:nesnd_b_title_owner.overlord
-            is_diplomatic_play_enemy_of = scope:nesnd_b_title_owner.overlord
-            NOT = { has_war_with = scope:nesnd_b_title_owner.overlord }
-            OR = {
-                this = scope:nesnd_b_actor
-                AND = {
-                    is_diplomatic_play_participant_with = scope:nesnd_b_actor
-                    overlord = { is_diplomatic_play_participant_with = scope:nesnd_b_actor }
-                    NOT = { has_war_with = scope:nesnd_b_actor }
-                    overlord = { NOT = { has_war_with = scope:nesnd_b_actor } }
-                    OR = {
-                        AND = {
-                            is_diplomatic_play_ally_of = scope:nesnd_b_actor
-                            overlord = { is_diplomatic_play_enemy_of = scope:nesnd_b_actor }
-                        }
-                        AND = {
-                            is_diplomatic_play_enemy_of = scope:nesnd_b_actor
-                            overlord = { is_diplomatic_play_ally_of = scope:nesnd_b_actor }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-# Country = journal holder. A hostile demand against our own country names us
-# directly. For a demand against our direct subject, its current overlord is
-# the required stakeholder of liberation/transfer, even if the subject is neutral.
-nesnd_b_title_defence = {
-    trigger_if = {
-        limit = { scope:nesnd_b_title_owner = scope:nesnd_b_actor }
-        OR = {
-            any_enemy_in_war = {
-                nesnd_b_title_demand = { CHECK = war_participant_has_war_goal_of_type_against }
-            }
-            any_enemy_in_diplo_play = {
-                is_diplomatic_play_enemy_of = scope:nesnd_b_actor
-                is_diplomatic_play_participant_with = scope:nesnd_b_actor
-                nesnd_b_title_demand = { CHECK = play_participant_has_war_goal_of_type_against }
-            }
-        }
-    }
-    trigger_else = {
-        OR = {
-            AND = {
-                scope:nesnd_b_title_owner = { is_direct_subject_of = scope:nesnd_b_actor }
-                OR = {
-                    any_enemy_in_war = {
-                        OR = {
-                            war_participant_has_war_goal_of_type_against = { type = transfer_subject target = scope:nesnd_b_title_owner }
-                            war_participant_has_war_goal_of_type_against = { type = liberate_subject target = scope:nesnd_b_title_owner }
-                        }
-                    }
-                    any_enemy_in_diplo_play = {
-                        is_diplomatic_play_enemy_of = scope:nesnd_b_actor
-                        is_diplomatic_play_participant_with = scope:nesnd_b_actor
-                        OR = {
-                            play_participant_has_war_goal_of_type_against = { type = transfer_subject target = scope:nesnd_b_title_owner }
-                            play_participant_has_war_goal_of_type_against = { type = liberate_subject target = scope:nesnd_b_title_owner }
-                        }
-                    }
-                }
-            }
-            # A committed ally may be defending the owner before a war exists.
-            # Both iterators also include wars. Match the actual opposing holder,
-            # the named state owner and the side we joined, excluding wartime pairs.
-            hidden_trigger = {
-                is_diplomatic_play_committed_participant = yes
-                any_enemy_in_diplo_play = {
-                    is_diplomatic_play_enemy_of = scope:nesnd_b_actor
-                    is_diplomatic_play_participant_with = scope:nesnd_b_actor
-                    NOT = { has_war_with = scope:nesnd_b_actor }
-                    nesnd_b_title_demand = { CHECK = play_participant_has_war_goal_of_type_against }
-                    save_temporary_scope_as = nesnd_b_title_claimant
-                    scope:nesnd_b_actor = {
-                        any_cobelligerent_in_diplo_play = {
-                            OR = {
-                                this = scope:nesnd_b_title_owner
-                                # Only these two goals name a possibly neutral
-                                # subject while its direct overlord defends it.
-                                AND = {
-                                    scope:nesnd_b_title_owner = { is_direct_subject_of = prev }
-                                    scope:nesnd_b_title_claimant = {
-                                        OR = {
-                                            play_participant_has_war_goal_of_type_against = { type = transfer_subject target = scope:nesnd_b_title_owner }
-                                            play_participant_has_war_goal_of_type_against = { type = liberate_subject target = scope:nesnd_b_title_owner }
-                                        }
-                                    }
-                                }
-                            }
-                            is_diplomatic_play_ally_of = scope:nesnd_b_actor
-                            is_diplomatic_play_participant_with = scope:nesnd_b_actor
-                            is_diplomatic_play_enemy_of = scope:nesnd_b_title_claimant
-                            is_diplomatic_play_participant_with = scope:nesnd_b_title_claimant
-                            NOT = { has_war_with = scope:nesnd_b_title_claimant }
-                        }
-                    }
-                }
-            }
-            hidden_trigger = {
-                any_enemy_in_war = { nesnd_b_title_war_defence = yes }
-            }
-        }
-    }
-}
-
-# State. The proper target of independence / increased autonomy is the overlord:
-# test the subject as holder, never all territory belonging to its overlord.
-nesnd_b_sovereignty_goal = {
-    exists = owner
-    scope:nesnd_b_actor = {
-        OR = { is_at_war = yes is_diplomatic_play_committed_participant = yes }
-    }
-    owner = { save_temporary_scope_as = nesnd_b_title_owner }
-    OR = {
-        AND = {
-            NOT = { owner = scope:nesnd_b_actor }
-            scope:nesnd_b_actor = {
-                OR = {
-                    nesnd_b_title_demand = { CHECK = play_side_has_war_goal_of_type_against }
-                    nesnd_b_title_demand = { CHECK = war_side_has_war_goal_of_type_against }
-                }
-            }
-        }
-        scope:nesnd_b_actor = { nesnd_b_title_defence = yes }
-        hidden_trigger = { owner = { nesnd_b_title_subject_fight = yes } }
-        owner = {
-            is_direct_subject_of = scope:nesnd_b_actor
-            OR = {
-                play_participant_has_war_goal_of_type_against = { type = independence target = scope:nesnd_b_actor }
-                war_participant_has_war_goal_of_type_against = { type = independence target = scope:nesnd_b_actor }
-                play_participant_has_war_goal_of_type_against = { type = increase_autonomy target = scope:nesnd_b_actor }
-                war_participant_has_war_goal_of_type_against = { type = increase_autonomy target = scope:nesnd_b_actor }
             }
         }
     }

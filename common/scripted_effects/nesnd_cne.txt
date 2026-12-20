@@ -1758,13 +1758,36 @@ nesnd_cne_mu_settle_succession = {
 }
 
 # B-005. The offer has no effect until one of its three valid answers.
+# 02 问题 19：AI 不收安置事件（进入时与月检都经这里）。
 nesnd_cne_b_offer = {
     if = {
         limit = {
+            is_ai = no
             NOT = { has_variable = nesnd_cne_b_pending }
             nesnd_cne_b_can_answer = yes
         }
         trigger_event = { id = nesnd_cne_b.1 popup = yes }
+    }
+}
+
+# 02 跨洲帝国的奖励（02-大陆征服者史-改法.md 奖励表，GDP 门槛 50%）。结案时执行，按钮与结局预览里放在 show_as_tooltip 中显示。
+# 国家结局修正都是 100 年、衰减（作者定 100 年；衰减照技能 content-design.md §3「结局要有后果」）。
+nesnd_cne_b_reward = {
+    add_loyalists = { pop_type = soldiers value = 0.25 }
+    if = {
+        limit = { nesnd_cne_b_economy_met = yes }
+        add_modifier = { name = nesnd_cne_b_golden_age years = 100 is_decaying = yes }
+        # 集团部分只在本国领导集团时挂到集团上（照原版 events/iberia_events/ip4_lusosphere_events.txt:277-286）。
+        if = {
+            limit = { is_power_bloc_leader = yes }
+            power_bloc = {
+                add_modifier = { name = nesnd_cne_b_golden_age_pb years = 100 is_decaying = yes }
+            }
+        }
+    }
+    if = {
+        limit = { nesnd_cne_b_population_met = yes }
+        add_modifier = { name = nesnd_cne_b_continental years = 100 is_decaying = yes }
     }
 }
 
@@ -1775,19 +1798,43 @@ nesnd_cne_b_preview_scale = {
         limit = { has_variable = nesnd_cne_b_scale }
         custom_tooltip = nesnd_cne_b_rating_tt
     }
-    else_if = {
-        limit = { nesnd_cne_b_population_met = yes nesnd_cne_b_economy_met = yes }
-        custom_tooltip = nesnd_cne_b_rating_both
+    else = {
+        show_as_tooltip = { nesnd_cne_b_reward = yes }
     }
-    else_if = {
-        limit = { nesnd_cne_b_population_met = yes }
-        custom_tooltip = nesnd_cne_b_rating_pop
+}
+
+# 02 三本总计划的州数（02 重做方案第三节）：父日志进入时与每月各存一次。
+nesnd_cne_b_plan_count = {
+    set_variable = { name = nesnd_cne_b_north_held value = nesnd_cne_b_north_held_value }
+    set_variable = { name = nesnd_cne_b_north_total value = nesnd_cne_b_north_total_value }
+    set_variable = { name = nesnd_cne_b_west_held value = nesnd_cne_b_west_held_value }
+    set_variable = { name = nesnd_cne_b_west_total value = nesnd_cne_b_west_total_value }
+    set_variable = { name = nesnd_cne_b_south_held value = nesnd_cne_b_south_held_value }
+    set_variable = { name = nesnd_cne_b_south_total value = nesnd_cne_b_south_total_value }
+}
+
+# 02「发出最后通牒」（02 重做方案第四节），三本总计划的按钮共用。PLAN = north / west / south，NUM = 1 / 2 / 3（事件按它找回是哪本计划）。
+# 一次发给本计划区域内的全部对象：按钮不能选对象；作者改法原文是「对区内所有小国」；原版对一组国家一次处理的写法见
+# events/soi_events/00_ep1_kazakh_events.txt:659-670（kazakhstan_events.3.a 的 every_country）。
+nesnd_cne_b_send_ultimatum = {
+    custom_tooltip = {
+        text = nesnd_cne_b_zeal_minus_100_tt
+        je:nesnd_cne_b ?= {
+            add_progress = { name = nesnd_cne_b_zeal_bar value = -100 }
+        }
     }
-    else_if = {
-        limit = { nesnd_cne_b_economy_met = yes }
-        custom_tooltip = nesnd_cne_b_rating_gdp
+    custom_tooltip = nesnd_cne_b_ultimatum_sent_tt
+    hidden_effect = {
+        save_scope_as = nesnd_cne_b_sender
+        every_country = {
+            limit = {
+                nesnd_cne_b_target = yes
+                any_scope_state = { nesnd_cne_b_$PLAN$_state = yes }
+            }
+            set_variable = { name = nesnd_cne_b_ultimatum value = $NUM$ }
+            trigger_event = { id = nesnd_cne_b.2 popup = yes }
+        }
     }
-    else = { custom_tooltip = nesnd_cne_b_rating_base }
 }
 
 # B-001. Close only the expedition. Civilian commitments run to their original end.
@@ -1798,10 +1845,20 @@ nesnd_cne_b_cleanup = {
     }
     remove_variable = nesnd_cne_b_pending
     remove_variable = nesnd_cne_b_relief
+    remove_variable = nesnd_cne_b_north_held
+    remove_variable = nesnd_cne_b_north_total
+    remove_variable = nesnd_cne_b_west_held
+    remove_variable = nesnd_cne_b_west_total
+    remove_variable = nesnd_cne_b_south_held
+    remove_variable = nesnd_cne_b_south_total
+    remove_variable = nesnd_cne_b_north_done
+    remove_variable = nesnd_cne_b_west_done
+    remove_variable = nesnd_cne_b_south_done
 }
 
 # All callers recheck current eligibility. Mark closed before any side effect.
 # This also handles initial subordination during the journal's immediate block.
+# RESULT 1 = 跨洲帝国；RESULT 3 = 沦为附属国（隐藏失败，经 on_become_subject 与月检）。
 nesnd_cne_b_finish = {
     if = {
         limit = {
@@ -1824,11 +1881,7 @@ nesnd_cne_b_finish = {
                 set_variable = { name = nesnd_cne_b_scale value = 2 }
             }
             else = { set_variable = { name = nesnd_cne_b_scale value = 0 } }
-            add_loyalists = { pop_type = soldiers value = 0.05 }
-        }
-        else_if = {
-            limit = { var:nesnd_cne_b_result ?= 2 }
-            add_loyalists = { pop_type = soldiers value = 0.02 }
+            nesnd_cne_b_reward = yes
         }
         else = {
             add_radicals = { pop_type = soldiers value = 0.02 }
@@ -2172,6 +2225,8 @@ nesnd_cne_rising_raise = {
             nesnd_cne_rising_raise_armies = { A = nesnd_cne_rising_$TAG$_army }
             # 照 nesnd_sha_yan_rising（static_modifiers/nesnd_sha.txt:153），60 个月递减。
             add_modifier = { name = nesnd_cne_rising_uprising months = 60 is_decaying = yes }
+            # 起事所在的州区也记在起义国身上：起义国日志的文字读它取城市名（建国时从帝国带来的同名变量已被清掉）。
+            set_variable = { name = nesnd_cne_rising_seat value = scope:nesnd_cne_rising_seat.state_region }
             add_journal_entry = { type = nesnd_cne_rising_seize }
         }
         nesnd_cne_rising_start_war = yes
@@ -2658,6 +2713,7 @@ nesnd_cne_rising_victory = {
         remove_variable = nesnd_cne_rising_empire
         remove_variable = nesnd_cne_rising_empire_chi
         remove_variable = nesnd_cne_rising_war_seen
+        remove_variable = nesnd_cne_rising_seat
     }
     nesnd_cne_pol_line_failed = yes
 }

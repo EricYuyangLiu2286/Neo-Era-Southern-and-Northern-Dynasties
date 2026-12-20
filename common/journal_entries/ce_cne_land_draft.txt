@@ -1553,7 +1553,7 @@ nesnd_cne_urban_pressure_journal = {
     weight = 1140
 }
 
-# 01《变革中的国家》主日志「政治斗争」（方案 3.1、3.3）。
+# 01《变革中的国家》主日志「议会斗争」（方案 3.1、3.3）。
 # 由 on_actions/nesnd_cne.txt 的 nesnd_cne_pol_monthly 加入。四个完成结局在第③批，失败结局在第⑦批补。
 nesnd_cne_pol_journal = {
     icon = "gfx/interface/icons/event_icons/event_scales.dds"
@@ -4496,8 +4496,18 @@ nesnd_cne_b = {
     modifiers_while_active = { nesnd_cne_b_mobilization }
 
     scripted_button = nesnd_cne_b_empire
-    scripted_button = nesnd_cne_b_limited
-    scripted_button = nesnd_cne_b_failure
+    # 02「战争热情」（02 重做方案第四节）。
+    scripted_progress_bar = nesnd_cne_b_zeal_bar
+
+    # 三本总计划的州数每月存一次（02 重做方案第三节），子日志的完成条件与界面只读变量。
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = { nesnd_cne_b_open = yes }
+                nesnd_cne_b_plan_count = yes
+            }
+        }
+    }
 
     immediate = {
         if = {
@@ -4508,10 +4518,12 @@ nesnd_cne_b = {
                 nesnd_cne_b_finish = { RESULT = 3 }
             }
             else = {
-                if = {
-                    limit = { is_ai = no }
-                    nesnd_cne_b_offer = yes
-                }
+                # 先存州数，再开三本总计划（02 重做方案第二节：父日志开启时一起开）。
+                nesnd_cne_b_plan_count = yes
+                add_journal_entry = { type = nesnd_cne_b_north }
+                add_journal_entry = { type = nesnd_cne_b_west }
+                add_journal_entry = { type = nesnd_cne_b_south }
+                nesnd_cne_b_offer = yes
             }
         }
     }
@@ -4555,25 +4567,7 @@ nesnd_cne_b = {
         }
         effect = {
             custom_tooltip = nesnd_cne_b_close_tt
-            show_as_tooltip = { add_loyalists = { pop_type = soldiers value = 0.05 } }
             nesnd_cne_b_preview_scale = yes
-        }
-    }
-
-    outcome = {
-        header = nesnd_cne_b_limited_header
-        effect_header = je_standard_on_completion_header
-        color = "gold_positive"
-        conclusion_desc = nesnd_cne_b_limited_conclusion
-        trigger = {
-            custom_tooltip = {
-                text = nesnd_cne_b_limited_condition
-                var:nesnd_cne_b_result ?= 2
-            }
-        }
-        effect = {
-            custom_tooltip = nesnd_cne_b_close_tt
-            show_as_tooltip = { add_loyalists = { pop_type = soldiers value = 0.02 } }
         }
     }
 
@@ -4594,4 +4588,142 @@ nesnd_cne_b = {
         }
     }
     weight = 1100
+}
+
+# 02 子日志【北进总计划】（02 重做方案第二、三节）：父日志开启时由其 immediate 一起加入。
+# 完成：本国与附属国拥有本计划各区（天下一统范围除外）75% 以上的州，读父日志每月存的变量。
+nesnd_cne_b_north = {
+    icon = "gfx/interface/icons/event_icons/event_map.dds"
+    group = je_group_foreign_affairs
+    transferable = no
+    can_revolution_inherit = yes
+    should_be_pinned_by_default_uninvolved_or_context = yes
+
+    scripted_button = nesnd_cne_b_north_ultimatum
+
+    # 父日志结案、失效或本国沦为附属国（父日志 RESULT 3）后随之收起。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { nesnd_cne_b_open = yes } }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_cne_b_plan_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_cne_b_north_goal_tt
+                has_variable = nesnd_cne_b_north_held
+                var:nesnd_cne_b_north_held >= { value = var:nesnd_cne_b_north_total multiply = 0.75 }
+            }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_cne_b_plan_done_tt
+                set_variable = nesnd_cne_b_north_done
+            }
+            # 30 年，衰减（作者 2026-12-20；写法照原版 events/balkans_events/montenegro_events.txt:2032-2035）。
+            add_modifier = {
+                name = nesnd_cne_b_north_hegemony
+                years = 30
+                is_decaying = yes
+            }
+        }
+    }
+    weight = 1101
+}
+
+# 02 子日志【西进总计划】（02 重做方案第二、三节）：父日志开启时由其 immediate 一起加入。
+# 完成：本国与附属国拥有本计划各区（天下一统范围除外）75% 以上的州，读父日志每月存的变量。
+nesnd_cne_b_west = {
+    icon = "gfx/interface/icons/event_icons/event_map.dds"
+    group = je_group_foreign_affairs
+    transferable = no
+    can_revolution_inherit = yes
+    should_be_pinned_by_default_uninvolved_or_context = yes
+
+    scripted_button = nesnd_cne_b_west_ultimatum
+
+    # 父日志结案、失效或本国沦为附属国（父日志 RESULT 3）后随之收起。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { nesnd_cne_b_open = yes } }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_cne_b_plan_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_cne_b_west_goal_tt
+                has_variable = nesnd_cne_b_west_held
+                var:nesnd_cne_b_west_held >= { value = var:nesnd_cne_b_west_total multiply = 0.75 }
+            }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_cne_b_plan_done_tt
+                set_variable = nesnd_cne_b_west_done
+            }
+            # 30 年，衰减（作者 2026-12-20；写法照原版 events/balkans_events/montenegro_events.txt:2032-2035）。
+            add_modifier = {
+                name = nesnd_cne_b_west_hegemony
+                years = 30
+                is_decaying = yes
+            }
+        }
+    }
+    weight = 1102
+}
+
+# 02 子日志【南进总计划】（02 重做方案第二、三节）：父日志开启时由其 immediate 一起加入。
+# 完成：本国与附属国拥有本计划各区（天下一统范围除外）75% 以上的州，读父日志每月存的变量。
+nesnd_cne_b_south = {
+    icon = "gfx/interface/icons/event_icons/event_map.dds"
+    group = je_group_foreign_affairs
+    transferable = no
+    can_revolution_inherit = yes
+    should_be_pinned_by_default_uninvolved_or_context = yes
+
+    scripted_button = nesnd_cne_b_south_ultimatum
+
+    # 父日志结案、失效或本国沦为附属国（父日志 RESULT 3）后随之收起。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { nesnd_cne_b_open = yes } }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_cne_b_plan_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_cne_b_south_goal_tt
+                has_variable = nesnd_cne_b_south_held
+                var:nesnd_cne_b_south_held >= { value = var:nesnd_cne_b_south_total multiply = 0.75 }
+            }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_cne_b_plan_done_tt
+                set_variable = nesnd_cne_b_south_done
+            }
+            # 30 年，衰减（作者 2026-12-20；写法照原版 events/balkans_events/montenegro_events.txt:2032-2035）。
+            add_modifier = {
+                name = nesnd_cne_b_south_hegemony
+                years = 30
+                is_decaying = yes
+            }
+        }
+    }
+    weight = 1103
 }
