@@ -279,7 +279,6 @@ nesnd_cne_accounting_office_je = {
 	should_be_pinned_by_default_uninvolved_or_context = yes
 }
 
-
 # 支线 1：秦齐之争
 ce_cne_war_with_western_qin = {
 	icon = "gfx/interface/icons/event_icons/event_military.dds"
@@ -1476,518 +1475,83 @@ nesnd_cne_urban_pressure_journal = {
     weight = 1140
 }
 
-# AC-001. One national decision, completed by the one route actually chosen.
+# 旧 01 母日志只留空壳：02 的 nesnd_cne_b_original 仍检查它（见第1批交付「未决」）。不再加入任何国家。
 nesnd_cne_ac_journal = {
     icon = "gfx/interface/icons/event_icons/event_newspaper.dds"
     group = je_group_internal_affairs
     transferable = no
-    can_revolution_inherit = yes
+    can_revolution_inherit = no
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { always = yes }
+    }
+}
+
+# 01《变革中的国家》主日志「政治斗争」（方案 3.1、3.3）。
+# 由 on_actions/nesnd_cne.txt 的 nesnd_cne_pol_monthly 加入。完成与失败结局在第③、⑦批补。
+nesnd_cne_pol_journal = {
+    icon = "gfx/interface/icons/event_icons/event_scales.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
     should_be_pinned_by_default_uninvolved_or_context = yes
     activation_description = { always = yes }
-    scripted_button = nesnd_cne_ac_commit_labor
-    scripted_button = nesnd_cne_ac_commit_army
-    scripted_button = nesnd_cne_ac_commit_nation
-    scripted_button = nesnd_cne_ac_commit_crown
-    scripted_button = nesnd_cne_ac_commit_old
 
     immediate = {
+        # 第十一节第 5、8 条：开启时先写基准和「已开启」；全局变量保证全局只开一次。
+        set_variable = nesnd_cne_pol_opened
+        set_global_variable = nesnd_cne_pol_started
+        set_variable = { name = nesnd_cne_pol_points value = 5 }
+        # 方案 3.1：按前置补法团主义科技，已有的跳过。民族主义的前置（国际关系、大众传播及其第一时代前置）先补。
         if = {
-            limit = {
-                NOT = { has_variable = nesnd_cne_ac_entry }
-                nesnd_cne_urban_owner = yes
-                OR = {
-                    var:nesnd_cne_urban_result ?= 1
-                    var:nesnd_cne_urban_result ?= 3
-                }
-            }
-            set_variable = { name = nesnd_cne_ac_entry value = var:nesnd_cne_urban_result }
-            nesnd_cne_ac_first = yes
+            limit = { NOT = { has_technology_researched = tech_bureaucracy } }
+            add_technology_researched = tech_bureaucracy
+        }
+        if = {
+            limit = { NOT = { has_technology_researched = democracy } }
+            add_technology_researched = democracy
+        }
+        if = {
+            limit = { NOT = { has_technology_researched = international_relations } }
+            add_technology_researched = international_relations
+        }
+        if = {
+            limit = { NOT = { has_technology_researched = mass_communication } }
+            add_technology_researched = mass_communication
+        }
+        if = {
+            limit = { NOT = { has_technology_researched = nationalism } }
+            add_technology_researched = nationalism
+        }
+        if = {
+            limit = { NOT = { has_technology_researched = pan-nationalism } }
+            add_technology_researched = pan-nationalism
+        }
+        if = {
+            limit = { NOT = { has_technology_researched = corporatism } }
+            add_technology_researched = corporatism
         }
     }
-    status_desc = {
-        first_valid = {
-            triggered_desc = {
-                trigger = {
-                    OR = {
-                        NOT = { has_variable = nesnd_cne_ac_route }
-                        var:nesnd_cne_ac_route ?= 1
-                    }
-                    nesnd_ac_labor_pending = yes
-                }
-                desc = nesnd_ac_work_civil_status
-            }
-            triggered_desc = { trigger = { var:nesnd_cne_ac_route ?= 1 } desc = nesnd_cne_ac_labor_status }
-            triggered_desc = { trigger = { var:nesnd_cne_ac_route ?= 2 } desc = nesnd_cne_ac_army_status }
-            triggered_desc = { trigger = { var:nesnd_cne_ac_route ?= 3 } desc = nesnd_cne_ac_nation_status }
-            triggered_desc = { trigger = { var:nesnd_cne_ac_route ?= 4 } desc = nesnd_cne_ac_crown_status }
-            triggered_desc = { trigger = { var:nesnd_cne_ac_route ?= 5 } desc = nesnd_cne_ac_old_status }
-            triggered_desc = {
-                trigger = { has_variable = nesnd_cne_ac_choice }
-                desc = nesnd_cne_ac_awaiting_commitment
-            }
-            triggered_desc = { trigger = { var:nesnd_cne_ac_entry ?= 1 } desc = nesnd_cne_ac_a_first }
-            desc = nesnd_cne_ac_c_first
+
+    status_desc = { desc = nesnd_cne_pol_status }
+
+    modifiers_while_active = {
+        nesnd_cne_pol_struggle
+    }
+
+    scaling_modifiers_while_active = {
+        modifier = nesnd_cne_pol_points_modifier
+        value = {
+            value = var:nesnd_cne_pol_points
         }
     }
-    outcome = {
-        flags = { hidden invalid_outcome }
-        conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = {
-            OR = {
-                var:nesnd_cne_ac_result ?= 3
-                AND = {
-                    NOT = { has_variable = nesnd_cne_ac_result }
-                    NOT = { nesnd_cne_ac_holder = yes }
-                }
-            }
-        }
-        effect = {
-            nesnd_cne_ac_finish = { RESULT = 3 }
-            nesnd_cne_ac_cleanup = yes
-        }
-    }
-    outcome = {
-        header = je_standard_completion_header
-        effect_header = je_standard_on_completion_header
-        color = "gold_positive"
-        conclusion_desc = nesnd_cne_ac_completion
-        trigger = {
-            custom_tooltip = {
-                text = nesnd_cne_ac_completion_condition
-                var:nesnd_cne_ac_result ?= 1
-            }
-        }
-        effect = {
-            custom_tooltip = nesnd_cne_ac_completion_effect
-            show_as_tooltip = { nesnd_cne_ac_report = yes }
-            hidden_effect = { nesnd_cne_ac_cleanup = yes }
-        }
-    }
-    outcome = {
-        header = je_standard_failure_header
-        effect_header = je_standard_on_failure_header
-        color = "blue_negative"
-        conclusion_desc = nesnd_cne_ac_failure
-        trigger = {
-            custom_tooltip = {
-                text = nesnd_cne_ac_failure_condition
-                var:nesnd_cne_ac_result ?= 2
-            }
-        }
-        effect = {
-            custom_tooltip = nesnd_cne_ac_failure_effect
-            show_as_tooltip = { nesnd_cne_ac_report = yes }
-            hidden_effect = { nesnd_cne_ac_cleanup = yes }
-        }
-    }
+
+    scripted_button = nesnd_cne_pol_decree_law
+    scripted_button = nesnd_cne_pol_decree_confidence
+    scripted_button = nesnd_cne_pol_decree_patronage
+
     weight = 1100
-}
-
-# AC-020. Activated only by AC-004. No second strike or socialist congress.
-nesnd_ac_work = {
-    icon = "gfx/interface/icons/event_icons/event_protest.dds"
-    group = je_group_socialism
-    transferable = no
-    can_revolution_inherit = yes
-    should_be_pinned_by_default_uninvolved_or_context = yes
-    activation_description = { always = yes }
-    status_desc = {
-        first_valid = {
-            triggered_desc = {
-                trigger = { nesnd_ac_labor_pending = yes }
-                desc = nesnd_ac_work_civil_status
-            }
-            triggered_desc = {
-                trigger = { has_journal_entry = je_strike }
-                desc = nesnd_ac_work_strike_status
-            }
-            triggered_desc = {
-                trigger = { has_variable_list = nesnd_ac_work_states }
-                desc = nesnd_ac_work_local_status
-            }
-            triggered_desc = {
-                trigger = { var:nesnd_ac_work_kind ?= 1 }
-                desc = nesnd_ac_work_reform_tt
-            }
-            desc = nesnd_ac_work_council_tt
-        }
-    }
-    on_monthly_pulse = {
-        effect = {
-            if = {
-                limit = { nesnd_ac_work_live = yes }
-                nesnd_ac_work_sample = yes
-            }
-        }
-    }
-    outcome = {
-        flags = { hidden invalid_outcome }
-        conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = { NOT = { nesnd_ac_work_live = yes } }
-        effect = { nesnd_ac_labor_cleanup = yes }
-    }
-    outcome = {
-        header = je_standard_failure_header
-        effect_header = je_standard_on_failure_header
-        color = "blue_negative"
-        conclusion_desc = nesnd_ac_work_failed_tt
-        trigger = {
-            hidden_trigger = { nesnd_ac_work_live = yes }
-            custom_tooltip = {
-                text = nesnd_ac_no_commune_war_tt
-                nesnd_ac_labor_pending = no
-            }
-            NOT = { nesnd_ac_work_kept = yes }
-        }
-        effect = {
-            custom_tooltip = nesnd_ac_work_failed_tt
-            if = {
-                limit = { var:nesnd_ac_work_kind ?= 2 has_variable = nesnd_ac_commune_closed }
-                custom_tooltip = nesnd_ac_closed_loss_tt
-            }
-            hidden_effect = {
-                if = {
-                    limit = { nesnd_cne_ac_live = yes var:nesnd_cne_ac_route ?= 1 }
-                    nesnd_cne_ac_finish = { RESULT = 2 }
-                }
-            }
-        }
-    }
-    outcome = {
-        header = je_standard_completion_header
-        effect_header = je_standard_on_completion_header
-        color = "gold_positive"
-        conclusion_desc = nesnd_ac_work_done_tt
-        trigger = {
-            hidden_trigger = { nesnd_ac_work_live = yes }
-            nesnd_ac_work_rights = yes
-            nesnd_ac_has_jobs = yes
-            custom_tooltip = {
-                text = nesnd_ac_work_origins_tt
-                NOT = { has_variable_list = nesnd_ac_work_states }
-            }
-            custom_tooltip = {
-                text = nesnd_ac_work_month_tt
-                has_variable = nesnd_ac_work_verified
-                nesnd_ac_labor_pending = no
-            }
-        }
-        effect = {
-            custom_tooltip = nesnd_ac_work_done_tt
-            nesnd_ac_work_summary = yes
-            hidden_effect = {
-                if = {
-                    limit = { nesnd_cne_ac_live = yes var:nesnd_cne_ac_route ?= 1 }
-                    nesnd_cne_ac_finish = { RESULT = 1 }
-                }
-            }
-        }
-        event_outcome_effect_desc = {
-            effect = {
-                custom_tooltip = nesnd_ac_work_done_tt
-                if = {
-                    limit = { has_variable_list = nesnd_ac_work_states }
-                    every_in_list = {
-                        variable = nesnd_ac_work_states
-                        save_scope_as = nesnd_ac_missing_region
-                        custom_tooltip = nesnd_ac_missing_region_tt
-                    }
-                }
-                nesnd_ac_labor_report = yes
-                custom_tooltip = nesnd_ac_work_abroad_tt
-                nesnd_ac_work_summary = yes
-            }
-        }
-    }
-}
-
-# AC-040. Started by the mother journal after the first decision.
-nesnd_ac_army = {
-    icon = "gfx/interface/icons/event_icons/event_military.dds"
-    group = je_group_nesnd_society_people
-    transferable = no
-    can_revolution_inherit = yes
-    activation_description = { always = yes }
-
-    scripted_button = nesnd_ac_army_local_button
-    scripted_button = nesnd_ac_army_outside_button
-    scripted_button = nesnd_ac_army_rotate_button
-    scripted_button = nesnd_ac_army_insist_button
-    scripted_button = nesnd_ac_army_release_button
-    scripted_button = nesnd_ac_army_end_button
-
-    status_desc = {
-        first_valid = {
-            triggered_desc = { trigger = { nesnd_ac_army_pending = yes nesnd_ac_army_mandate = yes has_variable = nesnd_ac_army_refusal } desc = nesnd_ac_army_status_refusal }
-            triggered_desc = { trigger = { nesnd_ac_army_pending = yes nesnd_ac_army_mandate = yes } desc = nesnd_ac_army_status_command }
-            triggered_desc = { trigger = { nesnd_ac_army_pending = yes nesnd_ac_army_available = yes } desc = nesnd_ac_army_status_available }
-            triggered_desc = { trigger = { nesnd_ac_army_pending = yes has_variable = nesnd_ac_army_dispatched } desc = nesnd_ac_army_status_dispatched }
-            triggered_desc = { trigger = { nesnd_ac_army_pending = yes } desc = nesnd_ac_army_status_pre }
-            triggered_desc = { trigger = { has_variable = nesnd_ac_army_places_NHB exists = var:nesnd_ac_army_parties_NHB NOT = { nesnd_ac_army_agreement = { TAG = NHB } } } desc = nesnd_ac_army_status_missing_NHB }
-            triggered_desc = { trigger = { has_variable = nesnd_ac_army_places_NSD exists = var:nesnd_ac_army_parties_NSD NOT = { nesnd_ac_army_agreement = { TAG = NSD } } } desc = nesnd_ac_army_status_missing_NSD }
-            triggered_desc = { trigger = { has_variable = nesnd_ac_army_places_NSX exists = var:nesnd_ac_army_parties_NSX NOT = { nesnd_ac_army_agreement = { TAG = NSX } } } desc = nesnd_ac_army_status_missing_NSX }
-            triggered_desc = { trigger = { has_variable = nesnd_ac_army_postwar has_variable = nesnd_ac_army_places_NHB exists = var:nesnd_ac_army_parties_NHB NOT = { nesnd_ac_army_home = { TAG = NHB } } } desc = nesnd_ac_army_status_home_NHB }
-            triggered_desc = { trigger = { has_variable = nesnd_ac_army_postwar has_variable = nesnd_ac_army_places_NSD exists = var:nesnd_ac_army_parties_NSD NOT = { nesnd_ac_army_home = { TAG = NSD } } } desc = nesnd_ac_army_status_home_NSD }
-            triggered_desc = { trigger = { has_variable = nesnd_ac_army_postwar has_variable = nesnd_ac_army_places_NSX exists = var:nesnd_ac_army_parties_NSX NOT = { nesnd_ac_army_home = { TAG = NSX } } } desc = nesnd_ac_army_status_home_NSX }
-            triggered_desc = { trigger = { has_variable = nesnd_ac_army_duty NOT = { has_variable = nesnd_ac_army_served_center } } desc = nesnd_ac_army_status_center }
-            triggered_desc = { trigger = { has_variable = nesnd_ac_army_duty has_variable = nesnd_ac_army_places_NHB exists = var:nesnd_ac_army_parties_NHB NOT = { has_variable = nesnd_ac_army_served_NHB } } desc = nesnd_ac_army_status_send_NHB }
-            triggered_desc = { trigger = { has_variable = nesnd_ac_army_duty has_variable = nesnd_ac_army_places_NSD exists = var:nesnd_ac_army_parties_NSD NOT = { has_variable = nesnd_ac_army_served_NSD } } desc = nesnd_ac_army_status_send_NSD }
-            triggered_desc = { trigger = { has_variable = nesnd_ac_army_duty has_variable = nesnd_ac_army_places_NSX exists = var:nesnd_ac_army_parties_NSX NOT = { has_variable = nesnd_ac_army_served_NSX } } desc = nesnd_ac_army_status_send_NSX }
-            triggered_desc = { trigger = { is_at_war = yes } desc = nesnd_ac_army_status_stop }
-            triggered_desc = { desc = nesnd_ac_army_status_review }
-        }
-    }
-    on_monthly_pulse = { effect = { nesnd_ac_army_preparation = yes } }
-    on_weekly_pulse = {
-        effect = {
-            if = { limit = { nesnd_ac_army_pending = yes } nesnd_ac_army_recheck_order = yes }
-            else = { nesnd_ac_army_review = yes }
-        }
-    }
-    # Never let mother cleanup erase a recorded outcome, regardless of JE tick order.
-    outcome = {
-        flags = { hidden invalid_outcome }
-        conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = {
-            NOT = {
-                AND = {
-                    var:nesnd_cne_ac_route ?= 2
-                    OR = { var:nesnd_cne_ac_result ?= 1 var:nesnd_cne_ac_result ?= 2 }
-                }
-            }
-            NOR = { nesnd_ac_army_pending = yes nesnd_ac_army_committed = yes }
-        }
-        effect = { nesnd_ac_army_cleanup = yes }
-    }
-    outcome = {
-        header = je_standard_completion_header
-        effect_header = je_standard_on_completion_header
-        color = "gold_positive"
-        conclusion_desc = nesnd_ac_army_win_desc
-        trigger = {
-            custom_tooltip = {
-                text = nesnd_ac_army_win_condition
-                var:nesnd_cne_ac_route ?= 2
-                var:nesnd_cne_ac_result ?= 1
-            }
-        }
-        event_outcome_effect_desc = {
-            header = nesnd_ac_army_roster_header
-            effect = { nesnd_ac_army_show_roster = yes }
-        }
-        event_outcome_effect_desc = {
-            header = nesnd_ac_army_district_header
-            effect = { nesnd_ac_army_show_districts = yes }
-        }
-        effect = {
-            custom_tooltip = nesnd_ac_army_win_effect
-            hidden_effect = { nesnd_ac_army_cleanup = yes }
-        }
-    }
-    outcome = {
-        header = je_standard_failure_header
-        effect_header = je_standard_on_failure_header
-        color = "blue_negative"
-        conclusion_desc = nesnd_ac_army_loss_desc
-        trigger = {
-            custom_tooltip = {
-                text = nesnd_ac_army_loss_condition
-                var:nesnd_cne_ac_route ?= 2
-                var:nesnd_cne_ac_result ?= 2
-            }
-        }
-        effect = {
-            custom_tooltip = nesnd_ac_army_loss_effect
-            hidden_effect = { nesnd_ac_army_cleanup = yes }
-        }
-    }
-}
-
-# AC-060. The review stays open to diplomacy until the player closes it.
-nesnd_ac_nation = {
-    icon = "gfx/interface/icons/event_icons/event_industry.dds"
-    group = je_group_internal_affairs
-    can_revolution_inherit = yes
-    transferable = no
-    activation_description = { always = yes }
-    scripted_button = nesnd_ac_claim_pick
-    scripted_button = nesnd_ac_claim_out
-    scripted_button = nesnd_ac_claim_cancel
-    scripted_button = nesnd_ac_close_nation
-    status_desc = {
-        first_valid = {
-            triggered_desc = { trigger = { nesnd_ac_jobs_case = yes } desc = nesnd_ac_display_jobs_pending }
-            triggered_desc = { trigger = { has_law = law_type:law_single_party_state } desc = nesnd_ac_display_single_active }
-            triggered_desc = { trigger = { nesnd_ac_party_ready = yes } desc = nesnd_ac_display_single_ready }
-            desc = nesnd_ac_display_single_blocked
-        }
-    }
-    map_color = {
-        if = {
-            limit = { owner ?= { has_journal_entry = nesnd_ac_nation } nesnd_ac_resident_state = yes }
-            if = {
-                limit = { nesnd_ac_resident_test = yes }
-                value = "reconstruction_completed_green"
-            }
-            else = { value = "reconstruction_not_completed_red" }
-        }
-    }
-    map_tooltip = {
-        if = {
-            limit = { owner ?= { has_journal_entry = nesnd_ac_nation } nesnd_ac_resident_state = yes }
-            if = { limit = { is_incorporated = yes } custom_tooltip_no_bullet = nesnd_ac_map_incorporated }
-            else = { custom_tooltip_no_bullet = nesnd_ac_map_incomplete }
-            if = {
-                limit = { any_scope_building = { nesnd_ac_manufacturing = yes } }
-                custom_tooltip_no_bullet = nesnd_ac_map_staff
-            }
-            else = { custom_tooltip_no_bullet = nesnd_ac_map_no_factory }
-            custom_tooltip_no_bullet = nesnd_ac_map_unrest
-            if = {
-                limit = { any_scope_pop = { pop_has_primary_culture = no pop_acceptance < acceptance_status_2 } }
-                custom_tooltip_no_bullet = nesnd_ac_map_accept_1
-            }
-            else_if = {
-                limit = { any_scope_pop = { pop_has_primary_culture = no pop_acceptance < acceptance_status_3 } }
-                custom_tooltip_no_bullet = nesnd_ac_map_accept_2
-            }
-            else_if = {
-                limit = { any_scope_pop = { pop_has_primary_culture = no pop_acceptance < acceptance_status_4 } }
-                custom_tooltip_no_bullet = nesnd_ac_map_accept_3
-            }
-            else_if = {
-                limit = { any_scope_pop = { pop_has_primary_culture = no pop_acceptance < acceptance_status_5 } }
-                custom_tooltip_no_bullet = nesnd_ac_map_accept_4
-            }
-            else_if = {
-                limit = { any_scope_pop = { pop_has_primary_culture = no } }
-                custom_tooltip_no_bullet = nesnd_ac_map_accept_5
-            }
-            else = { custom_tooltip_no_bullet = nesnd_ac_map_no_minority }
-        }
-    }
-    on_monthly_pulse = {
-        effect = {
-            if = {
-                limit = { nesnd_ac_nation_live = yes }
-                nesnd_ac_residents_refresh = yes
-                if = {
-                    limit = { is_ai = yes nesnd_ac_nation_ready = yes }
-                    nesnd_cne_ac_finish = { RESULT = 1 }
-                }
-                else = { nesnd_ac_jobs_docket = yes }
-            }
-        }
-    }
-    outcome = {
-        flags = { hidden invalid_outcome }
-        conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = {
-            OR = {
-                NOT = { nesnd_cne_ac_live = yes }
-                NOT = { var:nesnd_cne_ac_route ?= 3 }
-            }
-        }
-    }
-    outcome = {
-        header = je_standard_failure_header
-        effect_header = je_standard_on_failure_header
-        color = "blue_negative"
-        conclusion_desc = nesnd_ac_review_failed_tt
-        trigger = {
-            hidden_trigger = { nesnd_cne_ac_live = yes var:nesnd_cne_ac_route ?= 3 }
-            nesnd_ac_nation_lost = yes
-        }
-        effect = {
-            custom_tooltip = nesnd_ac_review_failed_tt
-            hidden_effect = { nesnd_ac_review_government = yes }
-        }
-    }
-    weight = 1050
-}
-
-# AC-061. The review stays open to diplomacy until the player closes it.
-nesnd_ac_crown = {
-    icon = "gfx/interface/icons/event_icons/event_industry.dds"
-    group = je_group_internal_affairs
-    can_revolution_inherit = yes
-    transferable = no
-    activation_description = { always = yes }
-    scripted_button = nesnd_ac_claim_pick
-    scripted_button = nesnd_ac_claim_out
-    scripted_button = nesnd_ac_claim_cancel
-    scripted_button = nesnd_ac_close_crown
-    status_desc = {
-        first_valid = {
-            triggered_desc = {
-                trigger = { NOT = { any_scope_building = { nesnd_ac_manufacturing = yes } } }
-                desc = nesnd_ac_display_need_factory
-            }
-            triggered_desc = { trigger = { NOT = { var:nesnd_cne_ac_heard ?= 1 } } desc = nesnd_ac_display_hearing }
-            triggered_desc = { trigger = { nesnd_ac_procurement_case = yes } desc = nesnd_ac_display_procurement }
-            triggered_desc = {
-                trigger = { NOT = { var:nesnd_cne_ac_purchase ?= 1 } NOT = { nesnd_ac_farm_employment = yes } }
-                desc = nesnd_ac_display_no_purchase
-            }
-            desc = nesnd_ac_display_court_count
-        }
-    }
-    map_color = {
-        if = {
-            limit = { owner ?= { has_journal_entry = nesnd_ac_crown } any_scope_building = { nesnd_ac_manufacturing = yes } }
-            if = {
-                limit = { nesnd_ac_working_state = yes }
-                value = "reconstruction_completed_green"
-            }
-            else = { value = "reconstruction_not_completed_red" }
-        }
-    }
-    map_tooltip = {
-        if = {
-            limit = { owner ?= { has_journal_entry = nesnd_ac_crown } any_scope_building = { nesnd_ac_manufacturing = yes } }
-            if = { limit = { is_incorporated = yes } custom_tooltip_no_bullet = nesnd_ac_map_incorporated }
-            else = { custom_tooltip_no_bullet = nesnd_ac_map_incomplete }
-            custom_tooltip_no_bullet = nesnd_ac_map_staff
-        }
-    }
-    on_monthly_pulse = {
-        effect = {
-            if = {
-                limit = { nesnd_ac_crown_live = yes }
-                nesnd_ac_industry_refresh = yes
-                if = {
-                    limit = { is_ai = yes nesnd_ac_crown_ready = yes }
-                    nesnd_cne_ac_finish = { RESULT = 1 }
-                }
-                else = { nesnd_ac_court_docket = yes }
-            }
-        }
-    }
-    outcome = {
-        flags = { hidden invalid_outcome }
-        conclusion_desc = je_standard_failure_conclusion_desc
-        trigger = {
-            OR = {
-                NOT = { nesnd_cne_ac_live = yes }
-                NOT = { var:nesnd_cne_ac_route ?= 4 }
-            }
-        }
-    }
-    outcome = {
-        header = je_standard_failure_header
-        effect_header = je_standard_on_failure_header
-        color = "blue_negative"
-        conclusion_desc = nesnd_ac_review_failed_tt
-        trigger = {
-            hidden_trigger = { nesnd_cne_ac_live = yes var:nesnd_cne_ac_route ?= 4 }
-            NOT = { nesnd_cne_ac_can_crown = yes }
-        }
-        effect = {
-            custom_tooltip = nesnd_ac_review_failed_tt
-            hidden_effect = { nesnd_ac_review_government = yes }
-        }
-    }
-    weight = 1050
 }
 
 # B-001. Only the final national urbanization receipt admits a new country.
