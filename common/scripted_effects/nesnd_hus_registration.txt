@@ -78,15 +78,6 @@ nesnd_hus_record_legacy_clock = {
 nesnd_hus_migrate_hierarchy = {
     if = { limit = { nesnd_hus_original_country = yes NOT = { has_variable = nesnd_hus_hierarchy_version } }
         set_variable = nesnd_hus_hierarchy_mutating
-        # Establish the route before replacing the legacy active citizenship law.
-        if = { limit = { has_law = law_type:law_nesnd_hus_registry_manchu }
-            if = { limit = { nesnd_hus_native_route = yes } set_variable = nesnd_hus_migration_conflict }
-            else = { set_variable = { name = nesnd_hus_registration_choice value = 1 } set_variable = nesnd_hus_registration_done }
-        }
-        if = { limit = { has_law = law_type:law_nesnd_hus_registry_native }
-            if = { limit = { nesnd_hus_manchu_route = yes } set_variable = nesnd_hus_migration_conflict }
-            else = { set_variable = { name = nesnd_hus_registration_choice value = 2 } set_variable = nesnd_hus_registration_done }
-        }
         if = { limit = { has_variable = nesnd_hus_registration_done NOT = { nesnd_hus_valid_registration_choice = yes } }
             if = { limit = { OR = { has_variable = nesnd_hus_manchu_exodus_pending has_variable = nesnd_hus_manchu_exodus_done } }
                 set_variable = { name = nesnd_hus_registration_choice value = 2 }
@@ -98,18 +89,13 @@ nesnd_hus_migrate_hierarchy = {
             AND = { nesnd_hus_manchu_route = yes OR = { has_variable = nesnd_hus_manchu_exodus_pending has_variable = nesnd_hus_manchu_exodus_done } }
         } } set_variable = nesnd_hus_migration_conflict }
         if = { limit = { NOT = { exists = var:nesnd_hus_frozen_citizenship_type } }
-            if = { limit = { nesnd_hus_has_legacy_law = yes }
-                set_variable = { name = nesnd_hus_frozen_citizenship_type value = law_type:law_cultural_exclusion }
+            clear_saved_scope = nesnd_hus_current_citizenship
+            active_law:lawgroup_citizenship ?= { save_scope_as = nesnd_hus_current_citizenship }
+            if = { limit = { exists = scope:nesnd_hus_current_citizenship }
+                set_variable = { name = nesnd_hus_frozen_citizenship_type value = scope:nesnd_hus_current_citizenship.type }
             }
-            else = {
-                clear_saved_scope = nesnd_hus_current_citizenship
-                active_law:lawgroup_citizenship ?= { save_scope_as = nesnd_hus_current_citizenship }
-                if = { limit = { exists = scope:nesnd_hus_current_citizenship }
-                    set_variable = { name = nesnd_hus_frozen_citizenship_type value = scope:nesnd_hus_current_citizenship.type }
-                }
-                else = { set_variable = { name = nesnd_hus_frozen_citizenship_type value = law_type:law_cultural_exclusion } }
-                clear_saved_scope = nesnd_hus_current_citizenship
-            }
+            else = { set_variable = { name = nesnd_hus_frozen_citizenship_type value = law_type:law_cultural_exclusion } }
+            clear_saved_scope = nesnd_hus_current_citizenship
         }
         set_variable = { name = nesnd_hus_hierarchy_version value = 2 }
         set_variable = nesnd_hus_hierarchy_active
@@ -140,7 +126,6 @@ nesnd_hus_suspend_revolution_hierarchy = {
         # A temporary revolutionary tag must never be classified as a permanent exit.
         remove_variable = nesnd_hus_hierarchy_retired
         nesnd_hus_uninstall_hierarchy = yes
-        if = { limit = { nesnd_hus_has_legacy_law = yes exists = var:nesnd_hus_frozen_citizenship_type } activate_law = var:nesnd_hus_frozen_citizenship_type }
         remove_variable = nesnd_hus_hierarchy_mutating
         recalculate_pop_ig_support = yes
     }
@@ -183,10 +168,6 @@ nesnd_hus_end_registration = {
     }
     remove_variable = nesnd_hus_hierarchy_active
     nesnd_hus_uninstall_hierarchy = yes
-    if = { limit = { nesnd_hus_has_legacy_law = yes }
-        if = { limit = { hidden_trigger = { exists = var:nesnd_hus_frozen_citizenship_type } } activate_law = var:nesnd_hus_frozen_citizenship_type }
-        else = { activate_law = law_type:law_cultural_exclusion }
-    }
     remove_variable = nesnd_hus_registration_wait
     remove_variable = nesnd_hus_frozen_citizenship_type
     remove_variable = nesnd_hus_registration_clock_source
@@ -300,7 +281,7 @@ nesnd_hus_capture_revolution = {
 nesnd_hus_reconcile_hierarchy = {
     if = { limit = { is_country_alive = yes NOT = { has_variable = nesnd_hus_hierarchy_mutating } }
         if = { limit = { OR = { c:NKH ?= this was_formed_from = NKH } }
-            if = { limit = { OR = { has_variable = nesnd_hus_hierarchy_active has_social_hierarchy = nesnd_hus_social_hierarchy nesnd_hus_has_hierarchy_law = yes nesnd_hus_has_legacy_law = yes nesnd_hus_has_tier_modifier = yes has_variable = nesnd_hus_revolution_continuation } }
+            if = { limit = { OR = { has_variable = nesnd_hus_hierarchy_active has_social_hierarchy = nesnd_hus_social_hierarchy nesnd_hus_has_hierarchy_law = yes nesnd_hus_has_tier_modifier = yes has_variable = nesnd_hus_revolution_continuation } }
                 nesnd_hus_clear_hierarchy = yes
             }
         }
@@ -339,7 +320,7 @@ nesnd_hus_reconcile_hierarchy = {
                     nesnd_hus_suspend_revolution_hierarchy = yes
                 }
             }
-            else_if = { limit = { OR = { has_variable = nesnd_hus_hierarchy_active has_social_hierarchy = nesnd_hus_social_hierarchy nesnd_hus_has_hierarchy_law = yes nesnd_hus_has_legacy_law = yes nesnd_hus_has_tier_modifier = yes has_variable = nesnd_hus_revolution_continuation } }
+            else_if = { limit = { OR = { has_variable = nesnd_hus_hierarchy_active has_social_hierarchy = nesnd_hus_social_hierarchy nesnd_hus_has_hierarchy_law = yes nesnd_hus_has_tier_modifier = yes has_variable = nesnd_hus_revolution_continuation } }
                 nesnd_hus_clear_hierarchy = yes
             }
         }
