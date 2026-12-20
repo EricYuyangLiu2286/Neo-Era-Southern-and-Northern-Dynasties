@@ -800,10 +800,18 @@ nesnd_cne_pol_decree_law = {
     icon = "gfx/interface/illustrations/journal/je_group_illu_internal_affairs.dds"
     cost = nesnd_cne_pol_cost_large_value
 
-    # 方案 3.5b：点数 ≥ 10 + 价格，且正在推本线路线议程里的法律时 100，其余 0。
-    # 路线议程与 nesnd_cne_ai_wants_law 在第③批建，见第1批交付「未决」；此前恒为 0。
+    # 方案 3.5b（照原版 je_tsarpoints_button_1）：点数 ≥ 10 + 价格，且正在推开着的路线议程里的法律时 100，其余 0。
     ai_chance = {
         value = 0
+        if = {
+            limit = {
+                var:nesnd_cne_pol_points >= nesnd_cne_pol_ai_spare_large_value
+                enacting_any_law = yes
+                currently_enacting_law = { save_temporary_scope_as = law }
+                nesnd_cne_ai_wants_law = yes
+            }
+            add = 100
+        }
     }
 
     cooldown = { days = short_modifier_time }
@@ -1236,5 +1244,815 @@ nesnd_cne_bal_military_regency_button = {
             limit = { radical_fraction = { value >= 0.2 } }
             add = 30
         }
+    }
+}
+
+# 01 选第二本路线议程（方案 3.4）：第一本完成后，在主日志上二选一；选定后两个按钮都由 visible 隐藏。
+# AI（方案 3.5b 思路）：底数 10，第二本议程里的法律已实行一部 +20。
+nesnd_cne_pol_branch_socdem = {
+    name = "nesnd_cne_pol_branch_socdem_name"
+    desc = "nesnd_cne_pol_branch_socdem_desc"
+
+    visible = {
+        has_variable = nesnd_cne_ag_r1_complete
+        NOT = { has_variable = nesnd_cne_pol_branch }
+    }
+
+    possible = {
+        # 方案 3.4：改良派胜的世界只能选苏维埃式。
+        custom_tooltip = {
+            text = nesnd_cne_pol_not_reformist_tt
+            had_reformist_socialism_victory = no
+        }
+    }
+
+    effect = {
+        nesnd_cne_pol_pick_branch = { BRANCH = 1 CODE = rs }
+    }
+
+    ai_chance = {
+        value = 10
+        if = { limit = { has_law_or_variant = law_type:law_labour_suffrage } add = 20 }
+        if = { limit = { has_law_or_variant = law_type:law_cooperative_ownership } add = 20 }
+        if = { limit = { has_law_or_variant = law_type:law_council_republic } add = 20 }
+        if = { limit = { has_law_or_variant = law_type:law_graduated_taxation } add = 20 }
+    }
+}
+
+nesnd_cne_pol_branch_soviet = {
+    name = "nesnd_cne_pol_branch_soviet_name"
+    desc = "nesnd_cne_pol_branch_soviet_desc"
+
+    visible = {
+        has_variable = nesnd_cne_ag_r1_complete
+        NOT = { has_variable = nesnd_cne_pol_branch }
+    }
+
+    effect = {
+        nesnd_cne_pol_pick_branch = { BRANCH = 2 CODE = rv }
+    }
+
+    ai_chance = {
+        value = 10
+        if = { limit = { has_law_or_variant = law_type:law_single_party_state } add = 20 }
+        if = { limit = { has_law_or_variant = law_type:law_command_economy } add = 20 }
+        if = { limit = { has_law_or_variant = law_type:law_council_republic } add = 20 }
+        if = { limit = { has_law_or_variant = law_type:law_revolutionary_guard } add = 20 }
+    }
+}
+
+nesnd_cne_pol_branch_social_monarchy = {
+    name = "nesnd_cne_pol_branch_social_monarchy_name"
+    desc = "nesnd_cne_pol_branch_social_monarchy_desc"
+
+    visible = {
+        has_variable = nesnd_cne_ag_b1_complete
+        NOT = { has_variable = nesnd_cne_pol_branch }
+    }
+
+    effect = {
+        nesnd_cne_pol_pick_branch = { BRANCH = 3 CODE = bm }
+    }
+
+    ai_chance = {
+        value = 10
+        if = { limit = { has_law_or_variant = law_type:law_social_monarchy } add = 20 }
+        if = { limit = { has_law_or_variant = law_type:law_wage_subsidies } add = 20 }
+        if = { limit = { has_law_or_variant = law_type:law_regulatory_bodies } add = 20 }
+        if = { limit = { c:CHI ?= this } add = 20 }
+    }
+}
+
+nesnd_cne_pol_branch_corporate_state = {
+    name = "nesnd_cne_pol_branch_corporate_state_name"
+    desc = "nesnd_cne_pol_branch_corporate_state_desc"
+
+    visible = {
+        has_variable = nesnd_cne_ag_b1_complete
+        NOT = { has_variable = nesnd_cne_pol_branch }
+    }
+
+    effect = {
+        nesnd_cne_pol_pick_branch = { BRANCH = 4 CODE = bc }
+    }
+
+    ai_chance = {
+        value = 10
+        if = { limit = { has_law_or_variant = law_type:law_corporate_state } add = 20 }
+        if = { limit = { has_law_or_variant = law_type:law_single_party_state } add = 20 }
+        if = { limit = { has_law_or_variant = law_type:law_ethnostate } add = 20 }
+        if = { limit = { has_law_or_variant = law_type:law_outlawed_dissent } add = 20 }
+    }
+}
+
+# 01 路线议程的议程项（方案 3.4，照原版 je_tp_great_reform_*_button）：法律或政治事实成立时自动完成。
+nesnd_cne_ag_r1_1 = {
+    name = "nesnd_cne_ag_r1_1_name"
+    desc = "nesnd_cne_ag_r1_1_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    visible = {
+        had_reformist_socialism_victory = no
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_r1_1_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_r1_1_done }
+        }
+        has_factory_councils_law_or_amendment = yes
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = r1 N = 1 }
+        nesnd_cne_bal_push_red = yes
+        add_modifier = { name = nesnd_cne_law_r_councils }
+        add_modifier = { name = nesnd_cne_law_r_militia }
+        nesnd_cne_ag_step_red = yes
+    }
+}
+
+nesnd_cne_ag_r1_1g = {
+    name = "nesnd_cne_ag_r1_1g_name"
+    desc = "nesnd_cne_ag_r1_1g_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    visible = {
+        had_reformist_socialism_victory = yes
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_r1_1_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_r1_1_done }
+        }
+        has_law_or_variant = law_type:law_graduated_taxation
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = r1 N = 1 }
+        nesnd_cne_bal_push_red = yes
+        nesnd_cne_ag_step_red = yes
+    }
+}
+
+nesnd_cne_ag_r1_2 = {
+    name = "nesnd_cne_ag_r1_2_name"
+    desc = "nesnd_cne_ag_r1_2_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_r1_2_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_r1_2_done }
+        }
+        ig:ig_trade_unions ?= { is_strongest_ig_in_government = yes }
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = r1 N = 2 }
+        nesnd_cne_bal_push_red = yes
+        nesnd_cne_ag_step_red = yes
+    }
+}
+
+nesnd_cne_ag_r1_3 = {
+    name = "nesnd_cne_ag_r1_3_name"
+    desc = "nesnd_cne_ag_r1_3_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_r1_3_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_r1_3_done }
+        }
+        has_law_or_variant = law_type:law_right_to_associate
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = r1 N = 3 }
+        nesnd_cne_bal_push_red = yes
+        nesnd_cne_ag_step_red = yes
+        nesnd_cne_ag_tech = { TECH = human_rights }
+    }
+}
+
+nesnd_cne_ag_r1_4 = {
+    name = "nesnd_cne_ag_r1_4_name"
+    desc = "nesnd_cne_ag_r1_4_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_r1_4_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_r1_4_done }
+        }
+        OR = { has_law_or_variant = law_type:law_old_age_pension has_law_or_variant = law_type:law_worker_protections }
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = r1 N = 4 }
+        nesnd_cne_bal_push_red = yes
+        nesnd_cne_ag_step_red = yes
+    }
+}
+
+nesnd_cne_ag_rs_1 = {
+    name = "nesnd_cne_ag_rs_1_name"
+    desc = "nesnd_cne_ag_rs_1_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_rs_1_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_rs_1_done }
+        }
+        has_law_or_variant = law_type:law_labour_suffrage
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = rs N = 1 }
+        nesnd_cne_bal_push_red = yes
+        add_modifier = { name = nesnd_cne_law_r_suffrage }
+        nesnd_cne_ag_step_red = yes
+    }
+}
+
+nesnd_cne_ag_rs_2 = {
+    name = "nesnd_cne_ag_rs_2_name"
+    desc = "nesnd_cne_ag_rs_2_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_rs_2_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_rs_2_done }
+        }
+        has_law_or_variant = law_type:law_cooperative_ownership
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = rs N = 2 }
+        nesnd_cne_bal_push_red = yes
+        add_modifier = { name = nesnd_cne_law_r_cooperative }
+        nesnd_cne_ag_step_red = yes
+        nesnd_cne_ag_tech = { TECH = socialism }
+    }
+}
+
+nesnd_cne_ag_rs_3 = {
+    name = "nesnd_cne_ag_rs_3_name"
+    desc = "nesnd_cne_ag_rs_3_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_rs_3_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_rs_3_done }
+        }
+        has_law_or_variant = law_type:law_council_republic
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = rs N = 3 }
+        nesnd_cne_bal_push_red = yes
+        add_modifier = { name = nesnd_cne_law_r_council_republic }
+        nesnd_cne_ag_step_red = yes
+        nesnd_cne_ag_tech = { TECH = socialism }
+    }
+}
+
+nesnd_cne_ag_rs_4 = {
+    name = "nesnd_cne_ag_rs_4_name"
+    desc = "nesnd_cne_ag_rs_4_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_rs_4_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_rs_4_done }
+        }
+        has_law_or_variant = law_type:law_graduated_taxation
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = rs N = 4 }
+        nesnd_cne_bal_push_red = yes
+        nesnd_cne_ag_step_red = yes
+    }
+}
+
+nesnd_cne_ag_rv_1 = {
+    name = "nesnd_cne_ag_rv_1_name"
+    desc = "nesnd_cne_ag_rv_1_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_rv_1_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_rv_1_done }
+        }
+        has_law_or_variant = law_type:law_single_party_state
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = rv N = 1 }
+        nesnd_cne_bal_push_red = yes
+        add_modifier = { name = nesnd_cne_law_r_single_party }
+        nesnd_cne_ag_step_red = yes
+        nesnd_cne_ag_tech = { TECH = central_planning }
+    }
+}
+
+nesnd_cne_ag_rv_2 = {
+    name = "nesnd_cne_ag_rv_2_name"
+    desc = "nesnd_cne_ag_rv_2_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_rv_2_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_rv_2_done }
+        }
+        has_law_or_variant = law_type:law_command_economy
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = rv N = 2 }
+        nesnd_cne_bal_push_red = yes
+        add_modifier = { name = nesnd_cne_law_r_command }
+        nesnd_cne_ag_step_red = yes
+        nesnd_cne_ag_tech = { TECH = socialism }
+    }
+}
+
+nesnd_cne_ag_rv_3 = {
+    name = "nesnd_cne_ag_rv_3_name"
+    desc = "nesnd_cne_ag_rv_3_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_rv_3_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_rv_3_done }
+        }
+        has_law_or_variant = law_type:law_council_republic
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = rv N = 3 }
+        nesnd_cne_bal_push_red = yes
+        add_modifier = { name = nesnd_cne_law_r_council_republic }
+        nesnd_cne_ag_step_red = yes
+        nesnd_cne_ag_tech = { TECH = enlistment_offices }
+    }
+}
+
+nesnd_cne_ag_rv_4 = {
+    name = "nesnd_cne_ag_rv_4_name"
+    desc = "nesnd_cne_ag_rv_4_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_rv_4_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_rv_4_done }
+        }
+        has_law_or_variant = law_type:law_revolutionary_guard
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = rv N = 4 }
+        nesnd_cne_bal_push_red = yes
+        nesnd_cne_ag_step_red = yes
+    }
+}
+
+nesnd_cne_ag_b1_1 = {
+    name = "nesnd_cne_ag_b1_1_name"
+    desc = "nesnd_cne_ag_b1_1_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_b1_1_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_b1_1_done }
+        }
+        has_law_or_variant = law_type:law_corporatized_unions
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = b1 N = 1 }
+        nesnd_cne_bal_push_brown = yes
+        add_modifier = { name = nesnd_cne_law_b_companies }
+        add_modifier = { name = nesnd_cne_law_b_drill }
+        nesnd_cne_ag_step_brown = yes
+    }
+}
+
+nesnd_cne_ag_b1_2 = {
+    name = "nesnd_cne_ag_b1_2_name"
+    desc = "nesnd_cne_ag_b1_2_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_b1_2_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_b1_2_done }
+        }
+        ig:ig_petty_bourgeoisie ?= { is_strongest_ig_in_government = yes }
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = b1 N = 2 }
+        nesnd_cne_bal_push_brown = yes
+        nesnd_cne_ag_step_brown = yes
+        nesnd_cne_ag_tech = { TECH = labor_movement }
+    }
+}
+
+nesnd_cne_ag_b1_3 = {
+    name = "nesnd_cne_ag_b1_3_name"
+    desc = "nesnd_cne_ag_b1_3_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_b1_3_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_b1_3_done }
+        }
+        has_law_or_variant = law_type:law_regulatory_bodies
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = b1 N = 3 }
+        nesnd_cne_bal_push_brown = yes
+        nesnd_cne_ag_step_brown = yes
+        nesnd_cne_ag_tech = { TECH = stock_exchange }
+    }
+}
+
+nesnd_cne_ag_b1_4 = {
+    name = "nesnd_cne_ag_b1_4_name"
+    desc = "nesnd_cne_ag_b1_4_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_b1_4_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_b1_4_done }
+        }
+        OR = { has_law_or_variant = law_type:law_protectionism has_law_or_variant = law_type:law_interventionism }
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = b1 N = 4 }
+        nesnd_cne_bal_push_brown = yes
+        nesnd_cne_ag_step_brown = yes
+    }
+}
+
+nesnd_cne_ag_bm_1 = {
+    name = "nesnd_cne_ag_bm_1_name"
+    desc = "nesnd_cne_ag_bm_1_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_bm_1_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_bm_1_done }
+        }
+        has_law_or_variant = law_type:law_social_monarchy
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = bm N = 1 }
+        nesnd_cne_bal_push_brown = yes
+        add_modifier = { name = nesnd_cne_law_b_social_monarchy }
+        nesnd_cne_ag_step_brown = yes
+        nesnd_cne_ag_tech = { TECH = labor_movement }
+    }
+}
+
+nesnd_cne_ag_bm_2 = {
+    name = "nesnd_cne_ag_bm_2_name"
+    desc = "nesnd_cne_ag_bm_2_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_bm_2_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_bm_2_done }
+        }
+        has_law_or_variant = law_type:law_wage_subsidies
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = bm N = 2 }
+        nesnd_cne_bal_push_brown = yes
+        nesnd_cne_ag_bonus_once = { M = nesnd_cne_law_b_private }
+        nesnd_cne_ag_step_brown = yes
+        nesnd_cne_ag_tech = { TECH = labor_movement }
+    }
+}
+
+nesnd_cne_ag_bm_3 = {
+    name = "nesnd_cne_ag_bm_3_name"
+    desc = "nesnd_cne_ag_bm_3_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_bm_3_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_bm_3_done }
+        }
+        has_law_or_variant = law_type:law_regulatory_bodies
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = bm N = 3 }
+        nesnd_cne_bal_push_brown = yes
+        nesnd_cne_ag_bonus_once = { M = nesnd_cne_law_b_private }
+        nesnd_cne_ag_step_brown = yes
+    }
+}
+
+nesnd_cne_ag_bm_4 = {
+    name = "nesnd_cne_ag_bm_4_name"
+    desc = "nesnd_cne_ag_bm_4_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_bm_4_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_bm_4_done }
+        }
+        custom_tooltip = { text = nesnd_cne_ag_bm_4_cond_tt c:CHI ?= this }
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = bm N = 4 }
+        nesnd_cne_bal_push_brown = yes
+        nesnd_cne_ag_step_brown = yes
+    }
+}
+
+nesnd_cne_ag_bc_1 = {
+    name = "nesnd_cne_ag_bc_1_name"
+    desc = "nesnd_cne_ag_bc_1_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_bc_1_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_bc_1_done }
+        }
+        has_law_or_variant = law_type:law_corporate_state
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = bc N = 1 }
+        nesnd_cne_bal_push_brown = yes
+        add_modifier = { name = nesnd_cne_law_b_corporate_state }
+        nesnd_cne_ag_step_brown = yes
+        nesnd_cne_ag_tech = { TECH = political_agitation }
+    }
+}
+
+nesnd_cne_ag_bc_2 = {
+    name = "nesnd_cne_ag_bc_2_name"
+    desc = "nesnd_cne_ag_bc_2_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_bc_2_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_bc_2_done }
+        }
+        has_law_or_variant = law_type:law_single_party_state
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = bc N = 2 }
+        nesnd_cne_bal_push_brown = yes
+        nesnd_cne_ag_step_brown = yes
+    }
+}
+
+nesnd_cne_ag_bc_3 = {
+    name = "nesnd_cne_ag_bc_3_name"
+    desc = "nesnd_cne_ag_bc_3_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_bc_3_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_bc_3_done }
+        }
+        has_law_or_variant = law_type:law_ethnostate
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = bc N = 3 }
+        nesnd_cne_bal_push_brown = yes
+        nesnd_cne_ag_bonus_once = { M = nesnd_cne_law_b_assimilation }
+        nesnd_cne_ag_step_brown = yes
+        nesnd_cne_ag_tech = { TECH = political_agitation }
+    }
+}
+
+nesnd_cne_ag_bc_4 = {
+    name = "nesnd_cne_ag_bc_4_name"
+    desc = "nesnd_cne_ag_bc_4_desc"
+    autocomplete = yes
+
+    ai_chance = {
+        value = 100
+    }
+
+    selected = {
+        has_variable = nesnd_cne_ag_bc_4_done
+    }
+
+    possible = {
+        hidden_trigger = {
+            NOT = { has_variable = nesnd_cne_ag_bc_4_done }
+        }
+        has_law_or_variant = law_type:law_outlawed_dissent
+    }
+
+    effect = {
+        nesnd_cne_ag_mark = { CODE = bc N = 4 }
+        nesnd_cne_bal_push_brown = yes
+        nesnd_cne_ag_bonus_once = { M = nesnd_cne_law_b_assimilation }
+        nesnd_cne_ag_step_brown = yes
     }
 }

@@ -3934,16 +3934,321 @@ nesnd_cne_pol_lock = {
         text = nesnd_cne_pol_lock_$LINE$_tt
         set_variable = { name = nesnd_cne_pol_line value = $LINE$ }
     }
-    nesnd_cne_pol_line_open_agenda = yes
+    nesnd_cne_pol_line_open_agenda = { LINE = $LINE$ }
     nesnd_cne_pol_line_spawn_agitator = yes
     nesnd_cne_pol_line_raise_uprising = yes
 }
-# 挂钩：第③批开路线议程第一本（读 var:nesnd_cne_pol_line）。
+# 开路线议程第一本（第③批）：LINE = 1 红线、2 褐线。
 nesnd_cne_pol_line_open_agenda = {
+    nesnd_cne_pol_open_agenda_$LINE$ = yes
 }
 # 挂钩：第⑤批生成本线鼓动者。
 nesnd_cne_pol_line_spawn_agitator = {
 }
 # 挂钩：第⑥批发起义事件（对立运动未出现时推迟）。
 nesnd_cne_pol_line_raise_uprising = {
+}
+
+# 01 路线议程第一本（方案 3.4）：锁线时由 nesnd_cne_pol_line_open_agenda 按 LINE 调用。
+# 红线开第一本社会主义议程；褐线开第一本法团主义议程，并把资本家的财阀主义者换成大辛迪加主义者（方案 3.4）。
+nesnd_cne_pol_open_agenda_1 = {
+    add_journal_entry = { type = nesnd_cne_ag_r1 }
+}
+nesnd_cne_pol_open_agenda_2 = {
+    add_journal_entry = { type = nesnd_cne_ag_b1 }
+    custom_tooltip = {
+        text = nesnd_cne_pol_syndicate_tt
+        ig:ig_industrialists ?= {
+            if = {
+                limit = { has_ideology = ideology:ideology_plutocratic }
+                remove_ideology = ideology_plutocratic
+                add_ideology = ideology_nesnd_cne_syndicate
+            }
+        }
+    }
+}
+
+# 01 议程项完成（照原版 je_tp_* 议程按钮）：记完成变量，议程条 +1。CODE = 议程代号，N = 第几项。
+nesnd_cne_ag_mark = {
+    custom_tooltip = {
+        text = nesnd_cne_ag_mark_tt
+        set_variable = nesnd_cne_ag_$CODE$_$N$_done
+        je:nesnd_cne_ag_$CODE$ ?= {
+            add_progress = { name = nesnd_cne_ag_$CODE$_bar value = 1 }
+        }
+    }
+}
+
+# 01 前一项完成时，下一部法律所需的科技加 5000 进度（方案 3.4，原版 historic_agitator_events.txt:1774）。已研究的不加。
+nesnd_cne_ag_tech = {
+    if = {
+        limit = { NOT = { has_technology_researched = $TECH$ } }
+        add_technology_progress = { progress = 5000 technology = $TECH$ }
+    }
+    else = {
+        custom_tooltip = nesnd_cne_ag_tech_known_tt
+    }
+}
+
+# 01 两项共用一个立法修正时（方案 3.6c 同一行列了两部法律），已有就不再加。
+nesnd_cne_ag_bonus_once = {
+    if = {
+        limit = { NOT = { has_modifier = $M$ } }
+        add_modifier = { name = $M$ }
+    }
+    else = {
+        custom_tooltip = nesnd_cne_ag_bonus_held_tt
+    }
+}
+
+# 01 换步（方案 3.4、主日志-平衡条与意识形态.md 换步表）：每完成一项议程，按下列顺序做第一项还没做的，每次只换一步。
+# 红线：① 工会 平民主义者 → 共产主义者，并加国际主义者（照原版工厂委员会，已有共产主义者或其新版则跳过）；
+#       ② 军队 军国主义者 → 铁腕主义者，一并去掉平民主义者、考迪罗主义者（方案 3.4「两个原有分支会重叠」），
+#          以及沙皇派、幕府派（同管治理原则，计褐名单里有，不能与新意识形态同时持有）；
+#       ③ 第二本：工会 共产主义者 → 社民版或苏维埃版；
+#       ④ 苏维埃线：工会 无产阶级主义者 → 计划版。
+nesnd_cne_ag_step_red = {
+    if = {
+        limit = {
+            ig:ig_trade_unions ?= {
+                NOR = {
+                    has_ideology = ideology:ideology_communist
+                    has_ideology = ideology:ideology_nesnd_cne_council_socdem
+                    has_ideology = ideology:ideology_nesnd_cne_council_soviet
+                }
+            }
+        }
+        ig:ig_trade_unions = {
+            if = {
+                limit = { has_ideology = ideology:ideology_populist }
+                remove_ideology = ideology_populist
+            }
+            add_ideology = ideology_communist
+            if = {
+                limit = { NOT = { has_ideology = ideology:ideology_internationalist } }
+                add_ideology = ideology_internationalist
+            }
+        }
+    }
+    else_if = {
+        limit = {
+            ig:ig_armed_forces ?= { has_ideology = ideology:ideology_militarist }
+        }
+        ig:ig_armed_forces = {
+            remove_ideology = ideology_militarist
+            if = {
+                limit = { has_ideology = ideology:ideology_populist }
+                remove_ideology = ideology_populist
+            }
+            if = {
+                limit = { has_ideology = ideology:ideology_caudillismo }
+                remove_ideology = ideology_caudillismo
+            }
+            if = {
+                limit = { has_ideology = ideology:ideology_tsarist }
+                remove_ideology = ideology_tsarist
+            }
+            if = {
+                limit = { has_ideology = ideology:ideology_bakufu }
+                remove_ideology = ideology_bakufu
+            }
+            if = {
+                limit = { NOT = { has_ideology = ideology:ideology_militant } }
+                add_ideology = ideology_militant
+            }
+        }
+    }
+    else_if = {
+        limit = {
+            OR = {
+                var:nesnd_cne_pol_branch ?= 1
+                var:nesnd_cne_pol_branch ?= 2
+            }
+            ig:ig_trade_unions ?= { has_ideology = ideology:ideology_communist }
+        }
+        if = {
+            limit = { var:nesnd_cne_pol_branch ?= 1 }
+            ig:ig_trade_unions = {
+                remove_ideology = ideology_communist
+                add_ideology = ideology_nesnd_cne_council_socdem
+            }
+        }
+        else = {
+            ig:ig_trade_unions = {
+                remove_ideology = ideology_communist
+                add_ideology = ideology_nesnd_cne_council_soviet
+            }
+        }
+    }
+    else_if = {
+        limit = {
+            var:nesnd_cne_pol_branch ?= 2
+            ig:ig_trade_unions ?= { has_ideology = ideology:ideology_proletarian }
+        }
+        ig:ig_trade_unions = {
+            remove_ideology = ideology_proletarian
+            add_ideology = ideology_nesnd_cne_proletarian_planned
+        }
+    }
+}
+# 褐线（只在第二本：两版都随所选结局定）：
+#       ① 小市民 反动主义者 → 社会君主制版或法团国家版；
+#       ② 军队 军国主义者 → 褐色铁腕两版之一，一并去掉考迪罗主义者、沙皇派、幕府派（同管治理原则）；
+#       ③ 法团国家线：小市民 精英主义者 → 法团精英版。
+nesnd_cne_ag_step_brown = {
+    if = {
+        limit = {
+            OR = {
+                var:nesnd_cne_pol_branch ?= 3
+                var:nesnd_cne_pol_branch ?= 4
+            }
+            ig:ig_petty_bourgeoisie ?= { has_ideology = ideology:ideology_reactionary }
+        }
+        if = {
+            limit = { var:nesnd_cne_pol_branch ?= 3 }
+            ig:ig_petty_bourgeoisie = {
+                remove_ideology = ideology_reactionary
+                add_ideology = ideology_nesnd_cne_social_monarchist
+            }
+        }
+        else = {
+            ig:ig_petty_bourgeoisie = {
+                remove_ideology = ideology_reactionary
+                add_ideology = ideology_nesnd_cne_corporate_statist
+            }
+        }
+    }
+    else_if = {
+        limit = {
+            OR = {
+                var:nesnd_cne_pol_branch ?= 3
+                var:nesnd_cne_pol_branch ?= 4
+            }
+            ig:ig_armed_forces ?= { has_ideology = ideology:ideology_militarist }
+        }
+        ig:ig_armed_forces = {
+            remove_ideology = ideology_militarist
+            if = {
+                limit = { has_ideology = ideology:ideology_caudillismo }
+                remove_ideology = ideology_caudillismo
+            }
+            if = {
+                limit = { has_ideology = ideology:ideology_tsarist }
+                remove_ideology = ideology_tsarist
+            }
+            if = {
+                limit = { has_ideology = ideology:ideology_bakufu }
+                remove_ideology = ideology_bakufu
+            }
+        }
+        if = {
+            limit = { var:nesnd_cne_pol_branch ?= 3 }
+            ig:ig_armed_forces = { add_ideology = ideology_nesnd_cne_brown_militant_sm }
+        }
+        else = {
+            ig:ig_armed_forces = { add_ideology = ideology_nesnd_cne_brown_militant_cs }
+        }
+    }
+    else_if = {
+        limit = {
+            var:nesnd_cne_pol_branch ?= 4
+            ig:ig_petty_bourgeoisie ?= { has_ideology = ideology:ideology_meritocratic }
+        }
+        ig:ig_petty_bourgeoisie = {
+            remove_ideology = ideology_meritocratic
+            add_ideology = ideology_nesnd_cne_corporate_meritocratic
+        }
+    }
+}
+
+# 01 一本路线议程完成（方案 3.3、3.4）：点数 +10，记下完成，清议程项变量。
+nesnd_cne_ag_complete = {
+    custom_tooltip = {
+        text = nesnd_cne_pol_gain_10_tt
+        change_variable = { name = nesnd_cne_pol_points add = 10 }
+    }
+    set_variable = nesnd_cne_ag_$CODE$_complete
+    nesnd_cne_pol_agenda_done_count = yes
+    hidden_effect = { nesnd_cne_ag_clear = { CODE = $CODE$ } }
+}
+nesnd_cne_ag_clear = {
+    if = { limit = { has_variable = nesnd_cne_ag_$CODE$_1_done } remove_variable = nesnd_cne_ag_$CODE$_1_done }
+    if = { limit = { has_variable = nesnd_cne_ag_$CODE$_2_done } remove_variable = nesnd_cne_ag_$CODE$_2_done }
+    if = { limit = { has_variable = nesnd_cne_ag_$CODE$_3_done } remove_variable = nesnd_cne_ag_$CODE$_3_done }
+    if = { limit = { has_variable = nesnd_cne_ag_$CODE$_4_done } remove_variable = nesnd_cne_ag_$CODE$_4_done }
+}
+# 挂钩：第⑦批「每完成一本路线议程，失败计数 +1」（方案 4.1）。
+nesnd_cne_pol_agenda_done_count = {
+}
+
+# 01 第二本议程（方案 3.4）：BRANCH = 1 社会民主、2 苏维埃式、3 社会君主制、4 法团国家。
+nesnd_cne_pol_pick_branch = {
+    custom_tooltip = {
+        text = nesnd_cne_pol_branch_$BRANCH$_tt
+        set_variable = { name = nesnd_cne_pol_branch value = $BRANCH$ }
+    }
+    add_journal_entry = { type = nesnd_cne_ag_$CODE$ }
+}
+
+# 挂钩：第⑤批，红线高潮里李大钊成为统治者（方案 3.6a）。
+nesnd_cne_pol_red_climax_ruler = {
+}
+
+# 01 结局（方案 3.7）：立法修正转成同样 20 年的修正，点数清零。主日志一结束，议程、红褐条随之关闭并撤下集团修正。
+# 红色两结局：没有委员会共和制就补颁布；改良派胜的世界不颁布（方案 3.4）。
+nesnd_cne_pol_red_end_council = {
+    if = {
+        limit = {
+            had_reformist_socialism_victory = no
+            NOT = { has_law_or_variant = law_type:law_council_republic }
+        }
+        enact_law = law_type:law_council_republic
+    }
+}
+
+nesnd_cne_pol_finish = {
+    custom_tooltip = {
+        text = nesnd_cne_pol_law_bonus_keep_tt
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_councils }
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_militia }
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_suffrage }
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_cooperative }
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_single_party }
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_command }
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_council_republic }
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_companies }
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_drill }
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_social_monarchy }
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_private }
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_corporate_state }
+        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_assimilation }
+    }
+    custom_tooltip = {
+        text = nesnd_cne_pol_points_reset_tt
+        set_variable = { name = nesnd_cne_pol_points value = 0 }
+    }
+}
+nesnd_cne_ag_keep_bonus = {
+    if = {
+        limit = { has_modifier = $M$ }
+        remove_modifier = $M$
+        add_modifier = { name = $M$ days = very_long_modifier_time }
+    }
+}
+
+# 01 立法奖励在日志结束前一直生效（方案 3.6c）：主日志以失败结束时撤下。第⑦批的失败结局调用。
+nesnd_cne_pol_drop_law_bonus = {
+    if = { limit = { has_modifier = nesnd_cne_law_r_councils } remove_modifier = nesnd_cne_law_r_councils }
+    if = { limit = { has_modifier = nesnd_cne_law_r_militia } remove_modifier = nesnd_cne_law_r_militia }
+    if = { limit = { has_modifier = nesnd_cne_law_r_suffrage } remove_modifier = nesnd_cne_law_r_suffrage }
+    if = { limit = { has_modifier = nesnd_cne_law_r_cooperative } remove_modifier = nesnd_cne_law_r_cooperative }
+    if = { limit = { has_modifier = nesnd_cne_law_r_single_party } remove_modifier = nesnd_cne_law_r_single_party }
+    if = { limit = { has_modifier = nesnd_cne_law_r_command } remove_modifier = nesnd_cne_law_r_command }
+    if = { limit = { has_modifier = nesnd_cne_law_r_council_republic } remove_modifier = nesnd_cne_law_r_council_republic }
+    if = { limit = { has_modifier = nesnd_cne_law_b_companies } remove_modifier = nesnd_cne_law_b_companies }
+    if = { limit = { has_modifier = nesnd_cne_law_b_drill } remove_modifier = nesnd_cne_law_b_drill }
+    if = { limit = { has_modifier = nesnd_cne_law_b_social_monarchy } remove_modifier = nesnd_cne_law_b_social_monarchy }
+    if = { limit = { has_modifier = nesnd_cne_law_b_private } remove_modifier = nesnd_cne_law_b_private }
+    if = { limit = { has_modifier = nesnd_cne_law_b_corporate_state } remove_modifier = nesnd_cne_law_b_corporate_state }
+    if = { limit = { has_modifier = nesnd_cne_law_b_assimilation } remove_modifier = nesnd_cne_law_b_assimilation }
 }

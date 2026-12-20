@@ -1489,7 +1489,7 @@ nesnd_cne_ac_journal = {
 }
 
 # 01《变革中的国家》主日志「政治斗争」（方案 3.1、3.3）。
-# 由 on_actions/nesnd_cne.txt 的 nesnd_cne_pol_monthly 加入。完成与失败结局在第③、⑦批补。
+# 由 on_actions/nesnd_cne.txt 的 nesnd_cne_pol_monthly 加入。四个完成结局在第③批，失败结局在第⑦批补。
 nesnd_cne_pol_journal = {
     icon = "gfx/interface/icons/event_icons/event_scales.dds"
     group = je_group_internal_affairs
@@ -1572,6 +1572,40 @@ nesnd_cne_pol_journal = {
                     nesnd_cne_pol_lock = { LINE = 2 }
                 }
             }
+            # 方案 3.6a：红线高潮，照原版 je_bolsheviks 的政变结局。第二本议程完成前，有工厂委员会法律或修正案、
+            # 红褐条到 +50、处于动荡（合法性 ≤ 50，或共产、劳工运动的革命内战进度过半且首都在叛乱）时发一次。
+            # 改良派胜的世界不发（方案 3.4）。
+            if = {
+                limit = {
+                    var:nesnd_cne_pol_line ?= 1
+                    NOT = { has_variable = nesnd_cne_pol_red_climax }
+                    NOT = { has_variable = nesnd_cne_ag_rs_complete }
+                    NOT = { has_variable = nesnd_cne_ag_rv_complete }
+                    had_reformist_socialism_victory = no
+                    has_factory_councils_law_or_amendment = yes
+                    je:nesnd_cne_bal_journal ?= {
+                        scripted_bar_progress = { name = nesnd_cne_bal_bar value >= 50 }
+                    }
+                    OR = {
+                        government_legitimacy <= 50
+                        AND = {
+                            any_civil_war = {
+                                is_civil_war_type = revolution
+                                civil_war_progress >= 0.5
+                                political_movement ?= {
+                                    OR = {
+                                        is_political_movement_type = movement_communist
+                                        is_political_movement_type = movement_labor
+                                    }
+                                }
+                            }
+                            capital = { is_in_revolt = yes }
+                        }
+                    }
+                }
+                set_variable = nesnd_cne_pol_red_climax
+                trigger_event = { id = nesnd_cne_pol.4 popup = yes }
+            }
         }
     }
 
@@ -1593,6 +1627,136 @@ nesnd_cne_pol_journal = {
     scripted_button = nesnd_cne_pol_decree_patronage
     scripted_button = nesnd_cne_pol_lock_red
     scripted_button = nesnd_cne_pol_lock_brown
+
+    # 方案 3.4：第一本议程完成后，选第二本（即选结局）。
+    scripted_button = nesnd_cne_pol_branch_socdem
+    scripted_button = nesnd_cne_pol_branch_soviet
+    scripted_button = nesnd_cne_pol_branch_social_monarchy
+    scripted_button = nesnd_cne_pol_branch_corporate_state
+
+    # 方案 3.7：四个结局。主日志结束时，红褐条日志和未完成的路线议程由各自的 invalid 结局随之关闭，集团加成撤下。
+    outcome = {
+        header = nesnd_cne_pol_end_socdem_header
+        effect_header = nesnd_cne_pol_end_socdem_effect_header
+        color = "red_outcome"
+        conclusion_desc = nesnd_cne_pol_end_socdem_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_cne_pol_ag_rs_done_tt
+                has_variable = nesnd_cne_ag_rs_complete
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_cne_end_socdem days = very_long_modifier_time }
+            # 方案 3.7：红色结局要委员会共和制；没有就补颁布（改良派胜的世界除外，Claude 2026-12-20 审查第③批）。
+            nesnd_cne_pol_red_end_council = yes
+            nesnd_cne_pol_finish = yes
+        }
+    }
+    outcome = {
+        header = nesnd_cne_pol_end_soviet_header
+        effect_header = nesnd_cne_pol_end_soviet_effect_header
+        color = "red_outcome"
+        conclusion_desc = nesnd_cne_pol_end_soviet_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_cne_pol_ag_rv_done_tt
+                has_variable = nesnd_cne_ag_rv_complete
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_cne_end_soviet days = very_long_modifier_time }
+            nesnd_cne_pol_red_end_council = yes
+            # 方案 3.7b：政体「万众之朝」读这个变量；Chinese Uniform Pack（工坊 3237422684）的解放军制服读后两个变量，没装那个 MOD 时无作用。
+            set_variable = nesnd_cne_pol_soviet_end
+            hidden_effect = {
+                set_variable = md_chi_prc_kmt_split
+                set_variable = md_chi_prc_late_uniforms
+            }
+            # 方案 3.7：工会执政；军队改红军交给原版 communism.8（委员会共和制、革命卫队、工会或社会主义者将领）。
+            ig:ig_trade_unions ?= {
+                if = {
+                    limit = { is_in_government = no }
+                    add_ruling_interest_group = yes
+                }
+            }
+            custom_tooltip = nesnd_cne_pol_red_army_tt
+            nesnd_cne_pol_finish = yes
+        }
+    }
+    outcome = {
+        header = nesnd_cne_pol_end_social_monarchy_header
+        effect_header = nesnd_cne_pol_end_social_monarchy_effect_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_cne_pol_end_social_monarchy_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_cne_pol_ag_bm_done_tt
+                has_variable = nesnd_cne_ag_bm_complete
+            }
+            custom_tooltip = {
+                text = nesnd_cne_pol_bar_brown_50_tt
+                je:nesnd_cne_bal_journal ?= {
+                    scripted_bar_progress = { name = nesnd_cne_bal_bar value <= -50 }
+                }
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_cne_end_social_monarchy days = very_long_modifier_time }
+            # 方案 3.6b：不换君主，颁布社会君主制，政体随之切换（gov_nesnd_cne_social_monarchy）。
+            if = {
+                limit = { NOT = { has_law = law_type:law_social_monarchy } }
+                enact_law = law_type:law_social_monarchy
+            }
+            nesnd_cne_pol_finish = yes
+        }
+    }
+    outcome = {
+        header = nesnd_cne_pol_end_corporate_state_header
+        effect_header = nesnd_cne_pol_end_corporate_state_effect_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_cne_pol_end_corporate_state_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_cne_pol_ag_bc_done_tt
+                has_variable = nesnd_cne_ag_bc_complete
+            }
+            custom_tooltip = {
+                text = nesnd_cne_pol_bar_brown_50_tt
+                je:nesnd_cne_bal_journal ?= {
+                    scripted_bar_progress = { name = nesnd_cne_bal_bar value <= -50 }
+                }
+            }
+            # 方案 3.6b：非汉传承文化人口低于 30%；中洲各汉传承文化的本土都由本国控制。
+            custom_tooltip = {
+                text = nesnd_cne_pol_han_share_tt
+                nesnd_cne_pol_han_share_value > 0.7
+            }
+            custom_tooltip = {
+                text = nesnd_cne_pol_han_homelands_tt
+                NOT = {
+                    any_state = {
+                        NOT = { controller ?= root }
+                        nesnd_cne_pol_han_homeland_state = yes
+                    }
+                }
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_cne_end_corporate_state days = very_long_modifier_time }
+            # 方案 3.7：与社会君主制结局对称，没有法团国家法律就补颁布（Claude 2026-12-20，审查第③批）。
+            if = {
+                limit = { NOT = { has_law_or_variant = law_type:law_corporate_state } }
+                enact_law = law_type:law_corporate_state
+            }
+            # 方案 3.7：国名「大汉上国」「华夏上国」与 02《大陆征服者史》的开启条件读这个变量（02 入口留给后批）。
+            custom_tooltip = {
+                text = nesnd_cne_pol_conquest_open_tt
+                set_variable = nesnd_cne_pol_corporate_state_end
+            }
+            nesnd_cne_pol_finish = yes
+        }
+    }
 
     weight = 1100
 }
@@ -1634,6 +1798,436 @@ nesnd_cne_bal_journal = {
     }
 
     weight = 1099
+}
+
+# 01 路线议程：红线第一本（方案 3.4）。改良派胜的世界里第一项换成累进税（按钮 nesnd_cne_ag_r1_1g）。
+nesnd_cne_ag_r1 = {
+    icon = "gfx/interface/icons/event_icons/waving_flag.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ag_r1_opened
+    }
+
+    scripted_button = nesnd_cne_ag_r1_1
+    scripted_button = nesnd_cne_ag_r1_1g
+    scripted_button = nesnd_cne_ag_r1_2
+    scripted_button = nesnd_cne_ag_r1_3
+    scripted_button = nesnd_cne_ag_r1_4
+
+    scripted_progress_bar = nesnd_cne_ag_r1_bar
+
+    # 4 项完成 3 项（方案 3.4）。
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ag_r1_opened }
+            calc_true_if = {
+                amount >= 3
+                custom_tooltip = {
+                    text = nesnd_cne_ag_r1_1_tt
+                    has_variable = nesnd_cne_ag_r1_1_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_r1_2_tt
+                    has_variable = nesnd_cne_ag_r1_2_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_r1_3_tt
+                    has_variable = nesnd_cne_ag_r1_3_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_r1_4_tt
+                    has_variable = nesnd_cne_ag_r1_4_done
+                }
+            }
+        }
+        effect = {
+            nesnd_cne_ag_complete = { CODE = r1 }
+            hidden_effect = { remove_variable = nesnd_cne_ag_r1_opened }
+        }
+    }
+
+    # 主日志结束（四个结局之一或失败）时随之关闭。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                nesnd_cne_ag_clear = { CODE = r1 }
+                remove_variable = nesnd_cne_ag_r1_opened
+            }
+        }
+    }
+
+    weight = 1098
+}
+
+# 01 路线议程：红线第二本·社会民主（方案 3.4）。改良派胜的世界不能选。
+nesnd_cne_ag_rs = {
+    icon = "gfx/interface/icons/event_icons/waving_flag.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ag_rs_opened
+    }
+
+    scripted_button = nesnd_cne_ag_rs_1
+    scripted_button = nesnd_cne_ag_rs_2
+    scripted_button = nesnd_cne_ag_rs_3
+    scripted_button = nesnd_cne_ag_rs_4
+
+    scripted_progress_bar = nesnd_cne_ag_rs_bar
+
+    # 4 项完成 3 项（方案 3.4）。
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ag_rs_opened }
+            calc_true_if = {
+                amount >= 3
+                custom_tooltip = {
+                    text = nesnd_cne_ag_rs_1_tt
+                    has_variable = nesnd_cne_ag_rs_1_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_rs_2_tt
+                    has_variable = nesnd_cne_ag_rs_2_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_rs_3_tt
+                    has_variable = nesnd_cne_ag_rs_3_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_rs_4_tt
+                    has_variable = nesnd_cne_ag_rs_4_done
+                }
+            }
+        }
+        effect = {
+            nesnd_cne_ag_complete = { CODE = rs }
+            hidden_effect = { remove_variable = nesnd_cne_ag_rs_opened }
+        }
+    }
+
+    # 主日志结束（四个结局之一或失败）时随之关闭。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                nesnd_cne_ag_clear = { CODE = rs }
+                remove_variable = nesnd_cne_ag_rs_opened
+            }
+        }
+    }
+
+    weight = 1097
+}
+
+# 01 路线议程：红线第二本·苏维埃式（方案 3.4）。革命卫队一项为原版 communism.8 备条件（方案 3.7）。
+nesnd_cne_ag_rv = {
+    icon = "gfx/interface/icons/event_icons/waving_flag.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ag_rv_opened
+    }
+
+    scripted_button = nesnd_cne_ag_rv_1
+    scripted_button = nesnd_cne_ag_rv_2
+    scripted_button = nesnd_cne_ag_rv_3
+    scripted_button = nesnd_cne_ag_rv_4
+
+    scripted_progress_bar = nesnd_cne_ag_rv_bar
+
+    # 4 项完成 3 项（方案 3.4）。
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ag_rv_opened }
+            calc_true_if = {
+                amount >= 3
+                custom_tooltip = {
+                    text = nesnd_cne_ag_rv_1_tt
+                    has_variable = nesnd_cne_ag_rv_1_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_rv_2_tt
+                    has_variable = nesnd_cne_ag_rv_2_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_rv_3_tt
+                    has_variable = nesnd_cne_ag_rv_3_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_rv_4_tt
+                    has_variable = nesnd_cne_ag_rv_4_done
+                }
+            }
+        }
+        effect = {
+            nesnd_cne_ag_complete = { CODE = rv }
+            hidden_effect = { remove_variable = nesnd_cne_ag_rv_opened }
+        }
+    }
+
+    # 主日志结束（四个结局之一或失败）时随之关闭。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                nesnd_cne_ag_clear = { CODE = rv }
+                remove_variable = nesnd_cne_ag_rv_opened
+            }
+        }
+    }
+
+    weight = 1096
+}
+
+# 01 路线议程：褐线第一本（方案 3.4）。
+nesnd_cne_ag_b1 = {
+    icon = "gfx/interface/icons/event_icons/event_scales.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ag_b1_opened
+    }
+
+    scripted_button = nesnd_cne_ag_b1_1
+    scripted_button = nesnd_cne_ag_b1_2
+    scripted_button = nesnd_cne_ag_b1_3
+    scripted_button = nesnd_cne_ag_b1_4
+
+    scripted_progress_bar = nesnd_cne_ag_b1_bar
+
+    # 4 项完成 3 项（方案 3.4）。
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ag_b1_opened }
+            calc_true_if = {
+                amount >= 3
+                custom_tooltip = {
+                    text = nesnd_cne_ag_b1_1_tt
+                    has_variable = nesnd_cne_ag_b1_1_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_b1_2_tt
+                    has_variable = nesnd_cne_ag_b1_2_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_b1_3_tt
+                    has_variable = nesnd_cne_ag_b1_3_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_b1_4_tt
+                    has_variable = nesnd_cne_ag_b1_4_done
+                }
+            }
+        }
+        effect = {
+            nesnd_cne_ag_complete = { CODE = b1 }
+            hidden_effect = { remove_variable = nesnd_cne_ag_b1_opened }
+        }
+    }
+
+    # 主日志结束（四个结局之一或失败）时随之关闭。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                nesnd_cne_ag_clear = { CODE = b1 }
+                remove_variable = nesnd_cne_ag_b1_opened
+            }
+        }
+    }
+
+    weight = 1095
+}
+
+# 01 路线议程：褐线第二本·社会君主制（方案 3.4）。开启时对华夏地理区内不属本国的州一次宣称（照 nesnd_unify_south.txt:14-23）。
+nesnd_cne_ag_bm = {
+    icon = "gfx/interface/icons/event_icons/event_scales.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ag_bm_opened
+        # 方案 3.4：华夏地理区内不属本国、也不属本国附庸的州，一次宣称。
+        every_state = {
+            limit = {
+                is_in_geographic_region = geographic_region_china
+                NOT = { owner = root }
+                NOT = { owner ?= { is_subject_of = root } }
+            }
+            state_region = { add_claim = root }
+        }
+    }
+
+    scripted_button = nesnd_cne_ag_bm_1
+    scripted_button = nesnd_cne_ag_bm_2
+    scripted_button = nesnd_cne_ag_bm_3
+    scripted_button = nesnd_cne_ag_bm_4
+
+    scripted_progress_bar = nesnd_cne_ag_bm_bar
+
+    # 4 项完成 3 项（方案 3.4）。
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ag_bm_opened }
+            calc_true_if = {
+                amount >= 3
+                custom_tooltip = {
+                    text = nesnd_cne_ag_bm_1_tt
+                    has_variable = nesnd_cne_ag_bm_1_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_bm_2_tt
+                    has_variable = nesnd_cne_ag_bm_2_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_bm_3_tt
+                    has_variable = nesnd_cne_ag_bm_3_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_bm_4_tt
+                    has_variable = nesnd_cne_ag_bm_4_done
+                }
+            }
+        }
+        effect = {
+            nesnd_cne_ag_complete = { CODE = bm }
+            hidden_effect = { remove_variable = nesnd_cne_ag_bm_opened }
+        }
+    }
+
+    # 主日志结束（四个结局之一或失败）时随之关闭。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                nesnd_cne_ag_clear = { CODE = bm }
+                remove_variable = nesnd_cne_ag_bm_opened
+            }
+        }
+    }
+
+    weight = 1094
+}
+
+# 01 路线议程：褐线第二本·法团国家（方案 3.4）。
+nesnd_cne_ag_bc = {
+    icon = "gfx/interface/icons/event_icons/event_scales.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ag_bc_opened
+    }
+
+    scripted_button = nesnd_cne_ag_bc_1
+    scripted_button = nesnd_cne_ag_bc_2
+    scripted_button = nesnd_cne_ag_bc_3
+    scripted_button = nesnd_cne_ag_bc_4
+
+    scripted_progress_bar = nesnd_cne_ag_bc_bar
+
+    # 4 项完成 3 项（方案 3.4）。
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ag_bc_opened }
+            calc_true_if = {
+                amount >= 3
+                custom_tooltip = {
+                    text = nesnd_cne_ag_bc_1_tt
+                    has_variable = nesnd_cne_ag_bc_1_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_bc_2_tt
+                    has_variable = nesnd_cne_ag_bc_2_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_bc_3_tt
+                    has_variable = nesnd_cne_ag_bc_3_done
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_ag_bc_4_tt
+                    has_variable = nesnd_cne_ag_bc_4_done
+                }
+            }
+        }
+        effect = {
+            nesnd_cne_ag_complete = { CODE = bc }
+            hidden_effect = { remove_variable = nesnd_cne_ag_bc_opened }
+        }
+    }
+
+    # 主日志结束（四个结局之一或失败）时随之关闭。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                nesnd_cne_ag_clear = { CODE = bc }
+                remove_variable = nesnd_cne_ag_bc_opened
+            }
+        }
+    }
+
+    weight = 1093
 }
 
 # B-001. Only the final national urbanization receipt admits a new country.
