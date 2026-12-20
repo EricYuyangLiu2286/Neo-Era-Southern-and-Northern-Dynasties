@@ -3935,15 +3935,152 @@ nesnd_cne_pol_lock = {
         set_variable = { name = nesnd_cne_pol_line value = $LINE$ }
     }
     nesnd_cne_pol_line_open_agenda = { LINE = $LINE$ }
-    nesnd_cne_pol_line_spawn_agitator = yes
+    nesnd_cne_pol_line_spawn_agitator = { LINE = $LINE$ }
     nesnd_cne_pol_line_raise_uprising = yes
 }
 # 开路线议程第一本（第③批）：LINE = 1 红线、2 褐线。
 nesnd_cne_pol_line_open_agenda = {
     nesnd_cne_pol_open_agenda_$LINE$ = yes
 }
-# 挂钩：第⑤批生成本线鼓动者。
+# 01 锁线时生成本线鼓动者（方案 3.6 第一条、第六节）：LINE = 1 李大钊、2 秦力山。
 nesnd_cne_pol_line_spawn_agitator = {
+    nesnd_cne_pol_spawn_agitator_$LINE$ = yes
+}
+# 在本国生成为鼓动者：先挂自带槽位（照 nesnd_mexican_republic.txt:498-500），再生成，再发出场事件。
+# 已生成过的（全局变量守卫）不再生成第二个，也不挂槽位。
+nesnd_cne_pol_spawn_agitator_1 = {
+    if = {
+        limit = { NOT = { has_global_variable = nesnd_cne_li_dazhao } }
+        add_modifier = { name = nesnd_cne_li_dazhao_slot }
+        nesnd_cne_create_li_dazhao = yes
+        trigger_event = { id = nesnd_cne_pol.5 popup = yes }
+    }
+}
+nesnd_cne_pol_spawn_agitator_2 = {
+    if = {
+        limit = { NOT = { has_global_variable = nesnd_cne_qin_lishan } }
+        add_modifier = { name = nesnd_cne_qin_lishan_slot }
+        nesnd_cne_create_qin_lishan = yes
+        trigger_event = { id = nesnd_cne_pol.6 popup = yes }
+    }
+}
+# 留给第⑥批（起义国领导人，方案第五节）：在当前国家作用域生成此人；已生成过的不再生成，不挂槽位、不发事件。
+# 模板的 on_created 设不死、生涯 100 年、不准流放变量，并把本人记进全局变量 nesnd_cne_li_dazhao / nesnd_cne_qin_lishan。
+nesnd_cne_create_li_dazhao = {
+    if = {
+        limit = { NOT = { has_global_variable = nesnd_cne_li_dazhao } }
+        custom_tooltip = {
+            text = nesnd_cne_li_dazhao_appears_tt
+            create_character = { template = CNE_li_dazhao }
+        }
+    }
+}
+nesnd_cne_create_qin_lishan = {
+    if = {
+        limit = { NOT = { has_global_variable = nesnd_cne_qin_lishan } }
+        custom_tooltip = {
+            text = nesnd_cne_qin_lishan_appears_tt
+            create_character = { template = CNE_qin_lishan }
+        }
+    }
+}
+# 01 主日志月检（方案第六节「自带槽位」「升任领袖时」）：人不在本国、已不在世或不再是鼓动者，撤掉他的槽位。
+nesnd_cne_pol_agitator_slot_check = {
+    if = {
+        limit = {
+            has_modifier = nesnd_cne_li_dazhao_slot
+            NOT = {
+                global_var:nesnd_cne_li_dazhao ?= {
+                    is_character_alive = yes
+                    owner ?= root
+                    has_role_of_type = agitator
+                }
+            }
+        }
+        remove_modifier = nesnd_cne_li_dazhao_slot
+    }
+    if = {
+        limit = {
+            has_modifier = nesnd_cne_qin_lishan_slot
+            NOT = {
+                global_var:nesnd_cne_qin_lishan ?= {
+                    is_character_alive = yes
+                    owner ?= root
+                    has_role_of_type = agitator
+                }
+            }
+        }
+        remove_modifier = nesnd_cne_qin_lishan_slot
+    }
+}
+# 01 袁世凯（方案第六节三步）：主日志开启时确保他活着、在本国、是军队集团领袖，并在主日志期间受保护（不死、生涯 100 年、不准流放）。
+# 1. 在本国（只走本国人物）；2. 活着、在别国或在流亡池：transfer_character 转回；3. 都没有：生成 CNE_yuan_shikai_late（31 岁）。
+# 别国的袁世凯由两份模板 on_created 记下的全局变量 nesnd_cne_yuan_shikai 找回，不扫全球。
+# 他在别国当统治者或继承人时不转、也不走第 3 步（不生成第二个袁世凯），这次什么都不做。第⑦批失败结局要处理找不到袁世凯的情况。
+nesnd_cne_pol_ensure_yuan = {
+    if = {
+        limit = {
+            any_scope_character = {
+                OR = {
+                    has_template = CNE_yuan_shikai
+                    has_template = CNE_yuan_shikai_late
+                }
+            }
+        }
+        random_scope_character = {
+            limit = {
+                OR = {
+                    has_template = CNE_yuan_shikai
+                    has_template = CNE_yuan_shikai_late
+                }
+            }
+            save_scope_as = nesnd_cne_yuan_scope
+        }
+    }
+    else_if = {
+        limit = {
+            global_var:nesnd_cne_yuan_shikai ?= {
+                is_character_alive = yes
+                OR = {
+                    exists = owner
+                    is_in_exile_pool = yes
+                }
+            }
+        }
+        if = {
+            limit = {
+                global_var:nesnd_cne_yuan_shikai = {
+                    is_ruler_of_own_country = no
+                    is_heir_of_own_country = no
+                }
+            }
+            global_var:nesnd_cne_yuan_shikai = {
+                transfer_character = root
+                save_scope_as = nesnd_cne_yuan_scope
+            }
+        }
+    }
+    else = {
+        create_character = {
+            template = CNE_yuan_shikai_late
+            save_scope_as = nesnd_cne_yuan_scope
+        }
+    }
+    scope:nesnd_cne_yuan_scope ?= {
+        # 照原版 bolsheviks.2：先改回本集团，再设为集团领袖（owner.ig: 写法照原版 vargas.txt:173）。
+        if = {
+            limit = { NOT = { is_interest_group_type = ig_armed_forces } }
+            set_interest_group = owner.ig:ig_armed_forces
+        }
+        set_as_interest_group_leader = yes
+        set_character_immortal = yes
+        set_career_length = {
+            years = 100
+            random_range = { 1.0 1.5 }
+        }
+        set_variable = nesnd_cne_pol_no_exile
+        set_global_variable = { name = nesnd_cne_yuan_shikai value = this }
+    }
 }
 # 挂钩：第⑥批发起义事件（对立运动未出现时推迟）。
 nesnd_cne_pol_line_raise_uprising = {
@@ -4190,8 +4327,66 @@ nesnd_cne_pol_pick_branch = {
     add_journal_entry = { type = nesnd_cne_ag_$CODE$ }
 }
 
-# 挂钩：第⑤批，红线高潮里李大钊成为统治者（方案 3.6a）。
+# 01 红线高潮里李大钊成为统治者（方案 3.6a，照原版 bolsheviks.2：改入工会、设为集团领袖、设为统治者）。
+# 原统治者由 nesnd_cne_pol.4 在本效果之后 place_character_in_void（照原版 ip5_revolutions.1）。
+# 李大钊不在本国（已死、出走或在别国）时，照原版 bolsheviks.2 的后备：工会领袖当统治者；工会领袖不是共产主义者（或没有领袖）时，
+# 先挑工会里人气最高的共产主义者设为领袖，没有就生成一个 ideology_communist_leader 的工会政治家设为领袖。
 nesnd_cne_pol_red_climax_ruler = {
+    if = {
+        limit = {
+            global_var:nesnd_cne_li_dazhao ?= {
+                is_character_alive = yes
+                owner ?= root
+            }
+        }
+        global_var:nesnd_cne_li_dazhao = {
+            set_interest_group = owner.ig:ig_trade_unions
+            set_as_interest_group_leader = yes
+            set_character_as_ruler = yes
+        }
+    }
+    else = {
+        if = {
+            limit = {
+                ig:ig_trade_unions ?= {
+                    NOT = { leader ?= { has_ideology = ideology:ideology_communist_leader } }
+                }
+                any_scope_character = {
+                    is_interest_group_type = ig_trade_unions
+                    has_ideology = ideology:ideology_communist_leader
+                }
+            }
+            ordered_scope_character = {
+                limit = {
+                    is_interest_group_type = ig_trade_unions
+                    has_ideology = ideology:ideology_communist_leader
+                }
+                order_by = popularity
+                position = 0
+                set_as_interest_group_leader = yes
+            }
+        }
+        else_if = {
+            limit = {
+                ig:ig_trade_unions ?= {
+                    NOT = { leader ?= { has_ideology = ideology:ideology_communist_leader } }
+                }
+            }
+            create_character = {
+                role = politician
+                interest_group = ig_trade_unions
+                ideology = ideology_communist_leader
+                on_created = {
+                    set_as_interest_group_leader = yes
+                }
+            }
+        }
+        ig:ig_trade_unions ?= {
+            leader ?= {
+                set_character_as_ruler = yes
+            }
+        }
+    }
 }
 
 # 01 结局（方案 3.7）：立法修正转成同样 20 年的修正，点数清零。主日志一结束，议程、红褐条随之关闭并撤下集团修正。
@@ -4226,6 +4421,31 @@ nesnd_cne_pol_finish = {
     custom_tooltip = {
         text = nesnd_cne_pol_points_reset_tt
         set_variable = { name = nesnd_cne_pol_points value = 0 }
+    }
+    # 方案第六节「日志期间」：主日志结束，撤下李大钊、秦力山、袁世凯的不死和不准流放（剧情保护随变量一起撤）。生涯长度不动。
+    # 第⑦批失败结局撤袁世凯的不死另写（方案 4.2）。
+    hidden_effect = {
+        global_var:nesnd_cne_li_dazhao ?= {
+            set_character_immortal = no
+            remove_variable = nesnd_cne_pol_no_exile
+        }
+        global_var:nesnd_cne_qin_lishan ?= {
+            set_character_immortal = no
+            remove_variable = nesnd_cne_pol_no_exile
+        }
+        global_var:nesnd_cne_yuan_shikai ?= {
+            set_character_immortal = no
+            remove_variable = nesnd_cne_pol_no_exile
+        }
+    }
+    # 方案第六节「自带槽位」：主日志结束，两个自带槽位一并撤下。
+    if = {
+        limit = { has_modifier = nesnd_cne_li_dazhao_slot }
+        remove_modifier = nesnd_cne_li_dazhao_slot
+    }
+    if = {
+        limit = { has_modifier = nesnd_cne_qin_lishan_slot }
+        remove_modifier = nesnd_cne_qin_lishan_slot
     }
 }
 nesnd_cne_ag_keep_bonus = {
