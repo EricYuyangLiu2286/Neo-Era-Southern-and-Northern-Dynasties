@@ -1,9 +1,38 @@
 ﻿# nesnd_cne_confidence.txt
 # Native political revolutions/secessions, not the scripted republican campaign.
-on_revolution_start = { on_actions = { nesnd_cne_native_revolution_notice nesnd_cne_urban_note_uprising } }
-on_secession_start = { on_actions = { nesnd_cne_native_revolution_notice } }
+on_revolution_start = { on_actions = { nesnd_cne_native_revolution_notice nesnd_cne_urban_note_uprising nesnd_cne_pol_fail_civil_war } }
+on_secession_start = { on_actions = { nesnd_cne_native_revolution_notice nesnd_cne_pol_fail_civil_war } }
 nesnd_cne_native_revolution_notice = {
  effect = { if = { limit = { nesnd_reform_active = yes has_journal_entry = ce_cne_land_reform } set_variable = nesnd_cne_native_revolution_began } }
+}
+# 01 失败计数（方案 4.1，第⑦批）：本国爆发革命或分离内战扣 1。照原版 00_code_on_actions.txt:3259-3266、3414-3421，
+# 两个 on_action 共用一个去重变量，只扣一次；用可叠加的挂钩，不复制原版文件。root = 爆发内战的国家。
+nesnd_cne_pol_fail_civil_war = {
+ trigger = {
+  has_journal_entry = nesnd_cne_pol_journal
+  NOT = { has_variable = nesnd_cne_pol_fail_civil_war }
+ }
+ effect = {
+  nesnd_cne_pol_fail_count_sub = yes
+  set_variable = nesnd_cne_pol_fail_civil_war
+ }
+}
+# 失败事件链期间走链的国家被吞并（作者 2026-12-20）：撤袁世凯的不死、不准流放和防转移标记。
+# 走链的国家记在全局变量 nesnd_cne_warlord_chain_holder（nesnd_cne_warlord_begin 与改号续链时设，链结束时删）。全局月脉冲照 nesnd_americas.txt:3。
+on_monthly_pulse = { on_actions = { nesnd_cne_warlord_holder_check } }
+nesnd_cne_warlord_holder_check = {
+ trigger = {
+  has_global_variable = nesnd_cne_warlord_chain_holder
+  global_var:nesnd_cne_warlord_chain_holder = { is_country_alive = no }
+ }
+ effect = {
+  global_var:nesnd_cne_yuan_shikai ?= {
+   set_character_immortal = no
+   remove_variable = nesnd_cne_pol_no_exile
+   remove_variable = nesnd_cne_warlord_yuan_guard
+  }
+  remove_global_variable = nesnd_cne_warlord_chain_holder
+ }
 }
 # 内战标记：月初不在战争中即清除（作者 2026-11-30）。
 on_monthly_pulse_country = { on_actions = { nesnd_cne_native_revolution_clear } }

@@ -3268,3 +3268,84 @@ nesnd_cne_rising_at_war = {
         }
     }
 }
+
+# 01 解体后的再统一（方案 4.4，第⑦批），照原版 is_china_unification_pair（00_diplomacy_triggers.txt:149-163）：
+# 发起方有再统一日志或是中央政府；对方有再统一日志、是中央政府，或主文化含华北、老秦（中华帝国 CNE 定义的两个主文化）。
+is_nesnd_cne_warlord_unification_pair = {
+    OR = {
+        has_journal_entry = nesnd_cne_warlord_reunify
+        global_var:nesnd_cne_warlord_central ?= THIS
+    }
+    $TARGET$ = {
+        OR = {
+            has_journal_entry = nesnd_cne_warlord_reunify
+            global_var:nesnd_cne_warlord_central ?= THIS
+            country_has_primary_culture = cu:han
+            country_has_primary_culture = cu:ce_laoqin
+        }
+    }
+}
+
+# 原版 is_scripted_unification_conquest（00_diplomacy_triggers.txt:236-245）整条覆盖，只加最后一行，让再统一博弈得到原版的恶名 −70%
+# （00_infamy_values.txt:186-197，WAR_GOAL_INFAMY_SCRIPTED_UNIFICATION_FACTOR）。MOD 此前没有覆盖这一条（第⑦批查过）。
+REPLACE:is_scripted_unification_conquest = {
+	OR = {
+		is_china_unification_pair = { TARGET = $TARGET$ }
+		is_ethiopia_unification_pair = { TARGET = $TARGET$ }
+		is_arabia_unification_pair = { TARGET = $TARGET$ }
+		is_india_unification_pair = { TARGET = $TARGET$ }
+		is_indonesia_unification_pair = { TARGET = $TARGET$ }
+		is_russia_unification_pair = { TARGET = $TARGET$ }
+		is_nesnd_cne_warlord_unification_pair = { TARGET = $TARGET$ }
+	}
+}
+
+# 01 失败事件链期间本国不会发生政变（方案 4.2「不能政变推翻」、作者原话「不能被流放、政变、刺杀、辞职」，第⑦批；审查第 2 条改为按国家挡）。
+# 原版 ip4_coup.1（events/iberia_events/ip4_coup_events.txt:115-140）挑选政变将领、ip4_negotiation_triggers.txt:90 的入口都要求本条成立；政变成功由政变集团领袖当统治者
+# （00_victoria_ip4_scripted_effects.txt:572-574），失败的将领被流放（exile_character_with_martyrdom，不经流放互动）。链期间本国任何将领都不能发动政变，袁世凯既不会被推翻，也不会因此被流放。
+# 原版本条（00_ep2_victoria_scripted_triggers.txt:119-162）整条覆盖，只在开头加一行。
+REPLACE:character_has_valid_reason_for_coup = {
+    NOT = { owner ?= { has_variable = nesnd_cne_warlord_chain } }
+    save_temporary_scope_as = coupist_to_be
+    OR = {
+        owner ?= { # Case 1 - owner is enacting a law the character does not approve of
+            save_temporary_scope_as = couped_to_be
+            exists = currently_enacting_law
+            OR = {
+                scope:coupist_to_be ?= {
+                    law_enactment_stance = { # Refers to any_scope_character
+                        law = scope:couped_to_be.currently_enacting_law.type # Refers to owner
+                        value < neutral # Disapproves of the law
+                    }
+                }
+                AND = {
+                    scope:coupist_to_be ?= {
+                        law_enactment_stance = { # Refers to any_scope_character
+                            law = scope:couped_to_be.currently_enacting_law.type # Refers to owner
+                            value < approve # Character does not approve of the law
+                        }
+                        interest_group ?= {
+                            law_enactment_stance = { # Refers to any_scope_character's interest group
+                                law = scope:couped_to_be.currently_enacting_law.type # Refers to owner
+                                value < neutral # Interest group opposes the law
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        this.interest_group = {
+            OR = {
+                has_modifier = modifier_failed_to_meet_petition # Case 2 - owner has failed a petition for this.interest_group
+                has_modifier = negotiation_failed_quest # Case 3 - owner has failed a negotiation for this.interest_group
+            }
+        }
+        OR = {
+            has_trait = special_character_napoleonic_return # Case 4 - this just has a coupiful personality
+            has_trait = special_character_blanqui_is_free
+        }
+        # Not in this trigger, but exposed elsewhere:
+        # Case 5 - Foreign-Backed Coup
+        # Case 6 - Foreign-Backed Coup
+    }
+}

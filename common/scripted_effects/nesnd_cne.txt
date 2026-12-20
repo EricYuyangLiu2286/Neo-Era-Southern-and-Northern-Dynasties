@@ -3969,19 +3969,15 @@ nesnd_cne_pol_spawn_agitator_2 = {
 nesnd_cne_create_li_dazhao = {
     if = {
         limit = { NOT = { has_global_variable = nesnd_cne_li_dazhao } }
-        custom_tooltip = {
-            text = nesnd_cne_li_dazhao_appears_tt
-            create_character = { template = CNE_li_dazhao }
-        }
+        create_character = { template = CNE_li_dazhao }
+        custom_tooltip = nesnd_cne_li_dazhao_appears_tt
     }
 }
 nesnd_cne_create_qin_lishan = {
     if = {
         limit = { NOT = { has_global_variable = nesnd_cne_qin_lishan } }
-        custom_tooltip = {
-            text = nesnd_cne_qin_lishan_appears_tt
-            create_character = { template = CNE_qin_lishan }
-        }
+        create_character = { template = CNE_qin_lishan }
+        custom_tooltip = nesnd_cne_qin_lishan_appears_tt
     }
 }
 # 01 主日志月检（方案第六节「自带槽位」「升任领袖时」）：人不在本国、已不在世或不再是鼓动者，撤掉他的槽位。
@@ -4521,14 +4517,29 @@ nesnd_cne_rising_start_war = {
         save_scope_as = nesnd_cne_rising_war_holder
         var:nesnd_cne_rising_foe = { save_scope_as = nesnd_cne_rising_target }
         end_truce = scope:nesnd_cne_rising_target
-        create_diplomatic_play = {
-            name = nesnd_cne_rising_war
-            type = dp_nesnd_cne_rising
-            target_country = scope:nesnd_cne_rising_target
-            war = yes
-            annex_as_civil_war = no
-            add_war_goal = { holder = scope:nesnd_cne_rising_war_holder target_country = scope:nesnd_cne_rising_target type = wg_nesnd_cne_rising_crush primary_demand = yes }
-            add_war_goal = { holder = scope:nesnd_cne_rising_target target_country = scope:nesnd_cne_rising_war_holder type = wg_nesnd_cne_rising_seize primary_demand = yes }
+        # 战争名按起义国分：北京公社为「公社革命」，国族革命政府为「国族革命」（作者 2026-12-20）。
+        if = {
+            limit = { c:BJC ?= scope:nesnd_cne_rising_target }
+            create_diplomatic_play = {
+                name = nesnd_cne_rising_war_red
+                type = dp_nesnd_cne_rising
+                target_country = scope:nesnd_cne_rising_target
+                war = yes
+                annex_as_civil_war = no
+                add_war_goal = { holder = scope:nesnd_cne_rising_war_holder target_country = scope:nesnd_cne_rising_target type = wg_nesnd_cne_rising_crush primary_demand = yes }
+                add_war_goal = { holder = scope:nesnd_cne_rising_target target_country = scope:nesnd_cne_rising_war_holder type = wg_nesnd_cne_rising_seize primary_demand = yes }
+            }
+        }
+        else = {
+            create_diplomatic_play = {
+                name = nesnd_cne_rising_war_brown
+                type = dp_nesnd_cne_rising
+                target_country = scope:nesnd_cne_rising_target
+                war = yes
+                annex_as_civil_war = no
+                add_war_goal = { holder = scope:nesnd_cne_rising_war_holder target_country = scope:nesnd_cne_rising_target type = wg_nesnd_cne_rising_crush primary_demand = yes }
+                add_war_goal = { holder = scope:nesnd_cne_rising_target target_country = scope:nesnd_cne_rising_war_holder type = wg_nesnd_cne_rising_seize primary_demand = yes }
+            }
         }
     }
 }
@@ -4657,9 +4668,64 @@ nesnd_cne_rising_victory = {
     }
     nesnd_cne_pol_line_failed = yes
 }
-# 挂钩：第⑦批「本线失败，主日志按第四节走军阀分裂」（方案第五节结局二、第四节）。起义国打赢、改号为中华帝国（或华夏）后在它的作用域调用。
-# 第⑦批在此撤袁世凯（global_var:nesnd_cne_yuan_shikai）的不死与不准流放（方案 4.2）：nesnd_cne_rising_victory 只撤了起义国领导人与李大钊、秦力山。
+# 起义国胜：本线失败，按第四节走军阀分裂（方案第五节结局二、第四节）。起义国打赢、改号为中华帝国（或华夏）后在它的作用域调用（第⑦批）。
+# 先撤袁世凯（global_var:nesnd_cne_yuan_shikai）在主日志期间的不死与不准流放：nesnd_cne_rising_victory 只撤了起义国领导人与李大钊、秦力山。
+# 失败链以改号后的国家为主体（作者授权默认，第⑦批修正待定 11）；失败链开始时重新找回袁世凯并加链期间的保护（方案 4.2）。
+# 三种情形（第⑦批审查第 1、6 条，待定 10、11）：
+# 1. 失败链已在原帝国上开始、还没走完（原帝国被吞并，排在它身上的下一个事件不会再发）：链交给改号后的国家接着走，不重开。
+#    下一步还在等（计时变量在）的，从此刻起按该步的整段间隔重排（剩余天数读不到）；已过期的立刻发。
+# 2. 主日志此前已按 4.5 只剩 3 州失败（全局变量 nesnd_cne_pol_three_states_failed），或本国只剩 3 州：照方案 4.5，不发失败链、不分军阀国、不开再统一。
+# 3. 其余：发失败链（失败链全局只发一次，链已走完的不再发）。
 nesnd_cne_pol_line_failed = {
+    hidden_effect = {
+        global_var:nesnd_cne_yuan_shikai ?= {
+            set_character_immortal = no
+            remove_variable = nesnd_cne_pol_no_exile
+        }
+    }
+    if = {
+        limit = {
+            OR = {
+                has_global_variable = nesnd_cne_warlord_wait_11
+                has_global_variable = nesnd_cne_warlord_wait_12
+            }
+        }
+        set_variable = nesnd_cne_warlord_chain
+        set_global_variable = { name = nesnd_cne_warlord_chain_holder value = this }
+        hidden_effect = { nesnd_cne_warlord_ensure_yuan = yes }
+        custom_tooltip = nesnd_cne_warlord_chain_resume_tt
+        if = {
+            limit = { has_global_variable = nesnd_cne_warlord_wait_11 }
+            if = {
+                limit = { has_global_variable = nesnd_cne_warlord_timer }
+                trigger_event = { id = nesnd_cne_pol.11 days = 90 }
+            }
+            else = {
+                trigger_event = { id = nesnd_cne_pol.11 popup = yes }
+            }
+        }
+        else = {
+            if = {
+                limit = { has_global_variable = nesnd_cne_warlord_timer }
+                trigger_event = { id = nesnd_cne_pol.12 days = 180 }
+            }
+            else = {
+                trigger_event = { id = nesnd_cne_pol.12 popup = yes }
+            }
+        }
+    }
+    else_if = {
+        limit = {
+            NOT = { has_global_variable = nesnd_cne_warlord_chain_started }
+            num_states > 3
+            NOT = { has_global_variable = nesnd_cne_pol_three_states_failed }
+        }
+        nesnd_cne_warlord_begin = yes
+    }
+    else_if = {
+        limit = { NOT = { has_global_variable = nesnd_cne_warlord_chain_started } }
+        custom_tooltip = nesnd_cne_pol_three_states_end_tt
+    }
 }
 
 # 01 失败计数（方案 4.1）：国家变量 nesnd_cne_pol_fail_count，开局 5，降到 0 失败（判定与显示第⑦批做）。读之前先设。
@@ -4669,8 +4735,10 @@ nesnd_cne_pol_fail_count_init = {
         set_variable = { name = nesnd_cne_pol_fail_count value = 5 }
     }
 }
+# 加减都发 feed 通知，照原版 chi_add_1_fragile_unity / chi_remove_1_fragile_unity（00_victoria_scripted_effects.txt:3043-3059）的 post_notification（第⑦批审查第 3 条）。
 nesnd_cne_pol_fail_count_add = {
     nesnd_cne_pol_fail_count_init = yes
+    post_notification = nesnd_cne_pol_fail_add_notice
     custom_tooltip = {
         text = nesnd_cne_pol_fail_count_add_tt
         change_variable = { name = nesnd_cne_pol_fail_count add = 1 }
@@ -4678,9 +4746,288 @@ nesnd_cne_pol_fail_count_add = {
 }
 nesnd_cne_pol_fail_count_sub = {
     nesnd_cne_pol_fail_count_init = yes
+    post_notification = nesnd_cne_pol_fail_sub_notice
     custom_tooltip = {
         text = nesnd_cne_pol_fail_count_sub_tt
         change_variable = { name = nesnd_cne_pol_fail_count subtract = 1 }
+    }
+}
+
+# 01 主日志以失败结束（方案 4.1、4.5，第⑦批）：中华帝国作用域，由主日志两个失败结局调用。
+# 立法奖励撤下不留（方案 3.6c，nesnd_cne_pol_drop_law_bonus）；点数清零；撤李大钊、秦力山的不死与不准流放和自带槽位（照 nesnd_cne_pol_finish）。
+# 袁世凯的保护不在这里撤：计数到 0 的失败链期间他受保护，链结束时撤（nesnd_cne_warlord_end_chain）；只剩 3 州的结局另撤。
+nesnd_cne_pol_fail_cleanup = {
+    nesnd_cne_pol_drop_law_bonus = yes
+    custom_tooltip = {
+        text = nesnd_cne_pol_points_reset_tt
+        set_variable = { name = nesnd_cne_pol_points value = 0 }
+    }
+    hidden_effect = {
+        global_var:nesnd_cne_li_dazhao ?= {
+            set_character_immortal = no
+            remove_variable = nesnd_cne_pol_no_exile
+        }
+        global_var:nesnd_cne_qin_lishan ?= {
+            set_character_immortal = no
+            remove_variable = nesnd_cne_pol_no_exile
+        }
+    }
+    if = {
+        limit = { has_modifier = nesnd_cne_li_dazhao_slot }
+        remove_modifier = nesnd_cne_li_dazhao_slot
+    }
+    if = {
+        limit = { has_modifier = nesnd_cne_qin_lishan_slot }
+        remove_modifier = nesnd_cne_qin_lishan_slot
+    }
+}
+
+# 01 失败事件链（方案 4.2，第⑦批）：中华帝国（或起义国改号后的国家）作用域。全局只发一次。
+# 链期间（第一个事件发出起，到第三个事件结束）设国家变量 nesnd_cne_warlord_chain；袁世凯不死、不准流放（nesnd_cne_pol_no_exile：
+# nesnd_premier.txt 的 REPLACE:exile_character、REPLACE:retire_commander 硬挡与 nesnd_story_character_protected），并记 nesnd_cne_warlord_yuan_guard（解体时不转给军阀国）。
+# 链期间本国不会发生政变（国家变量 nesnd_cne_warlord_chain，见 scripted_triggers/nesnd_cne.txt 的 REPLACE:character_has_valid_reason_for_coup）。
+# 第一个事件「大执政官」立刻发，90 天后「称帝」，再 180 天后「分裂」（作者 2026-12-20）。
+# 找回袁世凯一段放进 hidden_effect，结局提示只显示 nesnd_cne_warlord_chain_tt（第⑦批审查第 9 条）。
+nesnd_cne_warlord_begin = {
+    if = {
+        limit = { NOT = { has_global_variable = nesnd_cne_warlord_chain_started } }
+        set_global_variable = nesnd_cne_warlord_chain_started
+        set_variable = nesnd_cne_warlord_chain
+        set_global_variable = { name = nesnd_cne_warlord_chain_holder value = this }
+        hidden_effect = { nesnd_cne_warlord_ensure_yuan = yes }
+        trigger_event = { id = nesnd_cne_pol.10 popup = yes }
+    }
+}
+# 找回袁世凯（照 nesnd_cne_pol_ensure_yuan 三步），设为军队集团领袖，加链期间的保护。
+# 第⑤批不转的情形（他在别国当统治者或继承人）方案没写：兜底另生成 CNE_yuan_shikai_late（31 岁），全局变量随之改指新人（第⑦批交付「未决」）。
+# 已死、从未出现的，nesnd_cne_pol_ensure_yuan 第 3 步本来就生成 CNE_yuan_shikai_late。
+nesnd_cne_warlord_ensure_yuan = {
+    if = {
+        limit = {
+            NOT = {
+                any_scope_character = {
+                    OR = {
+                        has_template = CNE_yuan_shikai
+                        has_template = CNE_yuan_shikai_late
+                    }
+                }
+            }
+            global_var:nesnd_cne_yuan_shikai ?= {
+                is_character_alive = yes
+                OR = {
+                    is_ruler_of_own_country = yes
+                    is_heir_of_own_country = yes
+                }
+            }
+        }
+        create_character = { template = CNE_yuan_shikai_late }
+    }
+    nesnd_cne_pol_ensure_yuan = yes
+    global_var:nesnd_cne_yuan_shikai ?= {
+        set_variable = nesnd_cne_warlord_yuan_guard
+    }
+}
+# 链结束（第三个事件「分裂」）：撤袁世凯的不死、不准流放和政变挡，设为剩下的中华帝国的统治者（方案 4.2：他一直在军队集团）。
+nesnd_cne_warlord_end_chain = {
+    remove_variable = nesnd_cne_warlord_chain
+    remove_global_variable = nesnd_cne_warlord_chain_holder
+    global_var:nesnd_cne_yuan_shikai ?= {
+        hidden_effect = {
+            set_character_immortal = no
+            remove_variable = nesnd_cne_pol_no_exile
+            remove_variable = nesnd_cne_warlord_yuan_guard
+        }
+        if = {
+            limit = {
+                is_character_alive = yes
+                owner ?= root
+            }
+            set_character_as_ruler = yes
+        }
+    }
+}
+
+# 01 解体（方案 4.3，照原版俄国 rcw.100 的 rcw_create_theatre_faction 与大清 warlord_china_events.100，第⑦批）。中华帝国作用域，由「分裂」事件调用。
+# 按本国州所在的地理区（取州的 region，与原版 1.15 的 06_new_strategic_regions 地理区一一对应）每区 create_dynamic_country 一个军阀国，
+# 首都所在的那一区不切（原国保留首都一带）；每区以人口最多的州为首都（照 rcw 按人口排序）。军阀国统一跑 nesnd_cne_warlord_setup（照 warlord_setup_effect）。
+# 再照大清 .100 的 after 循环，把与军阀国相邻的非首都州逐个交给相邻军阀国；原国记为中央政府（全局变量 nesnd_cne_warlord_central），动态国名改「北洋政府」。
+# 变量一律用 nesnd_cne_warlord_* 前缀，不复用原版 china_shatters（复用会打开原版再统一日志）。军阀国记进全局名单 nesnd_cne_warlords，不扫全球。
+nesnd_cne_warlord_shatter = {
+    set_global_variable = nesnd_cne_warlord_shatters
+    save_scope_as = nesnd_cne_warlord_mother
+    # 照大清 .100：附庸全部独立。
+    every_subject_or_below = {
+        make_independent = yes
+    }
+    capital ?= {
+        region = { save_scope_as = nesnd_cne_warlord_home_region }
+    }
+    while = {
+        limit = {
+            any_scope_state = {
+                is_capital = no
+                NOT = { region = scope:nesnd_cne_warlord_home_region }
+                NOT = { has_variable = nesnd_cne_warlord_tried }
+            }
+        }
+        ordered_scope_state = {
+            limit = {
+                is_capital = no
+                NOT = { region = scope:nesnd_cne_warlord_home_region }
+                NOT = { has_variable = nesnd_cne_warlord_tried }
+            }
+            order_by = state_population
+            position = 0
+            save_scope_as = nesnd_cne_warlord_seat
+            region = { save_scope_as = nesnd_cne_warlord_region }
+        }
+        every_scope_state = {
+            limit = {
+                is_capital = no
+                region = scope:nesnd_cne_warlord_region
+            }
+            set_variable = nesnd_cne_warlord_cede
+            set_variable = nesnd_cne_warlord_tried
+        }
+        # 照 rcw_create_theatre_faction（05_russian_civil_war_scripted_effects.txt:2073-2120）：tier = kingdom；on_created 只清州变量，
+        # 母国的事放到建国之后，经首都州的 owner 找新国再跑 setup（第⑦批审查第 4 条）。地图颜色不继承母国（审查第 5 条）：照 rcw 用原版颜色表 rcw_breakaway_colors，用完自动退成随机色（引擎导出）。
+        create_dynamic_country = {
+            origin = scope:nesnd_cne_warlord_mother
+            tier = kingdom
+            color = list "rcw_breakaway_colors"
+            capital = scope:nesnd_cne_warlord_seat
+            cede_state_trigger = {
+                has_variable = nesnd_cne_warlord_cede
+            }
+            on_created = {
+                every_scope_state = {
+                    limit = { has_variable = nesnd_cne_warlord_cede }
+                    remove_variable = nesnd_cne_warlord_cede
+                    remove_variable = nesnd_cne_warlord_tried
+                }
+            }
+        }
+        if = {
+            limit = {
+                scope:nesnd_cne_warlord_seat ?= {
+                    owner ?= {
+                        NOT = { this = scope:nesnd_cne_warlord_mother }
+                        NOT = { has_variable = nesnd_cne_warlord_state }
+                    }
+                }
+            }
+            scope:nesnd_cne_warlord_seat.owner = {
+                nesnd_cne_warlord_setup = yes
+            }
+        }
+        # 建国没成的，州留在原国；记过 tried 的不再进循环，免得死循环。
+        every_scope_state = {
+            limit = { has_variable = nesnd_cne_warlord_cede }
+            remove_variable = nesnd_cne_warlord_cede
+        }
+    }
+    every_scope_state = {
+        limit = { has_variable = nesnd_cne_warlord_tried }
+        remove_variable = nesnd_cne_warlord_tried
+    }
+    # 照大清 .100 的 after：与军阀国相邻的非首都州逐个交给相邻的军阀国，直到原国没有这样的州。
+    # 首都所在地理区的州不交，原国保留首都一带（作者授权默认，第⑦批修正待定 1）；这个循环只交出建国没成而留下的其他地理区的州。
+    while = {
+        limit = {
+            any_scope_state = {
+                is_capital = no
+                NOT = { region = scope:nesnd_cne_warlord_home_region }
+                any_neighbouring_state = {
+                    owner ?= { has_variable = nesnd_cne_warlord_state }
+                }
+            }
+        }
+        every_in_global_list = {
+            variable = nesnd_cne_warlords
+            limit = {
+                is_country_alive = yes
+                any_neighbouring_state = {
+                    is_capital = no
+                    owner = root
+                    NOT = { region = scope:nesnd_cne_warlord_home_region }
+                }
+            }
+            save_scope_as = nesnd_cne_warlord_scope
+            root = {
+                random_scope_state = {
+                    limit = {
+                        is_capital = no
+                        NOT = { region = scope:nesnd_cne_warlord_home_region }
+                        any_neighbouring_state = {
+                            scope:nesnd_cne_warlord_scope ?= owner
+                        }
+                    }
+                    set_state_owner = scope:nesnd_cne_warlord_scope
+                }
+            }
+        }
+    }
+    set_global_variable = { name = nesnd_cne_warlord_central value = root }
+}
+# 军阀国设置（照原版 warlord_setup_effect，00_scripted_effects.txt:191-272）：新国作用域，在 create_dynamic_country 之后调用，母国为 scope:nesnd_cne_warlord_mother（第⑦批审查第 4 条，不靠 root）。
+# 三条法律；从母国随机转一名将领（有海军部的也可转海军将领）为统治者，不转袁世凯；每个人物 20% 得 bandit 特质。
+# 原版另给非汉非满军阀加华北主文化、按法律去少数民族主文化：新国由 create_dynamic_country 从母国继承文化，不照搬（第⑦批交付）。
+nesnd_cne_warlord_setup = {
+    set_variable = nesnd_cne_warlord_state
+    add_to_global_variable_list = {
+        name = nesnd_cne_warlords
+        target = this
+    }
+    activate_law = law_type:law_autocracy
+    activate_law = law_type:law_presidential_republic
+    activate_law = law_type:law_peasant_levies
+    save_scope_as = nesnd_cne_warlord_new
+    scope:nesnd_cne_warlord_mother = {
+        if = {
+            limit = {
+                any_scope_character = {
+                    NOT = { has_variable = nesnd_cne_warlord_yuan_guard }
+                    OR = {
+                        has_role_of_type = general
+                        AND = {
+                            prev = {
+                                any_scope_state = {
+                                    has_building = building_naval_administration
+                                }
+                            }
+                            has_role_of_type = admiral
+                        }
+                    }
+                }
+            }
+            random_scope_character = {
+                limit = {
+                    NOT = { has_variable = nesnd_cne_warlord_yuan_guard }
+                    OR = {
+                        has_role_of_type = general
+                        AND = {
+                            prev = {
+                                any_scope_state = {
+                                    has_building = building_naval_administration
+                                }
+                            }
+                            has_role_of_type = admiral
+                        }
+                    }
+                }
+                transfer_character = scope:nesnd_cne_warlord_new
+                set_character_as_ruler = yes
+            }
+        }
+    }
+    every_scope_character = {
+        random_list = {
+            80 = {
+            }
+            20 = {
+                add_trait = bandit
+            }
+        }
     }
 }
 
@@ -4691,14 +5038,11 @@ nesnd_cne_pol_open_agenda_1 = {
 }
 nesnd_cne_pol_open_agenda_2 = {
     add_journal_entry = { type = nesnd_cne_ag_b1 }
-    custom_tooltip = {
-        text = nesnd_cne_pol_syndicate_tt
-        ig:ig_industrialists ?= {
-            if = {
-                limit = { has_ideology = ideology:ideology_plutocratic }
-                remove_ideology = ideology_plutocratic
-                add_ideology = ideology_nesnd_cne_syndicate
-            }
+    ig:ig_industrialists ?= {
+        if = {
+            limit = { has_ideology = ideology:ideology_plutocratic }
+            remove_ideology = ideology_plutocratic
+            add_ideology = ideology_nesnd_cne_syndicate
         }
     }
 }
@@ -4720,9 +5064,6 @@ nesnd_cne_ag_tech = {
         limit = { NOT = { has_technology_researched = $TECH$ } }
         add_technology_progress = { progress = 5000 technology = $TECH$ }
     }
-    else = {
-        custom_tooltip = nesnd_cne_ag_tech_known_tt
-    }
 }
 
 # 01 两项共用一个立法修正时（方案 3.6c 同一行列了两部法律），已有就不再加。
@@ -4730,9 +5071,6 @@ nesnd_cne_ag_bonus_once = {
     if = {
         limit = { NOT = { has_modifier = $M$ } }
         add_modifier = { name = $M$ }
-    }
-    else = {
-        custom_tooltip = nesnd_cne_ag_bonus_held_tt
     }
 }
 
@@ -4912,8 +5250,9 @@ nesnd_cne_ag_clear = {
     if = { limit = { has_variable = nesnd_cne_ag_$CODE$_3_done } remove_variable = nesnd_cne_ag_$CODE$_3_done }
     if = { limit = { has_variable = nesnd_cne_ag_$CODE$_4_done } remove_variable = nesnd_cne_ag_$CODE$_4_done }
 }
-# 挂钩：第⑦批「每完成一本路线议程，失败计数 +1」（方案 4.1）。
+# 每完成一本路线议程，失败计数 +1（方案 4.1，第⑦批）。
 nesnd_cne_pol_agenda_done_count = {
+    nesnd_cne_pol_fail_count_add = yes
 }
 
 # 01 第二本议程（方案 3.4）：BRANCH = 1 社会民主、2 苏维埃式、3 社会君主制、4 法团国家。
@@ -5000,22 +5339,19 @@ nesnd_cne_pol_red_end_council = {
 }
 
 nesnd_cne_pol_finish = {
-    custom_tooltip = {
-        text = nesnd_cne_pol_law_bonus_keep_tt
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_councils }
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_militia }
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_suffrage }
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_cooperative }
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_single_party }
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_command }
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_council_republic }
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_companies }
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_drill }
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_social_monarchy }
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_private }
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_corporate_state }
-        nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_assimilation }
-    }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_councils }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_militia }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_suffrage }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_cooperative }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_single_party }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_command }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_r_council_republic }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_companies }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_drill }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_social_monarchy }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_private }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_corporate_state }
+    nesnd_cne_ag_keep_bonus = { M = nesnd_cne_law_b_assimilation }
     custom_tooltip = {
         text = nesnd_cne_pol_points_reset_tt
         set_variable = { name = nesnd_cne_pol_points value = 0 }

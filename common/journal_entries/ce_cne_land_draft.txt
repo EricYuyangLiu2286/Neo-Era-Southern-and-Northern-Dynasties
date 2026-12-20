@@ -1616,6 +1616,103 @@ nesnd_cne_pol_journal = {
         nesnd_cne_pol_ensure_yuan = yes
         # 方案 4.1：失败计数开局 5（第⑥批起义国结局加减，第⑦批做判定）。
         nesnd_cne_pol_fail_count_init = yes
+        # 方案 4.1：开启时已挂着的政变修正记为基线，不算本日志期间的政变（照 nesnd_cne_check_coup 的 nesnd_cne_old_coup_baseline）。
+        if = {
+            limit = { has_modifier = modifier_government_recently_couped }
+            set_variable = nesnd_cne_pol_coup_baseline
+        }
+    }
+
+    # 方案 4.1：失败计数的进度条，照原版 je_warlord_china（00_warlord_china.txt:64-72）。
+    current_value = {
+        if = {
+            limit = { has_variable = nesnd_cne_pol_fail_count }
+            value = var:nesnd_cne_pol_fail_count
+        }
+        else = {
+            value = 5
+        }
+    }
+    goal_add_value = {
+        add = 5
+    }
+    progressbar = yes
+    progress_desc = nesnd_cne_pol_fail_progress
+
+    # 方案 4.1：失败计数的周检，照原版 je_warlord_china 的 on_weekly_pulse（00_warlord_china.txt:74-117）：条件成立且未记过 → 扣 1，并记变量。
+    on_weekly_pulse = {
+        effect = {
+            # 第⑥批之前开启的旧档没有计数变量：先设再读（结局条件读它）。
+            nesnd_cne_pol_fail_count_init = yes
+            # 成为附庸（原版，只扣一次）。
+            if = {
+                limit = {
+                    NOT = { has_variable = nesnd_cne_pol_fail_subject }
+                    is_subject = yes
+                }
+                nesnd_cne_pol_fail_count_sub = yes
+                set_variable = nesnd_cne_pol_fail_subject
+            }
+            # 债务超过上限的 50%（scaled_debt，作者 2026-12-20），只扣一次。
+            if = {
+                limit = {
+                    NOT = { has_variable = nesnd_cne_pol_fail_debt }
+                    scaled_debt > 0.5
+                }
+                nesnd_cne_pol_fail_count_sub = yes
+                set_variable = nesnd_cne_pol_fail_debt
+            }
+            # 政变成功（原版每次 −1，不去重）：照 nesnd_cne_check_coup，政变修正刚挂上、还没有基线时扣 1 并记基线；修正消失后撤基线，下一次政变再扣。
+            # 近似（第⑦批审查第 10 条）：修正还在时再发生一次政变不另扣。原版在政变效果里扣；引擎没有读修正剩余天数的触发，也没有政变成功的 on_action（docs 查过），做不到更准。
+            if = {
+                limit = { NOT = { has_modifier = modifier_government_recently_couped } }
+                remove_variable = nesnd_cne_pol_coup_baseline
+            }
+            else_if = {
+                limit = { NOT = { has_variable = nesnd_cne_pol_coup_baseline } }
+                set_variable = nesnd_cne_pol_coup_baseline
+                nesnd_cne_pol_fail_count_sub = yes
+            }
+            # 军人独揽：按过「军人辅政」后，军队是全国最强的集团（影响力第一，照原版 00_fascism.txt:185-197 的 ordered_interest_group 按 ig_clout 排序）且在政府中，
+            # 满 1 年（默认值）扣 1，只扣一次；条件中断就重新计时（方案 4.1；作者授权默认，第⑦批修正待定 9）。
+            if = {
+                limit = {
+                    has_variable = nesnd_cne_pol_junta_begun
+                    NOT = { has_variable = nesnd_cne_pol_fail_junta }
+                }
+                ordered_interest_group = {
+                    order_by = ig_clout
+                    position = 0
+                    check_range_bounds = no
+                    save_scope_as = nesnd_cne_pol_top_ig
+                }
+                if = {
+                    limit = {
+                        ig:ig_armed_forces ?= {
+                            is_in_government = yes
+                        }
+                        scope:nesnd_cne_pol_top_ig ?= {
+                            is_interest_group_type = ig_armed_forces
+                        }
+                    }
+                    if = {
+                        limit = { NOT = { has_variable = nesnd_cne_pol_junta_running } }
+                        set_variable = nesnd_cne_pol_junta_running
+                        set_variable = { name = nesnd_cne_pol_junta_timer days = 365 }
+                    }
+                    else_if = {
+                        limit = { NOT = { has_variable = nesnd_cne_pol_junta_timer } }
+                        nesnd_cne_pol_fail_count_sub = yes
+                        set_variable = nesnd_cne_pol_fail_junta
+                        remove_variable = nesnd_cne_pol_junta_running
+                    }
+                }
+                else = {
+                    remove_variable = nesnd_cne_pol_junta_running
+                    remove_variable = nesnd_cne_pol_junta_timer
+                }
+            }
+        }
     }
 
     # 方案 3.6：开满 2 年还没锁线的，按当时偏向的一侧锁；偏向一侧没有运动而另一侧有，锁有运动的一侧；两侧都没有运动、或两侧都有而条正好在 0，下个月再看。
@@ -1866,6 +1963,51 @@ nesnd_cne_pol_journal = {
             nesnd_cne_pol_finish = yes
         }
     }
+    # 方案 4.5：只剩 3 个州，直接判失败（作者定）：不分军阀国、不发失败事件链、不开再统一；撤下全部修正，不能拿回。
+    # 排在四个结局之后（第十一节）；声明在计数到 0 之前；两条同时成立时引擎先走哪条未实测，「分裂」事件另查 3 州。袁世凯的保护随之撤下。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_cne_pol_three_states_tt
+                num_states <= 3
+            }
+        }
+        effect = {
+            nesnd_cne_pol_fail_cleanup = yes
+            hidden_effect = {
+                # 记下本线已按 4.5 失败：起义国日后打赢时 nesnd_cne_pol_line_failed 据此不发失败链、不分军阀国、不开再统一（第⑦批审查第 1 条）。
+                set_global_variable = nesnd_cne_pol_three_states_failed
+                global_var:nesnd_cne_yuan_shikai ?= {
+                    set_character_immortal = no
+                    remove_variable = nesnd_cne_pol_no_exile
+                }
+            }
+            custom_tooltip = nesnd_cne_pol_three_states_end_tt
+        }
+    }
+    # 方案 4.1、4.2：失败计数到 0，照原版 je_warlord_china 的失败结局（00_warlord_china.txt:48-62）发失败事件链（袁世凯，军阀分裂）。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_cne_pol_fail_count_zero_tt
+                has_variable = nesnd_cne_pol_fail_count
+                var:nesnd_cne_pol_fail_count <= 0
+            }
+        }
+        effect = {
+            nesnd_cne_pol_fail_cleanup = yes
+            custom_tooltip = nesnd_cne_warlord_chain_tt
+            nesnd_cne_warlord_begin = yes
+        }
+    }
 
     weight = 1100
 }
@@ -1907,6 +2049,133 @@ nesnd_cne_bal_journal = {
     }
 
     weight = 1099
+}
+
+# 01 解体后的再统一日志（方案 4.4，照原版 je_reunify_china，00_reunify_china.txt:1-147，第⑦批）。
+# 没有人 add_journal_entry：解体设下全局变量 nesnd_cne_warlord_shatters 后，主文化含中华帝国主文化（华北 han、老秦 ce_laoqin，ce_countries.txt CNE 定义）的国家自动开启（照原版 possible）。
+# 原版另在大清计数 ≤3 时以未激活形态预警；这里照样对计数 ≤3 的中华帝国显示。
+nesnd_cne_warlord_reunify = {
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    icon = "gfx/interface/icons/invention_icons/wargaming.dds"
+    group = je_group_foreign_affairs
+    transferable = no
+    can_revolution_inherit = no
+    activation_description = { always = yes }
+
+    modifiers_while_active = {
+        modifier_chinese_warlord_era
+    }
+
+    # 吴国（USM）主文化不含华北、老秦，方案 4.4 点名它也能用：开启条件另加 c:USM（作者授权默认，第⑦批修正待定 4）。
+    is_shown_when_inactive = {
+        OR = {
+            country_has_primary_culture = cu:han
+            country_has_primary_culture = cu:ce_laoqin
+            c:USM ?= this
+        }
+        OR = {
+            has_global_variable = nesnd_cne_warlord_shatters
+            AND = {
+                has_journal_entry = nesnd_cne_pol_journal
+                trigger_if = {
+                    limit = { has_variable = nesnd_cne_pol_fail_count }
+                    var:nesnd_cne_pol_fail_count <= 3
+                }
+            }
+        }
+    }
+
+    possible = {
+        custom_tooltip = {
+            text = nesnd_cne_warlord_shattered_tt
+            has_global_variable = nesnd_cne_warlord_shatters
+        }
+        OR = {
+            country_has_primary_culture = cu:han
+            country_has_primary_culture = cu:ce_laoqin
+            c:USM ?= this
+        }
+    }
+
+    # 完成条件照原版：中央政府须收服全部军阀国；别人须先灭中央政府，再把军阀国全部吞并或收为附庸；不在战争；整州持有燕京；不再是农民征召。
+    # 军阀国取解体时记下的全局名单 nesnd_cne_warlords，不扫全球（原版用 any_country 按文化与地理区筛）。
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            is_at_war = no
+            trigger_if = {
+                limit = {
+                    global_var:nesnd_cne_warlord_central ?= this
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_warlord_no_independent_tt
+                    NOT = {
+                        any_in_global_list = {
+                            variable = nesnd_cne_warlords
+                            is_country_alive = yes
+                            NOT = { THIS = ROOT }
+                            NOT = { is_subject_of_and_not_being_freed = ROOT }
+                        }
+                    }
+                }
+            }
+            trigger_else = {
+                trigger_if = {
+                    limit = {
+                        global_var:nesnd_cne_warlord_central ?= {
+                            is_country_alive = yes
+                        }
+                    }
+                    custom_tooltip = {
+                        text = nesnd_cne_warlord_central_defeated_tt
+                        OR = {
+                            NOT = {
+                                exists = global_var:nesnd_cne_warlord_central
+                            }
+                            global_var:nesnd_cne_warlord_central ?= {
+                                is_country_alive = no
+                            }
+                        }
+                    }
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_warlord_no_independent_tt
+                    NOT = {
+                        any_in_global_list = {
+                            variable = nesnd_cne_warlords
+                            is_country_alive = yes
+                            NOT = { THIS = ROOT }
+                            NOT = { is_subject_of_and_not_being_freed = ROOT }
+                        }
+                    }
+                }
+            }
+            owns_entire_state_region_uncontested = STATE_BEIJING
+            NOT = {
+                has_law_or_variant = law_type:law_peasant_levies
+            }
+        }
+        effect = {
+            remove_global_variable = nesnd_cne_warlord_central
+            # 再统一完成即收尾：撤 nesnd_cne_warlord_shatters，别国的这本日志由下面的 invalid 结局关闭，以后也不再开启（作者授权默认，第⑦批修正待定 3）。
+            hidden_effect = {
+                remove_global_variable = nesnd_cne_warlord_shatters
+                set_global_variable = nesnd_cne_warlord_unified
+            }
+            trigger_event = { id = nesnd_cne_pol.13 popup = yes }
+        }
+    }
+    # 别国已完成再统一：本日志关闭（第⑦批修正待定 3）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { has_global_variable = nesnd_cne_warlord_unified }
+    }
+
+    weight = 1000
 }
 
 # 01 起义国（方案第五节，第⑥批）：两本占领日志。中华帝国一方按对手分两本（日志名不同，内容相同），起义国一方一本。

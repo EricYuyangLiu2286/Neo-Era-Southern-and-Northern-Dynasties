@@ -1358,7 +1358,19 @@ nesnd_cne_pol.9 = {
     }
     on_created_soundeffect = "event:/SFX/UI/Alerts/event_appear"
     icon = "gfx/interface/icons/event_icons/event_military.dds"
-    title = nesnd_cne_pol.9.t
+    # 标题按被平定的起义国分（作者 2026-12-20）：北京公社为红，国族革命政府为褐。
+    title = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_pol.9.t_brown
+                trigger = { has_variable = nesnd_cne_rising_was_NRG }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_pol.9.t_red
+                trigger = { always = yes }
+            }
+        }
+    }
     desc = nesnd_cne_pol.9.d
     flavor = nesnd_cne_pol.9.f
     duration = 3
@@ -1454,6 +1466,253 @@ nesnd_cne_pol.9 = {
         hidden_effect = {
             remove_variable = nesnd_cne_rising_was_BJC
             remove_variable = nesnd_cne_rising_was_NRG
+        }
+    }
+}
+
+# 01 失败事件链（方案 4.2，第⑦批）：计数到 0（主日志失败结局）或起义国胜（nesnd_cne_pol_line_failed）时由 nesnd_cne_warlord_begin 发。
+# 第一个「大执政官」：军人废帝或架空皇帝，袁世凯掌权。hidden_effect 里 90 天后发第二个（作者 2026-12-20）。
+nesnd_cne_pol.10 = {
+    type = country_event
+    placement = root
+    event_image = {
+        video = "votp_conspiring"
+    }
+    on_created_soundeffect = "event:/SFX/UI/Alerts/event_appear"
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    title = nesnd_cne_pol.10.t
+    desc = nesnd_cne_pol.10.d
+    flavor = nesnd_cne_pol.10.f
+    duration = 3
+
+    immediate = {
+        global_var:nesnd_cne_yuan_shikai ?= { save_scope_as = nesnd_cne_yuan_scope }
+        hidden_effect = {
+            trigger_event = { id = nesnd_cne_pol.11 days = 90 }
+            # 链在哪一步、下一步还要等多久：本国中途被吞并、起义国打赢改号时，nesnd_cne_pol_line_failed 据此把链交给改号后的国家接着走（第⑦批修正待定 11）。
+            set_global_variable = nesnd_cne_warlord_wait_11
+            set_global_variable = { name = nesnd_cne_warlord_timer days = 90 }
+        }
+    }
+
+    option = {
+        name = nesnd_cne_pol.10.a
+        default_option = yes
+        custom_tooltip = nesnd_cne_pol.10.a.tt
+    }
+}
+
+# 第二个「称帝」：袁世凯称帝，北洋将领一致抵制。hidden_effect 里 180 天后发第三个（作者 2026-12-20）。
+nesnd_cne_pol.11 = {
+    type = country_event
+    placement = root
+    event_image = {
+        video = "europenorthamerica_before_the_battle"
+    }
+    on_created_soundeffect = "event:/SFX/UI/Alerts/event_appear"
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    title = nesnd_cne_pol.11.t
+    desc = nesnd_cne_pol.11.d
+    flavor = nesnd_cne_pol.11.f
+    duration = 3
+
+    trigger = {
+        has_variable = nesnd_cne_warlord_chain
+    }
+
+    immediate = {
+        global_var:nesnd_cne_yuan_shikai ?= { save_scope_as = nesnd_cne_yuan_scope }
+        hidden_effect = {
+            trigger_event = { id = nesnd_cne_pol.12 days = 180 }
+            remove_global_variable = nesnd_cne_warlord_wait_11
+            set_global_variable = nesnd_cne_warlord_wait_12
+            set_global_variable = { name = nesnd_cne_warlord_timer days = 180 }
+        }
+    }
+
+    option = {
+        name = nesnd_cne_pol.11.a
+        default_option = yes
+        custom_tooltip = nesnd_cne_pol.11.a.tt
+    }
+}
+
+# 第三个「分裂」：各地将领割据（方案 4.3，照原版 warlord_china_events.100）。只剩 3 个州的不分军阀国（方案 4.5）。
+# 链结束：撤袁世凯的保护，设为剩下的中华帝国的统治者（nesnd_cne_warlord_end_chain）。
+nesnd_cne_pol.12 = {
+    type = country_event
+    placement = root
+    event_image = {
+        video = "unspecific_armored_train"
+    }
+    on_created_soundeffect = "event:/SFX/UI/Alerts/event_appear"
+    icon = "gfx/interface/icons/event_icons/event_fire.dds"
+    title = nesnd_cne_pol.12.t
+    desc = nesnd_cne_pol.12.d
+    flavor = nesnd_cne_pol.12.f
+    duration = 3
+
+    trigger = {
+        has_variable = nesnd_cne_warlord_chain
+    }
+
+    immediate = {
+        hidden_effect = {
+            remove_global_variable = nesnd_cne_warlord_wait_12
+            remove_global_variable = nesnd_cne_warlord_timer
+        }
+        if = {
+            limit = { num_states > 3 }
+            nesnd_cne_warlord_shatter = yes
+        }
+        nesnd_cne_warlord_end_chain = yes
+        global_var:nesnd_cne_yuan_shikai ?= { save_scope_as = nesnd_cne_yuan_scope }
+        # 照原版 warlord_china_events.100（events/warlord_china_events.txt:369-418）：随机挑至多四个军阀国，玩家可以改玩其中一个（第⑦批修正待定 8）。
+        hidden_effect = {
+            random_in_global_list = {
+                variable = nesnd_cne_warlords
+                limit = {
+                    is_country_alive = yes
+                    NOT = { has_variable = nesnd_cne_warlord_pick }
+                }
+                set_variable = nesnd_cne_warlord_pick
+                save_scope_as = nesnd_cne_warlord_pick_1
+            }
+            random_in_global_list = {
+                variable = nesnd_cne_warlords
+                limit = {
+                    is_country_alive = yes
+                    NOT = { has_variable = nesnd_cne_warlord_pick }
+                }
+                set_variable = nesnd_cne_warlord_pick
+                save_scope_as = nesnd_cne_warlord_pick_2
+            }
+            random_in_global_list = {
+                variable = nesnd_cne_warlords
+                limit = {
+                    is_country_alive = yes
+                    NOT = { has_variable = nesnd_cne_warlord_pick }
+                }
+                set_variable = nesnd_cne_warlord_pick
+                save_scope_as = nesnd_cne_warlord_pick_3
+            }
+            random_in_global_list = {
+                variable = nesnd_cne_warlords
+                limit = {
+                    is_country_alive = yes
+                    NOT = { has_variable = nesnd_cne_warlord_pick }
+                }
+                set_variable = nesnd_cne_warlord_pick
+                save_scope_as = nesnd_cne_warlord_pick_4
+            }
+            every_in_global_list = {
+                variable = nesnd_cne_warlords
+                limit = { has_variable = nesnd_cne_warlord_pick }
+                remove_variable = nesnd_cne_warlord_pick
+            }
+        }
+    }
+
+    option = {
+        name = nesnd_cne_pol.12.b
+        trigger = {
+            exists = scope:nesnd_cne_warlord_pick_1
+            is_player = yes
+        }
+        custom_tooltip = warlord_china_implosion_tt
+        play_as = scope:nesnd_cne_warlord_pick_1
+    }
+
+    option = {
+        name = nesnd_cne_pol.12.c
+        trigger = {
+            exists = scope:nesnd_cne_warlord_pick_2
+            is_player = yes
+        }
+        custom_tooltip = warlord_china_implosion_tt
+        play_as = scope:nesnd_cne_warlord_pick_2
+    }
+
+    option = {
+        name = nesnd_cne_pol.12.e
+        trigger = {
+            exists = scope:nesnd_cne_warlord_pick_3
+            is_player = yes
+        }
+        custom_tooltip = warlord_china_implosion_tt
+        play_as = scope:nesnd_cne_warlord_pick_3
+    }
+
+    option = {
+        name = nesnd_cne_pol.12.g
+        trigger = {
+            exists = scope:nesnd_cne_warlord_pick_4
+            is_player = yes
+        }
+        custom_tooltip = warlord_china_implosion_tt
+        play_as = scope:nesnd_cne_warlord_pick_4
+    }
+
+    option = {
+        name = nesnd_cne_pol.12.a
+        default_option = yes
+        if = {
+            limit = { has_global_variable = nesnd_cne_warlord_shatters }
+            custom_tooltip = nesnd_cne_pol.12.a.tt
+        }
+        else = {
+            custom_tooltip = nesnd_cne_pol_three_states_end_tt
+        }
+        custom_tooltip = nesnd_cne_pol.12.a.ruler_tt
+    }
+}
+
+# 再统一完成（方案 4.4，照原版 warlord_china_events.101，events/warlord_china_events.txt:506-571）：二选一，奖励照原版。
+nesnd_cne_pol.13 = {
+    type = country_event
+    placement = root
+    event_image = {
+        video = "asia_farmers_market"
+    }
+    on_created_soundeffect = "event:/SFX/UI/Alerts/event_appear"
+    icon = "gfx/interface/icons/event_icons/waving_flag.dds"
+    title = nesnd_cne_pol.13.t
+    desc = nesnd_cne_pol.13.d
+    flavor = nesnd_cne_pol.13.f
+    duration = 3
+
+    # 重建中华帝国：照原版 .101 选项 a，忠诚派 + 对本国不持有的华北、老秦故乡州加宣称（原版按六种文化的故乡；原版用 every_state_region，照抄）。
+    option = {
+        name = nesnd_cne_pol.13.a
+        default_option = yes
+        add_loyalists = {
+            value = large_radicals
+        }
+        every_state_region = {
+            limit = {
+                NOT = {
+                    any_scope_state = {
+                        owner = root
+                    }
+                }
+                OR = {
+                    is_homeland = cu:han
+                    is_homeland = cu:ce_laoqin
+                }
+            }
+            add_claim = ROOT
+        }
+    }
+
+    # 重建华夏：照原版 .101 选项 b，忠诚派 + 军阀时代结束修正（原版 modifier_end_of_warlord_period，5 年）。
+    option = {
+        name = nesnd_cne_pol.13.b
+        add_loyalists = {
+            value = large_radicals
+        }
+        add_modifier = {
+            name = modifier_end_of_warlord_period
+            days = normal_modifier_time
         }
     }
 }
