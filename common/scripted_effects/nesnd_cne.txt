@@ -1697,3 +1697,1607 @@ nesnd_cne_funding_register = {
         set_variable = { name = nesnd_cne_funding_pending months = 2 }
     }
 }
+
+# AC-001–003. The receipt has no recipient when every applicable workplace
+# or school is gone. A late option must take the same no-benefit exit.
+nesnd_cne_ac_first = {
+    if = {
+        limit = { nesnd_cne_ac_unanswered = yes }
+        if = {
+            limit = { NOT = { nesnd_cne_ac_has_case = yes } }
+            nesnd_cne_ac_answer = { CHOICE = 5 }
+        }
+        else_if = {
+            limit = { var:nesnd_cne_ac_entry ?= 1 }
+            trigger_event = { id = nesnd_cne_ac.2 popup = yes }
+        }
+        else = { trigger_event = { id = nesnd_cne_ac.3 popup = yes } }
+    }
+}
+
+nesnd_cne_ac_answer = {
+    if = {
+        limit = { nesnd_cne_ac_unanswered = yes }
+        set_variable = { name = nesnd_cne_ac_choice value = $CHOICE$ }
+        if = {
+            limit = { NOT = { has_journal_entry = nesnd_ac_army } }
+            add_journal_entry = { type = nesnd_ac_army }
+        }
+    }
+}
+
+# Country scope. The two calls below supply state-scope selectors. Restrict
+# to the original recipients whenever at least one still has the right sector.
+nesnd_cne_ac_factories_report = {
+    if = {
+        limit = { any_scope_state = { $SITE$ = yes nesnd_cne_ac_restart = yes } }
+        custom_tooltip = nesnd_cne_ac_restart_tt
+    }
+    else_if = {
+        limit = { any_scope_state = { $SITE$ = yes nesnd_cne_ac_constrained = yes } }
+        custom_tooltip = nesnd_cne_ac_review_tt
+    }
+    else = { custom_tooltip = nesnd_cne_ac_hire_tt }
+    every_scope_state = {
+        limit = { $SITE$ = yes }
+        custom_tooltip = nesnd_cne_ac_state_tt
+        ordered_scope_building = {
+            limit = { nesnd_cne_ac_factory = yes }
+            order_by = { value = occupancy multiply = -1 }
+            position = 0
+            check_range_bounds = no
+            custom_tooltip = nesnd_cne_ac_minimum_tt
+        }
+        if = {
+            limit = { any_scope_building = { nesnd_cne_ac_factory = yes weekly_profit <= 0 } }
+            custom_tooltip = nesnd_cne_ac_unprofitable_tt
+        }
+        else = { custom_tooltip = nesnd_cne_ac_profitable_tt }
+    }
+}
+
+nesnd_cne_ac_industry_report = {
+    if = {
+        limit = { var:nesnd_cne_urban_a_solution ?= 1 }
+        custom_tooltip = nesnd_cne_ac_light_tt
+    }
+    else_if = {
+        limit = { var:nesnd_cne_urban_a_solution ?= 2 }
+        custom_tooltip = nesnd_cne_ac_heavy_tt
+    }
+    else = { custom_tooltip = nesnd_cne_ac_industry_unknown_tt }
+    if = {
+        limit = { any_scope_state = { nesnd_cne_ac_recorded_site = yes } }
+        nesnd_cne_ac_factories_report = { SITE = nesnd_cne_ac_recorded_site }
+    }
+    else = {
+        custom_tooltip = nesnd_cne_ac_substitute_tt
+        nesnd_cne_ac_factories_report = { SITE = nesnd_cne_ac_factory_site }
+    }
+}
+
+# Show the two historical results independently. Do not run the upstream
+# grant again or use its original-owner-only custom localization after a revolt.
+nesnd_cne_ac_law_report = {
+    if = {
+        limit = { var:nesnd_cne_urban_c_$FIELD$_law ?= 1 }
+        custom_tooltip = nesnd_cne_urban_report_$FIELD$_1
+    }
+    else_if = {
+        limit = { var:nesnd_cne_urban_c_$FIELD$_law ?= 2 }
+        custom_tooltip = nesnd_cne_urban_report_$FIELD$_2
+    }
+    else_if = {
+        limit = { var:nesnd_cne_urban_c_$FIELD$_law ?= 3 }
+        custom_tooltip = nesnd_cne_urban_report_$FIELD$_3
+    }
+    else_if = {
+        limit = { var:nesnd_cne_urban_c_$FIELD$_law ?= 4 }
+        custom_tooltip = nesnd_cne_urban_report_$FIELD$_4
+    }
+    else = { custom_tooltip = nesnd_cne_urban_report_$FIELD$_unknown }
+    if = {
+        limit = { exists = var:nesnd_cne_urban_c_$FIELD$_law_actual }
+        custom_tooltip = nesnd_cne_ac_$FIELD$_actual_tt
+    }
+    if = {
+        limit = { any_active_law = { type = { is_same_law_group_as = law_type:$LAW$ } } }
+        custom_tooltip = nesnd_cne_urban_report_$FIELD$_now
+    }
+    else = { custom_tooltip = nesnd_cne_urban_report_$FIELD$_absent }
+}
+
+nesnd_cne_ac_schools_report = {
+    if = {
+        limit = { var:nesnd_cne_urban_c_solution ?= 1 }
+        custom_tooltip = nesnd_cne_ac_university_tt
+    }
+    else_if = {
+        limit = { var:nesnd_cne_urban_c_solution ?= 2 }
+        custom_tooltip = nesnd_cne_ac_art_tt
+    }
+    else = { custom_tooltip = nesnd_cne_ac_school_unknown_tt }
+    nesnd_cne_ac_law_report = { FIELD = vote LAW = law_nesnd_keju_voting }
+    nesnd_cne_ac_law_report = { FIELD = edu LAW = law_academy_schools }
+    every_scope_state = {
+        limit = { nesnd_cne_ac_school = yes }
+        custom_tooltip = nesnd_cne_ac_school_here_tt
+    }
+}
+
+# AC-004–008. Both AI and player use the same lock and the same last check.
+nesnd_cne_ac_commit = {
+    if = {
+        limit = {
+            nesnd_cne_ac_can_commit = yes
+            nesnd_cne_ac_can_$PATH$ = yes
+        }
+        set_variable = { name = nesnd_cne_ac_route value = $ROUTE$ }
+        if = {
+            limit = { NOT = { var:nesnd_cne_ac_route ?= 1 } }
+            nesnd_ac_labor_cleanup = yes
+        }
+        if = {
+            limit = { NOT = { var:nesnd_cne_ac_route ?= 2 } }
+            nesnd_ac_army_cleanup = yes
+        }
+        nesnd_cne_ac_open_$PATH$ = yes
+    }
+}
+
+nesnd_cne_ac_open_old = {
+    if = {
+        limit = { var:nesnd_cne_ac_route ?= 5 }
+        nesnd_cne_ac_finish = { RESULT = 1 }
+    }
+}
+
+# Each caller checks its route before applying its own effects. An ending
+# journal may already be absent from the active list when invalidated.
+nesnd_cne_ac_finish = {
+    if = {
+        limit = {
+            NOT = { has_variable = nesnd_cne_ac_result }
+            OR = {
+                AND = {
+                    nesnd_cne_ac_live = yes
+                    has_variable = nesnd_cne_ac_choice
+                    OR = {
+                        var:nesnd_cne_ac_route ?= 1
+                        var:nesnd_cne_ac_route ?= 2
+                        var:nesnd_cne_ac_route ?= 3
+                        var:nesnd_cne_ac_route ?= 4
+                        var:nesnd_cne_ac_route ?= 5
+                    }
+                }
+                AND = {
+                    has_variable = nesnd_cne_ac_entry
+                    NOT = { nesnd_cne_ac_holder = yes }
+                }
+            }
+        }
+        set_variable = { name = nesnd_cne_ac_result value = $RESULT$ }
+    }
+}
+
+nesnd_cne_ac_cleanup = {
+    nesnd_ac_labor_cleanup = yes
+    nesnd_ac_army_cleanup = yes
+    nesnd_ac_crown_cleanup = yes
+    nesnd_ac_claims_cleanup = yes
+}
+
+# AC-001. Display only. Neither the first decision nor the reception of exiles
+# is executed in an outcome preview, including after a change of government.
+nesnd_cne_ac_report = {
+    custom_tooltip = nesnd_cne_ac_inheritance_tt
+    if = {
+        limit = { has_variable = nesnd_cne_ac_choice }
+        custom_tooltip = nesnd_cne_ac_first_report_tt
+    }
+    if = {
+        limit = {
+            OR = {
+                NOT = { has_variable = nesnd_cne_ac_route }
+                var:nesnd_cne_ac_route ?= 1
+            }
+        }
+        nesnd_ac_labor_report = yes
+    }
+}
+
+# AC-020. Called on the country, including a successor holding the original journal.
+nesnd_ac_preview_labor = {
+    if = {
+        limit = { nesnd_ac_workers_rule = yes }
+        custom_tooltip = nesnd_ac_work_council_tt
+        if = { limit = { has_variable = nesnd_ac_commune_closed } custom_tooltip = nesnd_ac_closed_loss_tt }
+    }
+    else = { custom_tooltip = nesnd_ac_work_reform_tt }
+    custom_tooltip = nesnd_ac_work_test_tt
+    if = {
+        limit = {
+            NOT = { has_law = law_type:law_factory_councils }
+            active_law:lawgroup_labour_associations ?= { has_amendment = amendment_type:amendment_factory_councils }
+        }
+        custom_tooltip = nesnd_ac_amendment_tt
+    }
+    if = {
+        limit = {
+            NOT = { has_law = law_type:law_council_republic }
+            NOT = { has_global_variable_map = first_proletarian_revolution }
+        }
+        custom_tooltip = nesnd_ac_first_revolution_tt
+    }
+    if = { limit = { any_political_movement = { is_political_movement_type = movement_labor } } custom_tooltip = nesnd_ac_labor_movement_tt }
+    if = { limit = { any_political_movement = { is_political_movement_type = movement_socialist } } custom_tooltip = nesnd_ac_socialist_movement_tt }
+    if = { limit = { any_active_party = { party_counts_as_socialist_party = yes party_has_members = yes } } custom_tooltip = nesnd_ac_socialist_party_tt }
+}
+nesnd_cne_ac_open_labor = {
+    if = {
+        limit = {
+            nesnd_ac_labor_window = yes
+            var:nesnd_cne_ac_route ?= 1
+            NOT = { has_variable = nesnd_ac_work_kind }
+        }
+        if = {
+            limit = { nesnd_ac_workers_rule = yes }
+            set_variable = { name = nesnd_ac_work_kind value = 2 }
+        }
+        else = { set_variable = { name = nesnd_ac_work_kind value = 1 } }
+        add_journal_entry = { type = nesnd_ac_work }
+    }
+}
+# Original war goal holder only. Keep beneficiary identity, not a blanket "won war" flag.
+nesnd_ac_note_liberation = {
+    if = {
+        limit = {
+            exists = scope:target_country
+            scope:target_country ?= { is_country_alive = yes is_subject = no }
+            NOT = { scope:target_country = this }
+            NOT = { is_target_in_variable_list = { name = nesnd_ac_liberations target = scope:target_country } }
+        }
+        add_to_variable_list = { name = nesnd_ac_liberations target = scope:target_country }
+    }
+}
+nesnd_ac_work_summary = {
+    if = {
+        limit = { nesnd_ac_subject_liberated = yes }
+        custom_tooltip = nesnd_ac_work_freed_tt
+    }
+    if = {
+        limit = { nesnd_ac_support_independence = yes }
+        custom_tooltip = nesnd_ac_work_support_tt
+    }
+}
+# Only ever examine the owner's current states and actual industrial origins.
+nesnd_ac_work_sample = {
+    if = { limit = { has_variable = nesnd_ac_work_verified } remove_variable = nesnd_ac_work_verified }
+    if = { limit = { has_variable_list = nesnd_ac_work_states } clear_variable_list = nesnd_ac_work_states }
+    if = {
+        limit = { has_variable_list = nesnd_ac_work_origins }
+        every_in_list = {
+            variable = nesnd_ac_work_origins
+            limit = {
+                NOT = {
+                    any_scope_state = {
+                        owner = root
+                        nesnd_ac_factory_open = yes
+                    }
+                }
+            }
+            root = { add_to_variable_list = { name = nesnd_ac_work_states target = prev } }
+        }
+    }
+    if = {
+        limit = {
+            nesnd_ac_work_rights = yes
+            nesnd_ac_has_jobs = yes
+            NOR = {
+                nesnd_ac_labor_pending = yes
+                has_variable_list = nesnd_ac_work_states
+            }
+        }
+        set_variable = nesnd_ac_work_verified
+    }
+}
+
+# AC-021. Only the original country writes uprising, origins, host and loss of supervision.
+# The uprising alone writes its local state list and answer. No conflicting writes on inheritance.
+nesnd_ac_bind_commune = {
+    save_scope_as = nesnd_ac_home
+    set_variable = { name = nesnd_ac_uprising value = scope:nesnd_ac_rebel }
+    scope:nesnd_ac_rebel = {
+        set_variable = { name = nesnd_ac_commune_parent value = scope:nesnd_ac_home }
+        every_scope_state = {
+            limit = { owner = scope:nesnd_ac_rebel }
+            set_variable = { name = nesnd_ac_commune_owner value = scope:nesnd_ac_rebel }
+            scope:nesnd_ac_rebel = { add_to_variable_list = { name = nesnd_ac_communes target = prev } }
+        }
+    }
+}
+# Before defeat, sort only the holders' own states in Chengdu, not countrywide GDP.
+nesnd_ac_refresh_host = {
+    if = {
+        limit = { nesnd_ac_host_sample_live = yes }
+        if = { limit = { has_variable = nesnd_ac_host } remove_variable = nesnd_ac_host }
+        save_scope_as = nesnd_ac_home
+        var:nesnd_ac_uprising = { save_scope_as = nesnd_ac_rebel }
+        s:STATE_SICHUAN = {
+            ordered_scope_state = {
+                limit = {
+                    owner ?= {
+                        NOR = { this = scope:nesnd_ac_home this = scope:nesnd_ac_rebel has_war_with = scope:nesnd_ac_rebel }
+                        is_adjacent_to_country = scope:nesnd_ac_rebel
+                        nesnd_ac_can_receive = yes
+                    }
+                }
+                order_by = this.gdp
+                position = 0
+                check_range_bounds = no
+                scope:nesnd_ac_home = { set_variable = { name = nesnd_ac_host value = prev.owner } }
+            }
+        }
+    }
+}
+nesnd_ac_begin_commune = {
+    if = {
+        limit = {
+            nesnd_ac_labor_window = yes
+            NOT = { has_variable = nesnd_ac_commune_war }
+            var:nesnd_ac_uprising ?= {
+                is_country_alive = yes
+                is_revolutionary = yes
+                has_war_with = prev
+                var:nesnd_ac_commune_parent ?= prev
+                has_variable_list = nesnd_ac_communes
+                any_in_list = {
+                    variable = nesnd_ac_communes
+                    owner ?= prev
+                    var:nesnd_ac_commune_owner ?= prev
+                }
+            }
+        }
+        set_variable = nesnd_ac_commune_war
+        set_global_variable = { name = nesnd_ac_commune_watch value = this }
+        if = { limit = { has_variable = nesnd_ac_work_verified } remove_variable = nesnd_ac_work_verified }
+        save_scope_as = nesnd_ac_home
+        var:nesnd_ac_uprising = {
+            every_in_list = {
+                variable = nesnd_ac_communes
+                limit = {
+                    owner ?= prev
+                    var:nesnd_ac_commune_owner ?= prev
+                    any_scope_building = { is_building_group = bg_manufacturing }
+                }
+                scope:nesnd_ac_home = {
+                    if = {
+                        limit = { NOT = { is_target_in_variable_list = { name = nesnd_ac_work_origins target = prev.state_region } } }
+                        add_to_variable_list = { name = nesnd_ac_work_origins target = prev.state_region }
+                    }
+                }
+            }
+            trigger_event = { id = nesnd_cne_ac.21 popup = yes }
+        }
+        nesnd_ac_refresh_host = yes
+    }
+}
+# AC-021 and 022/023, root is the country replying to .21.
+nesnd_ac_commune_decision = {
+    if = {
+        limit = { nesnd_ac_commune_valid = yes $ELIGIBLE$ = yes }
+        if = {
+            limit = {
+                any_in_list = {
+                    variable = nesnd_ac_communes
+                    owner ?= root
+                    var:nesnd_ac_commune_owner ?= root
+                    state_region = s:STATE_BEIJING
+                }
+            }
+            custom_tooltip = nesnd_ac_beijing_tt
+        }
+        custom_tooltip = nesnd_ac_wartime_tt
+        if = {
+            limit = { always = $AUDIT$ }
+            add_treasury = { value = money_amount_multiplier_small multiply = -1 }
+        }
+        else = {
+            custom_tooltip = nesnd_ac_closed_loss_tt
+            var:nesnd_ac_commune_parent = { set_variable = nesnd_ac_commune_closed }
+        }
+        every_in_list = {
+            variable = nesnd_ac_communes
+            limit = { owner ?= root var:nesnd_ac_commune_owner ?= root }
+            add_modifier = { name = $MEASURE$ }
+            if = {
+                limit = { always = $REQUISITION$ }
+                add_radicals_in_state = { pop_type = peasants value = small_radicals }
+            }
+        }
+        set_variable = { name = nesnd_ac_commune_order value = $ORDER$ }
+    }
+    else = { custom_tooltip = nesnd_ac_labor_expired_tt }
+}
+nesnd_ac_clear_commune_state = {
+    if = { limit = { has_modifier = nesnd_ac_mill } remove_modifier = nesnd_ac_mill }
+    if = { limit = { has_modifier = nesnd_ac_draft } remove_modifier = nesnd_ac_draft }
+    if = { limit = { has_variable = nesnd_ac_commune_owner } remove_variable = nesnd_ac_commune_owner }
+}
+nesnd_ac_clear_towns = {
+    if = {
+        limit = { has_variable_list = nesnd_ac_communes }
+        every_in_list = {
+            variable = nesnd_ac_communes
+            limit = { has_variable = nesnd_ac_commune_owner }
+            nesnd_ac_clear_commune_state = yes
+        }
+        clear_variable_list = nesnd_ac_communes
+    }
+    if = { limit = { has_variable = nesnd_ac_commune_order } remove_variable = nesnd_ac_commune_order }
+    if = { limit = { has_variable = nesnd_ac_commune_parent } remove_variable = nesnd_ac_commune_parent }
+}
+
+# AC-024. The event inherits this particular receiver; a successor in Chengdu gets no request.
+nesnd_ac_dispatch_exiles = {
+    if = {
+        limit = {
+            exists = var:nesnd_ac_host
+            var:nesnd_ac_host ?= {
+                nesnd_ac_can_receive = yes
+                NOT = { this = prev }
+            }
+        }
+        var:nesnd_ac_uprising ?= { save_scope_as = nesnd_ac_losing_commune }
+        var:nesnd_ac_host = {
+            save_scope_as = nesnd_ac_host_country
+            if = {
+                limit = { nesnd_ac_receive_valid = yes }
+                prev = { set_variable = { name = nesnd_ac_commune_outcome value = 2 } }
+                trigger_event = { id = nesnd_cne_ac.24 popup = yes }
+            }
+        }
+    }
+}
+nesnd_ac_forget_origins = {
+    if = { limit = { has_variable_list = nesnd_ac_work_origins } clear_variable_list = nesnd_ac_work_origins }
+    if = { limit = { has_variable_list = nesnd_ac_work_states } clear_variable_list = nesnd_ac_work_states }
+    if = { limit = { has_variable = nesnd_ac_commune_closed } remove_variable = nesnd_ac_commune_closed }
+}
+nesnd_ac_close_commune = {
+    if = {
+        limit = { has_variable = nesnd_ac_commune_war }
+        if = { limit = { has_global_variable = nesnd_ac_commune_watch } remove_global_variable = nesnd_ac_commune_watch }
+        set_variable = nesnd_ac_commune_handled
+        remove_variable = nesnd_ac_commune_war
+    }
+    var:nesnd_ac_uprising ?= { nesnd_ac_clear_towns = yes }
+    nesnd_ac_clear_towns = yes
+    if = { limit = { has_variable = nesnd_ac_uprising } remove_variable = nesnd_ac_uprising }
+    if = { limit = { has_variable = nesnd_ac_host } remove_variable = nesnd_ac_host }
+    if = { limit = { has_variable = nesnd_ac_pair_ended } remove_variable = nesnd_ac_pair_ended }
+    if = { limit = { has_variable = nesnd_ac_rebel_ended } remove_variable = nesnd_ac_rebel_ended }
+}
+nesnd_ac_labor_cleanup = {
+    nesnd_ac_close_commune = yes
+    nesnd_ac_forget_origins = yes
+    if = { limit = { has_variable = nesnd_ac_work_kind } remove_variable = nesnd_ac_work_kind }
+    if = { limit = { has_variable = nesnd_ac_work_verified } remove_variable = nesnd_ac_work_verified }
+    if = { limit = { has_variable = nesnd_ac_commune_handled } remove_variable = nesnd_ac_commune_handled }
+    if = { limit = { has_variable = nesnd_ac_commune_outcome } remove_variable = nesnd_ac_commune_outcome }
+    if = { limit = { has_variable_list = nesnd_ac_liberations } clear_variable_list = nesnd_ac_liberations }
+}
+
+# Read-only, used by the main journal and by the employment journal.
+nesnd_ac_labor_report = {
+    if = {
+        limit = { nesnd_ac_labor_pending = yes }
+        custom_tooltip = nesnd_ac_work_civil_status
+        if = {
+            limit = { has_variable = nesnd_ac_commune_war }
+            custom_tooltip = nesnd_ac_commune_channel_tt
+            if = {
+                limit = { exists = var:nesnd_ac_host }
+                var:nesnd_ac_host = {
+                    save_scope_as = nesnd_ac_channel_country
+                    custom_tooltip = nesnd_ac_commune_channel_host_tt
+                }
+            }
+            else = { custom_tooltip = nesnd_ac_commune_channel_none_tt }
+        }
+    }
+    if = {
+        limit = { var:nesnd_ac_commune_outcome ?= 1 }
+        custom_tooltip = nesnd_ac_commune_won_tt
+    }
+    else_if = {
+        limit = { var:nesnd_ac_commune_outcome ?= 2 }
+        custom_tooltip = nesnd_ac_commune_sent_tt
+    }
+    else_if = {
+        limit = { var:nesnd_ac_commune_outcome ?= 3 }
+        custom_tooltip = nesnd_ac_commune_lost_tt
+    }
+}
+
+# AC-040. Only the mother entry opens this journal. Pin country objects, not tags.
+nesnd_ac_army_pin = {
+    set_variable = { name = nesnd_ac_army_parties_$TAG$ value = c:$TAG$ }
+    set_variable = { name = nesnd_ac_army_places_$TAG$ value = s:STATE_$REGION$ }
+}
+nesnd_cne_ac_open_army = {
+    if = {
+        limit = { nesnd_ac_army_committed = yes }
+        if = {
+            limit = { nesnd_ac_army_eligible = { TAG = NHB REGION = ZHILI } }
+            nesnd_ac_army_pin = { TAG = NHB REGION = ZHILI }
+        }
+        if = {
+            limit = { nesnd_ac_army_eligible = { TAG = NSD REGION = SHANDONG } }
+            nesnd_ac_army_pin = { TAG = NSD REGION = SHANDONG }
+        }
+        if = {
+            limit = { nesnd_ac_army_eligible = { TAG = NSX REGION = JINBEI } }
+            nesnd_ac_army_pin = { TAG = NSX REGION = JINBEI }
+        }
+        else_if = {
+            limit = { nesnd_ac_army_eligible = { TAG = NSX REGION = SHANXI } }
+            nesnd_ac_army_pin = { TAG = NSX REGION = SHANXI }
+        }
+        nesnd_ac_army_review = yes
+    }
+}
+
+# The duty survives expiry of the play reference. It is not reset by a second war.
+nesnd_ac_army_bind_war = {
+    ordered_scope_war = {
+        limit = { nesnd_ac_army_defending = yes }
+        order_by = war_duration_months
+        position = 0
+        check_range_bounds = no
+        scope:nesnd_ac_center = {
+            set_variable = nesnd_ac_army_duty
+            set_variable = { name = nesnd_ac_army_war value = prev.diplomatic_play }
+        }
+    }
+}
+
+# War scope. Never mix generals across fronts belonging to different wars.
+nesnd_ac_army_sample_member = {
+    if = {
+        limit = { exists = scope:nesnd_ac_center.var:nesnd_ac_army_parties_$TAG$ }
+        if = {
+            limit = {
+                is_war_participant = scope:nesnd_ac_center.var:nesnd_ac_army_parties_$TAG$
+                NOT = { is_on_defending_side = scope:nesnd_ac_center.var:nesnd_ac_army_parties_$TAG$ }
+            }
+            scope:nesnd_ac_center = {
+                if = {
+                    limit = { nesnd_ac_army_committed = yes }
+                    set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 9 }
+                    nesnd_ac_army_loss = yes
+                }
+            }
+        }
+        else_if = {
+            limit = { nesnd_ac_army_sent = { COUNTRY = scope:nesnd_ac_center.var:nesnd_ac_army_parties_$TAG$ } }
+            scope:nesnd_ac_center = { set_variable = nesnd_ac_army_served_$TAG$ }
+        }
+    }
+}
+nesnd_ac_army_take_roll = {
+    if = {
+        limit = { nesnd_ac_army_sent = { COUNTRY = scope:nesnd_ac_center } }
+        scope:nesnd_ac_center = { set_variable = nesnd_ac_army_served_center }
+    }
+    nesnd_ac_army_sample_member = { TAG = NHB }
+    if = { limit = { scope:nesnd_ac_center = { nesnd_ac_army_committed = yes } } nesnd_ac_army_sample_member = { TAG = NSD } }
+    if = { limit = { scope:nesnd_ac_center = { nesnd_ac_army_committed = yes } } nesnd_ac_army_sample_member = { TAG = NSX } }
+}
+
+# Country. Recheck validity first, and never ratify a treaty from an end-of-war callback.
+nesnd_ac_army_close_war = {
+    if = {
+        limit = { nesnd_ac_army_committed = yes has_variable = nesnd_ac_army_duty NOT = { has_variable = nesnd_ac_army_postwar } }
+        if = {
+            limit = {
+                nesnd_ac_army_roster_valid = yes
+                has_variable = nesnd_ac_army_ratified
+                nesnd_ac_army_all_bound = yes
+                nesnd_ac_army_all_sent = yes
+            }
+            set_variable = nesnd_ac_army_postwar
+        }
+        else = { nesnd_ac_army_loss = yes }
+    }
+}
+nesnd_ac_army_review = {
+    if = {
+        limit = { nesnd_ac_army_committed = yes }
+        save_temporary_scope_as = nesnd_ac_center
+        if = {
+            limit = { OR = { has_variable = nesnd_ac_army_abandoned NOT = { nesnd_ac_army_roster_valid = yes } } }
+            nesnd_ac_army_loss = yes
+        }
+        else_if = {
+            limit = { has_variable = nesnd_ac_army_ratified NOT = { nesnd_ac_army_all_bound = yes } }
+            nesnd_ac_army_loss = yes
+        }
+        else = {
+            if = {
+                limit = { is_at_war = yes NOT = { has_variable = nesnd_ac_army_duty } }
+                nesnd_ac_army_bind_war = yes
+            }
+            if = {
+                limit = { has_variable = nesnd_ac_army_duty NOT = { has_variable = nesnd_ac_army_postwar } }
+                if = {
+                    limit = { nesnd_ac_army_original_active = yes }
+                    if = { limit = { nesnd_ac_army_all_bound = yes } set_variable = nesnd_ac_army_ratified }
+                    every_scope_war = {
+                        limit = { diplomatic_play ?= scope:nesnd_ac_center.var:nesnd_ac_army_war }
+                        nesnd_ac_army_take_roll = yes
+                    }
+                }
+                else = { nesnd_ac_army_close_war = yes }
+            }
+            if = {
+                limit = {
+                    nesnd_ac_army_committed = yes
+                    is_at_war = no
+                    nesnd_ac_army_all_bound = yes
+                    OR = {
+                        NOT = { has_variable = nesnd_ac_army_duty }
+                        AND = { has_variable = nesnd_ac_army_postwar nesnd_ac_army_all_home = yes }
+                    }
+                }
+                nesnd_ac_army_record = yes
+                nesnd_cne_ac_finish = { RESULT = 1 }
+            }
+        }
+    }
+}
+
+# AC-041. Scan in explicit tie order. Change the selected district only for strictly higher turmoil.
+nesnd_ac_army_consider = {
+    s:STATE_$REGION$ = {
+        every_scope_state = {
+            limit = { owner = scope:nesnd_ac_center nesnd_ac_army_crisis = yes }
+            if = {
+                limit = { exists = scope:nesnd_ac_site }
+                if = {
+                    limit = { turmoil > scope:nesnd_ac_site.turmoil }
+                    save_temporary_scope_as = nesnd_ac_site
+                }
+            }
+            else = { save_temporary_scope_as = nesnd_ac_site }
+        }
+    }
+}
+nesnd_ac_army_pick_site = {
+    save_temporary_scope_as = nesnd_ac_center
+    nesnd_ac_army_consider = { REGION = ZHILI }
+    nesnd_ac_army_consider = { REGION = SHANDONG }
+    nesnd_ac_army_consider = { REGION = JINBEI }
+    nesnd_ac_army_consider = { REGION = SHANXI }
+}
+nesnd_ac_army_appoint = {
+    nesnd_ac_army_pick_site = yes
+    if = {
+        limit = { exists = scope:nesnd_ac_site }
+        ordered_scope_general = {
+            limit = { nesnd_ac_army_stationed = yes }
+            order_by = num_battalions
+            position = 0
+            check_range_bounds = no
+            scope:nesnd_ac_center = {
+                set_variable = nesnd_ac_army_dispatched
+                set_variable = { name = nesnd_ac_army_assignment value = prev }
+                set_variable = { name = nesnd_ac_army_post value = scope:nesnd_ac_site }
+            }
+            if = { limit = { commander_rank < 5 } add_commander_rank = 1 }
+        }
+    }
+}
+
+# AC-042. The actual formation must already be in the receiving HQ.
+nesnd_ac_army_mobilize = {
+    ordered_military_formation = {
+        limit = { nesnd_ac_army_reserve = yes }
+        order_by = num_units
+        position = 0
+        check_range_bounds = no
+        mobilize_army = yes
+        prev = { set_variable = nesnd_ac_army_dispatched }
+    }
+}
+
+nesnd_ac_army_clear_order = {
+    remove_variable = nesnd_ac_army_assignment
+    remove_variable = nesnd_ac_army_post
+    remove_variable = nesnd_ac_army_refusal
+}
+nesnd_ac_army_recheck_order = {
+    if = {
+        limit = {
+            OR = { has_variable = nesnd_ac_army_assignment has_variable = nesnd_ac_army_post has_variable = nesnd_ac_army_refusal }
+            NOT = { nesnd_ac_army_mandate = yes }
+        }
+        nesnd_ac_army_clear_order = yes
+    }
+}
+# AC-043/044. Keep the once-only dispatch marker after the command ends.
+nesnd_ac_army_rotate = {
+    if = {
+        limit = { nesnd_ac_army_accepts = yes }
+        var:nesnd_ac_army_assignment ?= { retire_character = yes }
+        nesnd_ac_army_clear_order = yes
+    }
+    else = { set_variable = nesnd_ac_army_refusal }
+}
+nesnd_ac_army_insist = {
+    var:nesnd_ac_army_assignment ?= { retire_character = yes }
+    add_radicals = { interest_group = ig:ig_armed_forces value = 0.02 }
+    nesnd_ac_army_clear_order = yes
+}
+
+# AC-045. One free tag and one whole state. No CHI event, prior-stage cleanup or free claims.
+nesnd_ac_army_found = {
+    if = {
+        limit = {
+            NOT = { exists = c:$TAG$ }
+            exists = scope:nesnd_ac_general
+            exists = scope:nesnd_ac_district
+            scope:nesnd_ac_district ?= {
+                owner = scope:nesnd_ac_center
+                state_region = s:STATE_$REGION$
+                nesnd_ac_army_site = yes
+            }
+        }
+        create_country = {
+            tag = $TAG$
+            origin = this
+            state = scope:nesnd_ac_district
+            on_created = {
+                activate_law = law_type:law_autocracy
+                activate_law = law_type:law_presidential_republic
+                activate_law = law_type:law_peasant_levies
+            }
+        }
+        # Back in the original country. The state object may have been rebuilt.
+        # Test the actual new owner by the exact region chosen before creation.
+        if = {
+            limit = {
+                exists = c:$TAG$
+                c:$TAG$ ?= {
+                    is_country_alive = yes
+                    any_scope_state = {
+                        state_region = s:STATE_$REGION$
+                        nesnd_ac_army_whole = yes
+                    }
+                }
+                exists = scope:nesnd_ac_general
+            }
+            scope:nesnd_ac_general ?= {
+                if = {
+                    limit = {
+                        is_character_alive = yes
+                        owner = scope:nesnd_ac_center
+                    }
+                    transfer_character = c:$TAG$
+                }
+                # Also accept automatic transfer during creation, but never
+                # install this officer in the centre or another country.
+                if = {
+                    limit = { is_character_alive = yes owner = c:$TAG$ }
+                    set_character_as_ruler = yes
+                }
+            }
+        }
+    }
+}
+nesnd_ac_army_release = {
+    save_temporary_scope_as = nesnd_ac_center
+    var:nesnd_ac_army_post ?= { save_temporary_scope_as = nesnd_ac_district }
+    var:nesnd_ac_army_assignment ?= { save_temporary_scope_as = nesnd_ac_general }
+    if = {
+        limit = { exists = scope:nesnd_ac_district exists = scope:nesnd_ac_general }
+        if = {
+            limit = { scope:nesnd_ac_district = { state_region = s:STATE_ZHILI } }
+            nesnd_ac_army_found = { TAG = NHB REGION = ZHILI }
+        }
+        else_if = {
+            limit = { scope:nesnd_ac_district = { state_region = s:STATE_SHANDONG } }
+            nesnd_ac_army_found = { TAG = NSD REGION = SHANDONG }
+        }
+        else_if = {
+            limit = { scope:nesnd_ac_district = { state_region = s:STATE_JINBEI } }
+            nesnd_ac_army_found = { TAG = NSX REGION = JINBEI }
+        }
+        else_if = {
+            limit = { scope:nesnd_ac_district = { state_region = s:STATE_SHANXI } }
+            nesnd_ac_army_found = { TAG = NSX REGION = SHANXI }
+        }
+        nesnd_ac_army_recheck_order = yes
+    }
+}
+# Re-evaluate name/owner/position even when the old general has died.
+nesnd_ac_army_preparation = {
+    if = {
+        limit = { nesnd_ac_army_pending = yes }
+        nesnd_ac_army_recheck_order = yes
+        if = {
+            limit = { is_ai = yes }
+            if = { limit = { nesnd_ac_army_insist_ready = yes } nesnd_ac_army_insist = yes }
+            else_if = { limit = { nesnd_ac_army_rotate_ready = yes } nesnd_ac_army_rotate = yes }
+            else_if = { limit = { nesnd_ac_army_outside_ready = yes } nesnd_ac_army_mobilize = yes }
+        }
+    }
+}
+
+nesnd_ac_army_cleanup = {
+    nesnd_ac_army_clear_order = yes
+    remove_variable = nesnd_ac_army_abandoned
+    remove_variable = nesnd_ac_army_dispatched
+    remove_variable = nesnd_ac_army_duty
+    remove_variable = nesnd_ac_army_war
+    remove_variable = nesnd_ac_army_ratified
+    remove_variable = nesnd_ac_army_postwar
+    remove_variable = nesnd_ac_army_served_center
+    remove_variable = nesnd_ac_army_parties_NHB
+    remove_variable = nesnd_ac_army_parties_NSD
+    remove_variable = nesnd_ac_army_parties_NSX
+    remove_variable = nesnd_ac_army_places_NHB
+    remove_variable = nesnd_ac_army_places_NSD
+    remove_variable = nesnd_ac_army_places_NSX
+    remove_variable = nesnd_ac_army_served_NHB
+    remove_variable = nesnd_ac_army_served_NSD
+    remove_variable = nesnd_ac_army_served_NSX
+}
+
+# AC-040. Results only, never used to qualify a country or re-open a file.
+# Freeze each participant's finding before the mother journal clears its references.
+nesnd_ac_army_record_member = {
+    if = {
+        limit = { has_variable = nesnd_ac_army_places_$TAG$ NOT = { has_variable = nesnd_ac_army_finding_$TAG$ } }
+        if = {
+            limit = { NOT = { exists = var:nesnd_ac_army_parties_$TAG$ } }
+            set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 2 }
+        }
+        else_if = {
+            limit = { var:nesnd_ac_army_parties_$TAG$ ?= { is_country_alive = no } }
+            set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 2 }
+        }
+        else_if = {
+            limit = { var:nesnd_ac_army_parties_$TAG$ ?= { is_subject = yes } }
+            set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 3 }
+        }
+        else_if = {
+            limit = { var:nesnd_ac_army_parties_$TAG$ ?= { aggressive_diplomatic_plays_permitted = no } }
+            set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 4 }
+        }
+        else_if = {
+            limit = {
+                var:nesnd_ac_army_parties_$TAG$ ?= {
+                    NOR = {
+                        has_government_type = gov_warlord_state
+                        has_government_type = gov_military_dictatorship
+                    }
+                }
+            }
+            set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 5 }
+        }
+        else_if = {
+            limit = { var:nesnd_ac_army_parties_$TAG$ ?= { NOT = { any_scope_general = { num_battalions > 0 } } } }
+            set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 6 }
+        }
+        else_if = {
+            limit = { NOT = { nesnd_ac_army_member_valid = { TAG = $TAG$ } } }
+            set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 7 }
+        }
+        else_if = {
+            limit = { NOT = { nesnd_ac_army_agreement = { TAG = $TAG$ } } }
+            if = {
+                limit = { has_variable = nesnd_ac_army_ratified }
+                set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 8 }
+            }
+            else_if = {
+                limit = { has_variable = nesnd_ac_army_duty NOT = { has_variable = nesnd_ac_army_served_$TAG$ } }
+                set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 12 }
+            }
+            else = { set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 10 } }
+        }
+        else_if = {
+            limit = { has_variable = nesnd_ac_army_duty NOT = { has_variable = nesnd_ac_army_served_$TAG$ } }
+            set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 11 }
+        }
+        else_if = {
+            limit = { has_variable = nesnd_ac_army_postwar nesnd_ac_army_home = { TAG = $TAG$ } }
+            set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 13 }
+        }
+        else_if = {
+            limit = { has_variable = nesnd_ac_army_duty }
+            set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 14 }
+        }
+        else = { set_variable = { name = nesnd_ac_army_finding_$TAG$ value = 1 } }
+    }
+}
+nesnd_ac_army_record = {
+    if = { limit = { var:nesnd_ac_army_places_NSX ?= s:STATE_SHANXI } set_variable = nesnd_ac_army_record_shanxi }
+    nesnd_ac_army_record_member = { TAG = NHB }
+    nesnd_ac_army_record_member = { TAG = NSD }
+    nesnd_ac_army_record_member = { TAG = NSX }
+}
+nesnd_ac_army_loss = {
+    if = {
+        limit = { nesnd_ac_army_committed = yes }
+        save_temporary_scope_as = nesnd_ac_center
+        nesnd_ac_army_record = yes
+        if = {
+            limit = { has_variable = nesnd_ac_army_abandoned }
+            set_variable = { name = nesnd_ac_army_cause value = 1 }
+        }
+        else_if = {
+            limit = { OR = { is_subject = yes aggressive_diplomatic_plays_permitted = no } }
+            set_variable = { name = nesnd_ac_army_cause value = 2 }
+        }
+        else_if = {
+            limit = { NOT = { any_scope_general = { num_battalions > 0 } } }
+            set_variable = { name = nesnd_ac_army_cause value = 3 }
+        }
+        else_if = {
+            limit = { OR = { var:nesnd_ac_army_finding_NHB ?= 9 var:nesnd_ac_army_finding_NSD ?= 9 var:nesnd_ac_army_finding_NSX ?= 9 } }
+            set_variable = { name = nesnd_ac_army_cause value = 4 }
+        }
+        else_if = {
+            limit = { NOT = { nesnd_ac_army_roster_valid = yes } }
+            set_variable = { name = nesnd_ac_army_cause value = 5 }
+        }
+        else_if = {
+            limit = { NOT = { has_variable = nesnd_ac_army_ratified } }
+            set_variable = { name = nesnd_ac_army_cause value = 6 }
+        }
+        else_if = {
+            limit = { NOT = { nesnd_ac_army_all_bound = yes } }
+            set_variable = { name = nesnd_ac_army_cause value = 7 }
+        }
+        else_if = {
+            limit = { NOT = { has_variable = nesnd_ac_army_served_center } }
+            set_variable = { name = nesnd_ac_army_cause value = 8 }
+        }
+        else = { set_variable = { name = nesnd_ac_army_cause value = 9 } }
+        nesnd_cne_ac_finish = { RESULT = 2 }
+    }
+}
+
+# Read-only UI. The scope inside a tooltip is the actual country, state,
+# officer or formation. Use the same filters and ordering as the buttons.
+nesnd_ac_army_show_force = {
+    custom_tooltip_no_bullet = nesnd_ac_army_politics_tt
+    if = { limit = { exists = overlord } custom_tooltip_no_bullet = nesnd_ac_army_overlord_tt }
+    else = { custom_tooltip_no_bullet = nesnd_ac_army_independent_tt }
+    if = { limit = { aggressive_diplomatic_plays_permitted = no } custom_tooltip_no_bullet = nesnd_ac_army_restricted_tt }
+    if = {
+        limit = { any_scope_general = { num_battalions > 0 } }
+        ordered_scope_general = {
+            limit = { num_battalions > 0 }
+            order_by = num_battalions
+            position = 0
+            check_range_bounds = no
+            custom_tooltip_no_bullet = nesnd_ac_army_officer_line_tt
+        }
+    }
+    else = { custom_tooltip_no_bullet = nesnd_ac_army_no_command_tt }
+}
+nesnd_ac_army_show_pact = {
+    if = {
+        limit = { any_scope_treaty = { binds = scope:nesnd_ac_center any_scope_article = { has_type = alliance } } }
+        custom_tooltip_no_bullet = nesnd_ac_army_allied_tt
+    }
+    else_if = {
+        limit = { any_scope_treaty = { binds = scope:nesnd_ac_center any_scope_article = { has_type = defensive_pact } } }
+        custom_tooltip_no_bullet = nesnd_ac_army_bound_tt
+    }
+    else = { custom_tooltip_no_bullet = nesnd_ac_army_unbound_tt }
+}
+# Before the commitment a named candidate may be absent. Afterward the
+# recorded country and its recorded district are the only relevant pair.
+nesnd_ac_army_show_party = {
+    if = {
+        limit = { has_variable = nesnd_ac_army_places_$TAG$ }
+        custom_tooltip_no_bullet = nesnd_ac_army_place_$TAG$_tt
+        if = {
+            limit = { exists = var:nesnd_ac_army_parties_$TAG$ }
+            var:nesnd_ac_army_parties_$TAG$ = {
+                nesnd_ac_army_show_force = yes
+                nesnd_ac_army_show_pact = yes
+                if = {
+                    limit = {
+                        NOT = {
+                            any_scope_state = {
+                                state_region = scope:nesnd_ac_center.var:nesnd_ac_army_places_$TAG$
+                                nesnd_ac_army_whole = yes
+                            }
+                        }
+                    }
+                    custom_tooltip_no_bullet = nesnd_ac_army_not_held_tt
+                }
+            }
+        }
+        else = { custom_tooltip_no_bullet = nesnd_ac_army_absent_$TAG$_tt }
+        if = { limit = { NOT = { has_variable = nesnd_ac_army_duty } } custom_tooltip_no_bullet = nesnd_ac_army_peace_line_tt }
+        else = {
+            if = { limit = { has_variable = nesnd_ac_army_served_$TAG$ } custom_tooltip_no_bullet = nesnd_ac_army_served_tt }
+            else = { custom_tooltip_no_bullet = nesnd_ac_army_not_sent_tt }
+            if = { limit = { NOT = { has_variable = nesnd_ac_army_postwar } } custom_tooltip_no_bullet = nesnd_ac_army_home_later_tt }
+            else_if = { limit = { nesnd_ac_army_home = { TAG = $TAG$ } } custom_tooltip_no_bullet = nesnd_ac_army_home_done_tt }
+            else = { custom_tooltip_no_bullet = nesnd_ac_army_home_due_tt }
+        }
+    }
+    else_if = {
+        limit = { nesnd_ac_army_pending = yes }
+        if = {
+            limit = { exists = c:$TAG$ }
+            c:$TAG$ = {
+                nesnd_ac_army_show_force = yes
+                nesnd_ac_army_show_pact = yes
+                if = {
+                    limit = { any_scope_state = { state_region = s:STATE_$REGION$ nesnd_ac_army_whole = yes } }
+                    custom_tooltip_no_bullet = nesnd_ac_army_base_$REGION$_tt
+                }
+                else_if = {
+                    limit = { any_scope_state = { state_region = s:STATE_$OTHER$ nesnd_ac_army_whole = yes } }
+                    custom_tooltip_no_bullet = nesnd_ac_army_base_$OTHER$_tt
+                }
+                else = { custom_tooltip_no_bullet = nesnd_ac_army_no_base_$TAG$_tt }
+            }
+        }
+        else = { custom_tooltip_no_bullet = nesnd_ac_army_absent_$TAG$_tt }
+    }
+}
+nesnd_ac_army_show_roster = {
+    save_temporary_scope_as = nesnd_ac_center
+    nesnd_ac_army_show_force = yes
+    if = {
+        limit = { has_variable = nesnd_ac_army_duty }
+        if = { limit = { has_variable = nesnd_ac_army_served_center } custom_tooltip_no_bullet = nesnd_ac_army_served_tt }
+        else = { custom_tooltip_no_bullet = nesnd_ac_army_not_sent_tt }
+    }
+    nesnd_ac_army_show_party = { TAG = NHB REGION = ZHILI OTHER = ZHILI }
+    nesnd_ac_army_show_party = { TAG = NSD REGION = SHANDONG OTHER = SHANDONG }
+    nesnd_ac_army_show_party = { TAG = NSX REGION = JINBEI OTHER = SHANXI }
+}
+nesnd_ac_army_show_site = {
+    nesnd_ac_army_pick_site = yes
+    if = {
+        limit = { exists = scope:nesnd_ac_site }
+        scope:nesnd_ac_site = { custom_tooltip_no_bullet = nesnd_ac_army_site_line_tt }
+    }
+    else = { custom_tooltip_no_bullet = nesnd_ac_army_no_site_tt }
+}
+nesnd_ac_army_show_local = {
+    if = {
+        limit = { any_scope_general = { nesnd_ac_army_stationed = yes } }
+        ordered_scope_general = {
+            limit = { nesnd_ac_army_stationed = yes }
+            order_by = num_battalions
+            position = 0
+            check_range_bounds = no
+            custom_tooltip_no_bullet = nesnd_ac_army_candidate_tt
+        }
+    }
+    else = { custom_tooltip_no_bullet = nesnd_ac_army_no_local_tt }
+}
+nesnd_ac_army_show_reserve = {
+    if = {
+        limit = { any_military_formation = { nesnd_ac_army_reserve = yes } }
+        ordered_military_formation = {
+            limit = { nesnd_ac_army_reserve = yes }
+            order_by = num_units
+            position = 0
+            check_range_bounds = no
+            custom_tooltip_no_bullet = nesnd_ac_army_reserve_line_tt
+        }
+    }
+    else = { custom_tooltip_no_bullet = nesnd_ac_army_no_reserve_tt }
+}
+nesnd_ac_army_show_orders = {
+    var:nesnd_ac_army_post ?= { custom_tooltip_no_bullet = nesnd_ac_army_site_line_tt }
+    var:nesnd_ac_army_assignment ?= {
+        if = { limit = { is_character_alive = yes } custom_tooltip_no_bullet = nesnd_ac_army_officer_line_tt }
+        if = { limit = { NOT = { nesnd_ac_army_stationed = yes } } custom_tooltip_no_bullet = nesnd_ac_army_away_tt }
+    }
+    if = { limit = { NOT = { has_law_or_variant = law_type:law_appointed_bureaucrats } } custom_tooltip_no_bullet = nesnd_ac_army_no_officials_tt }
+    if = { limit = { NOT = { has_law_or_variant = law_type:law_dedicated_police } } custom_tooltip_no_bullet = nesnd_ac_army_no_police_tt }
+    if = {
+        limit = { active_law:lawgroup_land_reform ?= { has_amendment = amendment_type:amendment_nesnd_cne_estate_ownership } }
+        custom_tooltip_no_bullet = nesnd_ac_army_land_clause_tt
+    }
+    if = {
+        limit = { active_law:lawgroup_army_model ?= { has_amendment = amendment_type:amendment_nesnd_cne_chartered_districts } }
+        custom_tooltip_no_bullet = nesnd_ac_army_army_clause_tt
+    }
+    if = { limit = { var:nesnd_ac_army_post ?= { turmoil > 0.25 } } custom_tooltip_no_bullet = nesnd_ac_army_turmoil_high_tt }
+}
+nesnd_ac_army_show_release = {
+    var:nesnd_ac_army_post ?= {
+        if = { limit = { state_region = s:STATE_ZHILI } custom_tooltip_no_bullet = nesnd_ac_army_name_NHB_tt }
+        else_if = { limit = { state_region = s:STATE_SHANDONG } custom_tooltip_no_bullet = nesnd_ac_army_name_NSD_tt }
+        else_if = {
+            limit = { OR = { state_region = s:STATE_SHANXI state_region = s:STATE_JINBEI } }
+            custom_tooltip_no_bullet = nesnd_ac_army_name_NSX_tt
+        }
+    }
+    custom_tooltip_no_bullet = nesnd_ac_army_three_laws_tt
+}
+nesnd_ac_army_show_districts = {
+    if = {
+        limit = { nesnd_ac_army_choose = yes }
+        every_scope_state = {
+            limit = {
+                OR = {
+                    state_region = s:STATE_ZHILI
+                    state_region = s:STATE_SHANDONG
+                    state_region = s:STATE_JINBEI
+                    state_region = s:STATE_SHANXI
+                }
+            }
+            custom_tooltip_no_bullet = nesnd_ac_army_site_line_tt
+            if = { limit = { is_capital = yes } custom_tooltip_no_bullet = nesnd_ac_army_capital_tt }
+            if = { limit = { NOT = { nesnd_ac_army_whole = yes } } custom_tooltip_no_bullet = nesnd_ac_army_partial_tt }
+        }
+        nesnd_ac_army_show_site = yes
+        nesnd_ac_army_show_local = yes
+        nesnd_ac_army_show_reserve = yes
+    }
+    else_if = {
+        limit = { nesnd_ac_army_pending = yes has_variable = nesnd_ac_army_post }
+        nesnd_ac_army_show_orders = yes
+        if = { limit = { has_variable = nesnd_ac_army_refusal } nesnd_ac_army_show_release = yes }
+    }
+    else = { custom_tooltip_no_bullet = nesnd_ac_army_districts_closed_tt }
+}
+
+# AC-060/061. One snapshot per month for the status line. The final check always reads live data.
+nesnd_ac_residents_refresh = {
+    if = {
+        limit = { any_scope_state = { nesnd_ac_mixed_industry = yes } }
+        remove_variable = nesnd_ac_map_all_factories
+    }
+    else = { set_variable = nesnd_ac_map_all_factories }
+    set_variable = { name = nesnd_cne_ac_residents_due value = nesnd_ac_residents_unmet }
+}
+nesnd_ac_industry_refresh = {
+    set_variable = { name = nesnd_cne_ac_industry_due value = nesnd_ac_industry_unmet }
+}
+nesnd_ac_jobs_docket = {
+    if = {
+        limit = { nesnd_ac_jobs_case = yes NOT = { has_variable = nesnd_cne_ac_jobs } }
+        trigger_event = { id = nesnd_cne_ac.62 popup = yes }
+    }
+}
+nesnd_ac_court_docket = {
+    if = {
+        limit = { nesnd_ac_injury_case = yes NOT = { has_variable = nesnd_cne_ac_heard } }
+        trigger_event = { id = nesnd_cne_ac.63 popup = yes }
+    }
+    else_if = {
+        limit = { nesnd_ac_procurement_case = yes NOT = { has_variable = nesnd_cne_ac_purchase } }
+        trigger_event = { id = nesnd_cne_ac.64 popup = yes }
+    }
+}
+nesnd_cne_ac_open_nation = {
+    if = {
+        limit = {
+            nesnd_cne_ac_live = yes
+            var:nesnd_cne_ac_route ?= 3
+            NOT = { has_journal_entry = nesnd_ac_nation }
+        }
+        add_journal_entry = { type = nesnd_ac_nation }
+        nesnd_ac_review_government = yes
+        if = {
+            limit = { nesnd_ac_nation_live = yes }
+            nesnd_ac_land_refresh = yes
+            nesnd_ac_residents_refresh = yes
+            if = { limit = { is_ai = no } nesnd_ac_jobs_docket = yes }
+        }
+    }
+}
+nesnd_cne_ac_open_crown = {
+    if = {
+        limit = {
+            nesnd_cne_ac_live = yes
+            var:nesnd_cne_ac_route ?= 4
+            NOT = { has_journal_entry = nesnd_ac_crown }
+        }
+        add_journal_entry = { type = nesnd_ac_crown }
+        nesnd_ac_review_government = yes
+        if = {
+            limit = { nesnd_ac_crown_live = yes }
+            nesnd_ac_land_refresh = yes
+            nesnd_ac_industry_refresh = yes
+            if = { limit = { is_ai = no } nesnd_ac_court_docket = yes }
+        }
+    }
+}
+
+# A child may already have left the active list when its failure outcome executes.
+nesnd_ac_review_government = {
+    if = {
+        limit = {
+            nesnd_cne_ac_live = yes
+            OR = {
+                AND = { var:nesnd_cne_ac_route ?= 3 nesnd_ac_nation_lost = yes }
+                AND = { var:nesnd_cne_ac_route ?= 4 NOT = { nesnd_cne_ac_can_crown = yes } }
+            }
+        }
+        nesnd_cne_ac_finish = { RESULT = 2 }
+    }
+}
+nesnd_ac_crown_cleanup = {
+    remove_variable = nesnd_ac_map_all_factories
+    remove_variable = nesnd_cne_ac_jobs
+    remove_variable = nesnd_cne_ac_heard
+    remove_variable = nesnd_cne_ac_purchase
+    remove_variable = nesnd_cne_ac_residents_due
+    remove_variable = nesnd_cne_ac_industry_due
+}
+
+# AC-067. The historical dynasty marker is never granted by a law or by the accession of a ruler.
+nesnd_cne_mu_reconcile = {
+    if = {
+        limit = { has_variable = the_dynasty_of_mu_variable has_game_started = yes }
+        if = {
+            limit = { NOT = { nesnd_cne_urban_owner = yes } }
+            remove_variable = the_dynasty_of_mu_variable
+        }
+        else_if = {
+            limit = { country_has_monarchy_law = no }
+            remove_variable = the_dynasty_of_mu_variable
+            if = {
+                limit = { NOT = { has_law = law_type:law_colonial_administration } }
+                save_scope_as = nesnd_ac_bulletin_origin
+                trigger_event = { id = flavorCNE.11 popup = yes }
+            }
+        }
+        else_if = {
+            limit = {
+                NOT = { has_variable = nesnd_cne_mu_in_succession }
+                exists = ruler
+                ruler ?= {
+                    is_ruler_of_own_country = yes
+                    NOT = { nesnd_cne_mu_relative = yes }
+                }
+            }
+            remove_variable = the_dynasty_of_mu_variable
+        }
+        if = {
+            limit = { NOT = { has_variable = the_dynasty_of_mu_variable } }
+            remove_variable = nesnd_cne_mu_death
+        }
+    }
+}
+# Death and accession are separate character callbacks. Either can observe the completed handover.
+nesnd_cne_mu_check_succession = {
+    if = {
+        limit = {
+            nesnd_cne_mu_chimin_reigns = yes
+            has_variable = nesnd_cne_mu_death
+            NOT = { has_global_variable = ce_cne_events_12_happened_flag }
+        }
+        trigger_event = { id = flavorCNE.12 popup = yes }
+    }
+}
+# AC-069. Do not interpret an interim successor created during kill_character as the final choice.
+nesnd_cne_mu_settle_succession = {
+    remove_variable = nesnd_cne_mu_in_succession
+    nesnd_cne_mu_reconcile = yes
+    if = {
+        limit = {
+            nesnd_cne_mu_court = yes
+            any_scope_character = { has_template = CNE_mu_muzi }
+            s:STATE_CALIFORNIA = { any_scope_state = { exists = owner } }
+        }
+        set_variable = { name = nesnd_story_mu_journey_pending months = 7 }
+        trigger_event = { id = flavorCNE.14 months = 4 }
+    }
+}
+
+# AC-062–064. These reports have no population or law effects.
+nesnd_ac_hearing_history = {
+    custom_tooltip = nesnd_ac_first_case_tt
+    if = {
+        limit = { var:nesnd_cne_ac_entry ?= 3 }
+        nesnd_cne_ac_law_report = { FIELD = vote LAW = law_nesnd_keju_voting }
+        nesnd_cne_ac_law_report = { FIELD = edu LAW = law_academy_schools }
+    }
+}
+nesnd_ac_factories_in_case = {
+    every_scope_state = {
+        limit = { any_scope_building = { nesnd_ac_manufacturing = yes } }
+        custom_tooltip = nesnd_ac_factory_state_tt
+    }
+}
+nesnd_ac_farms_in_case = {
+    every_scope_state = {
+        limit = { nesnd_ac_farm_employment = yes }
+        custom_tooltip = nesnd_ac_farm_state_tt
+    }
+}
+
+# Country checks are done once per construction or page turn. Neither the
+# candidate loop nor the page loop scans factories or counts the initial states.
+nesnd_ac_list_by_policy = {
+    if = {
+        limit = { var:nesnd_cne_ac_route ?= 3 }
+        $ACTION$ = { FILTER = nesnd_ac_area_home }
+    }
+    else_if = {
+        limit = { nesnd_ac_old_held < 29 }
+        $ACTION$ = { FILTER = nesnd_ac_area_old }
+    }
+    else_if = {
+        limit = { nesnd_cne_ac_ruling = yes }
+        $ACTION$ = { FILTER = nesnd_ac_area_border }
+    }
+    else = { $ACTION$ = { FILTER = nesnd_ac_area_inner } }
+}
+
+# AC-080: the only queue lives on this uninterrupted event chain. A split region
+# may appear more than once in a strategic region, but only once on this list.
+nesnd_ac_collect_claims = {
+    every_scope_interest_marker = {
+        region = {
+            every_scope_state = {
+                state_region = {
+                    if = {
+                        limit = {
+                            nesnd_ac_area_common = { C = root }
+                            $FILTER$ = { C = root }
+                            NOT = { any_in_list = { list = nesnd_ac_choices this = prev } }
+                        }
+                        add_to_list = nesnd_ac_choices
+                    }
+                }
+            }
+        }
+    }
+    nesnd_ac_claim_page = { FILTER = $FILTER$ }
+}
+
+# Consume each displayed entry once. Unseen entries travel to the next popup.
+# Never fire on an empty page, including after political or ownership changes.
+nesnd_ac_claim_page = {
+    clear_saved_scope = nesnd_ac_slot_a
+    clear_saved_scope = nesnd_ac_slot_b
+    clear_saved_scope = nesnd_ac_slot_c
+    clear_saved_scope = nesnd_ac_slot_d
+    clear_saved_scope = nesnd_ac_slot_e
+    clear_saved_scope = nesnd_ac_slot_f
+    every_in_list = {
+        list = nesnd_ac_choices
+        limit = { nesnd_ac_area_common = { C = root } $FILTER$ = { C = root } }
+        if = {
+            limit = { NOT = { exists = scope:nesnd_ac_slot_a } }
+            save_scope_as = nesnd_ac_slot_a
+            remove_from_list = nesnd_ac_choices
+        }
+        else_if = {
+            limit = { NOT = { exists = scope:nesnd_ac_slot_b } }
+            save_scope_as = nesnd_ac_slot_b
+            remove_from_list = nesnd_ac_choices
+        }
+        else_if = {
+            limit = { NOT = { exists = scope:nesnd_ac_slot_c } }
+            save_scope_as = nesnd_ac_slot_c
+            remove_from_list = nesnd_ac_choices
+        }
+        else_if = {
+            limit = { NOT = { exists = scope:nesnd_ac_slot_d } }
+            save_scope_as = nesnd_ac_slot_d
+            remove_from_list = nesnd_ac_choices
+        }
+        else_if = {
+            limit = { NOT = { exists = scope:nesnd_ac_slot_e } }
+            save_scope_as = nesnd_ac_slot_e
+            remove_from_list = nesnd_ac_choices
+        }
+        else_if = {
+            limit = { NOT = { exists = scope:nesnd_ac_slot_f } }
+            save_scope_as = nesnd_ac_slot_f
+            remove_from_list = nesnd_ac_choices
+        }
+    }
+    if = {
+        limit = { nesnd_ac_claim_open = yes exists = scope:nesnd_ac_slot_a }
+        trigger_event = { id = nesnd_cne_ac.80 popup = yes }
+    }
+}
+
+# AC-080 / 083: display the current situation again at selection or withdrawal.
+# No play, pact, transfer, discount, progress change or claim in these effects.
+nesnd_ac_record_choice = {
+    if = {
+        limit = {
+            nesnd_ac_claim_open = yes
+            scope:$SLOT$ ?= { nesnd_ac_claim_candidate = yes }
+        }
+        scope:$SLOT$ = { nesnd_ac_claim_report = yes }
+        custom_tooltip = nesnd_ac_claim_recorded_tt
+        hidden_effect = {
+            set_variable = { name = nesnd_ac_claim_region value = scope:$SLOT$ }
+        }
+    }
+    else = { custom_tooltip = nesnd_ac_claim_lapsed_tt }
+}
+
+# State region scope. Read the actual subject hierarchy; never price a split
+# region as one state. The native action and war goal panels remain authoritative.
+nesnd_ac_claim_report = {
+    custom_tooltip = nesnd_ac_interest_tt
+    if = {
+        limit = { root = { has_claim = prev } }
+        custom_tooltip = nesnd_ac_existing_tt
+    }
+    else_if = {
+        limit = { nesnd_uni_scope_region = no }
+        if = {
+            limit = { nesnd_ac_claim_external_candidate = yes }
+            custom_tooltip = nesnd_ac_external_open_tt
+        }
+        else = { custom_tooltip = nesnd_ac_external_block_tt }
+    }
+    else_if = {
+        limit = {
+            root = { has_journal_entry = nesnd_uni_country NOT = { has_global_variable = nesnd_uni_declared } }
+        }
+        if = {
+            limit = {
+                OR = {
+                    any_scope_state = { owner = root }
+                    any_neighbouring_state = { owner = root }
+                }
+                any_scope_state = { owner ?= { NOR = { this = root is_subject_of = root } } }
+            }
+            custom_tooltip = nesnd_ac_contact_tt
+        }
+        else = { custom_tooltip = nesnd_ac_contact_block_tt }
+    }
+    else = { custom_tooltip = nesnd_ac_no_contact_tt }
+    every_scope_state = {
+        limit = { exists = owner }
+        if = {
+            limit = { owner = root }
+            custom_tooltip = nesnd_ac_own_part_tt
+        }
+        else = {
+            if = {
+                limit = { owner = { is_subject = yes } }
+                custom_tooltip = nesnd_ac_subject_part_tt
+                if = {
+                    limit = { owner = { nesnd_ac_can_negotiate_subject = yes } }
+                    custom_tooltip = nesnd_ac_subject_trade_tt
+                }
+                else = { custom_tooltip = nesnd_ac_subject_block_tt }
+                if = {
+                    limit = { owner = { overlord ?= { NOT = { this = root } } } }
+                    custom_tooltip = nesnd_ac_subject_goal_tt
+                }
+            }
+            else = { custom_tooltip = nesnd_ac_free_part_tt }
+            if = {
+                limit = { nesnd_ac_can_negotiate_state = yes }
+                custom_tooltip = nesnd_ac_state_trade_tt
+            }
+            else = { custom_tooltip = nesnd_ac_state_block_tt }
+            if = {
+                limit = { is_treaty_port = yes }
+                custom_tooltip = nesnd_ac_treaty_port_tt
+            }
+            else_if = {
+                limit = { has_claim_by = root }
+                custom_tooltip = nesnd_ac_return_tt
+            }
+            else = { custom_tooltip = nesnd_ac_conquer_tt }
+            if = {
+                limit = {
+                    OR = {
+                        owner = { has_truce_with = root }
+                        owner = { overlord ?= { NOT = { this = root } has_truce_with = root } }
+                    }
+                }
+                custom_tooltip = nesnd_ac_truce_tt
+            }
+        }
+    }
+    custom_tooltip = nesnd_ac_play_terms_tt
+}
+
+# AC-085 / AC-001: no effect on established rights or on the unification JEs.
+nesnd_ac_claims_cleanup = {
+    remove_variable = nesnd_ac_claim_region
+    remove_variable = nesnd_ac_external_used
+    clear_variable_list = nesnd_ac_restored_regions
+    clear_variable_list = nesnd_ac_homelands
+    remove_list_global_variable = { name = nesnd_ac_land_offices target = this }
+}
+
+# AC-060 / 061. The scoped country is the holder, not any of the foreign
+# owners of homeland states. This is a display index, never a victory test.
+nesnd_ac_land_refresh = {
+    if = {
+        limit = { NOT = { is_target_in_global_variable_list = { name = nesnd_ac_land_offices target = this } } }
+        add_to_global_variable_list = { name = nesnd_ac_land_offices target = this }
+    }
+    clear_variable_list = nesnd_ac_homelands
+    save_scope_as = nesnd_ac_home_country
+    every_scope_homeland_state = {
+        scope:nesnd_ac_home_country = {
+            if = {
+                limit = { NOT = { is_target_in_variable_list = { name = nesnd_ac_homelands target = prev.state_region } } }
+                add_to_variable_list = { name = nesnd_ac_homelands target = prev.state_region }
+            }
+        }
+    }
+}
+nesnd_ac_drop_stale_claim = {
+    if = {
+        limit = { has_variable = nesnd_ac_claim_region NOT = { nesnd_ac_claim_valid = yes } }
+        remove_variable = nesnd_ac_claim_region
+    }
+}
+
+# Read-only report used by both government journals. State lists are live;
+# only membership in the primary culture homeland union is refreshed monthly.
+nesnd_ac_land_report = {
+    custom_tooltip = nesnd_ac_land_summary
+    every_in_list = {
+        variable = nesnd_ac_homelands
+        limit = { any_scope_state = { NOT = { owner = root } } }
+        custom_tooltip = nesnd_ac_home_missing_tt
+    }
+    if = {
+        limit = { nesnd_ac_old_held < 29 }
+        nesnd_ac_report_original = { REGION = STATE_ALXA }
+        nesnd_ac_report_original = { REGION = STATE_AMUR }
+        nesnd_ac_report_original = { REGION = STATE_BEIJING }
+        nesnd_ac_report_original = { REGION = STATE_CHENGDE }
+        nesnd_ac_report_original = { REGION = STATE_GANSU }
+        nesnd_ac_report_original = { REGION = STATE_HANZHONG }
+        nesnd_ac_report_original = { REGION = STATE_HENAN }
+        nesnd_ac_report_original = { REGION = STATE_YILUO }
+        nesnd_ac_report_original = { REGION = STATE_NANYANG }
+        nesnd_ac_report_original = { REGION = STATE_HEXI }
+        nesnd_ac_report_original = { REGION = STATE_HINGGAN }
+        nesnd_ac_report_original = { REGION = STATE_CHAHAR }
+        nesnd_ac_report_original = { REGION = STATE_TAOAN }
+        nesnd_ac_report_original = { REGION = STATE_JINBEI }
+        nesnd_ac_report_original = { REGION = STATE_NINGXIA }
+        nesnd_ac_report_original = { REGION = STATE_GONGCHANG }
+        nesnd_ac_report_original = { REGION = STATE_NORTHERN_ANHUI }
+        nesnd_ac_report_original = { REGION = STATE_NORTHERN_MANCHURIA }
+        nesnd_ac_report_original = { REGION = STATE_OUTER_MANCHURIA }
+        nesnd_ac_report_original = { REGION = STATE_BOLI }
+        nesnd_ac_report_original = { REGION = STATE_SHAANBEI }
+        nesnd_ac_report_original = { REGION = STATE_SHANDONG }
+        nesnd_ac_report_original = { REGION = STATE_JIAOHAI }
+        nesnd_ac_report_original = { REGION = STATE_SHANXI }
+        nesnd_ac_report_original = { REGION = STATE_SHENGJING }
+        nesnd_ac_report_original = { REGION = STATE_SONGJIANG }
+        nesnd_ac_report_original = { REGION = STATE_SOUTHERN_MANCHURIA }
+        nesnd_ac_report_original = { REGION = STATE_XIAN }
+        nesnd_ac_report_original = { REGION = STATE_ZHILI }
+    }
+    every_scope_state = {
+        limit = { nesnd_ac_is_new_land = yes is_incorporated = no }
+        custom_tooltip = nesnd_ac_integrate_here_tt
+    }
+}
+
+# The original set comes from nesnd_cne_initial_reform_state. Fully lost
+# provinces do not occur in the owner's state list.
+nesnd_ac_report_original = {
+    if = {
+        limit = { NOT = { owns_entire_state_region = $REGION$ } }
+        s:$REGION$ = { custom_tooltip = nesnd_ac_old_missing_tt }
+    }
+}

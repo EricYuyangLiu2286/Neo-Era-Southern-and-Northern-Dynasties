@@ -1,7 +1,7 @@
 ﻿# nesnd_cne_confidence.txt
 # Native political revolutions/secessions, not the scripted republican campaign.
-on_revolution_start = { on_actions = { nesnd_cne_native_revolution_notice nesnd_cne_urban_note_uprising } }
-on_secession_start = { on_actions = { nesnd_cne_native_revolution_notice } }
+on_revolution_start = { on_actions = { nesnd_cne_native_revolution_notice nesnd_cne_urban_note_uprising nesnd_ac_labor_revolution } }
+on_secession_start = { on_actions = { nesnd_cne_native_revolution_notice nesnd_ac_secession_check } }
 nesnd_cne_native_revolution_notice = {
  effect = { if = { limit = { nesnd_reform_active = yes has_journal_entry = ce_cne_land_reform } set_variable = nesnd_cne_native_revolution_began } }
 }
@@ -42,8 +42,8 @@ nesnd_cne_confidence_wargoal = {
 
 # nesnd_cne_estate_ownership.txt
 # GAME 00_code_on_actions: ROOT is a state for both callbacks.
-on_state_owner_change = { on_actions = { nesnd_cne_estate_owner_changed nesnd_cne_urban_new_owner } }
-on_state_created = { on_actions = { nesnd_cne_estate_owner_changed nesnd_cne_urban_new_owner } }
+on_state_owner_change = { on_actions = { nesnd_cne_estate_owner_changed nesnd_cne_urban_new_owner nesnd_ac_commune_state_changed nesnd_ac_refresh_commune_channel nesnd_ac_army_district_changed nesnd_ac_register_restored } }
+on_state_created = { on_actions = { nesnd_cne_estate_owner_changed nesnd_cne_urban_new_owner nesnd_ac_refresh_commune_channel nesnd_ac_army_district_changed nesnd_ac_register_restored } }
 nesnd_cne_estate_owner_changed = {
  effect = {
   if = { limit = { exists = c:CNE }
@@ -57,7 +57,7 @@ nesnd_cne_estate_owner_changed = {
 
 # nesnd_cne_military_estates.txt
 # Scripted activations can bypass the law group's enactment check.
-on_law_activated = { on_actions = { nesnd_cne_check_estate_law } }
+on_law_activated = { on_actions = { nesnd_cne_check_estate_law nesnd_ac_law_check nesnd_ac_claim_law_changed } }
 
 nesnd_cne_check_estate_law = {
     trigger = {
@@ -73,7 +73,7 @@ nesnd_cne_check_estate_law = {
 }
 
 # nesnd_cne_programs.txt
-on_monthly_pulse_country = { on_actions = { nesnd_cne_orphan_program_cleanup nesnd_cne_urban_monthly } }
+on_monthly_pulse_country = { on_actions = { nesnd_cne_orphan_program_cleanup nesnd_cne_urban_monthly nesnd_cne_ac_monthly nesnd_ac_labor_monthly nesnd_cne_mu_monthly nesnd_ac_claim_monthly } }
 nesnd_cne_orphan_program_cleanup = {
     trigger = { has_variable = nesnd_cne_programs_running NOT = { has_journal_entry = ce_cne_land_reform } }
 
@@ -126,4 +126,486 @@ nesnd_cne_urban_new_owner = {
         }
     }
     effect = { nesnd_cne_urban_register_city = yes }
+}
+
+on_civil_war_won = { on_actions = { nesnd_cne_ac_winner nesnd_ac_labor_winner } }
+
+on_diplo_play_war_start = { on_actions = { nesnd_ac_commune_war_started nesnd_ac_refresh_commune_channel nesnd_ac_army_war_begun } }
+
+on_revolution_end = { on_actions = { nesnd_ac_commune_ended } }
+
+on_government_reformed = { on_actions = { nesnd_ac_refresh_commune_channel nesnd_ac_reform_check } }
+
+on_war_end = { on_actions = { nesnd_ac_refresh_commune_channel nesnd_ac_army_war_ended } }
+
+on_battle_started = { on_actions = { nesnd_ac_army_front_report } }
+
+on_treaty_entered_into_force = { on_actions = { nesnd_ac_army_treaty_changed } }
+
+on_treaty_dissolved = { on_actions = { nesnd_ac_army_treaty_changed } }
+
+on_treaty_article_removed = { on_actions = { nesnd_ac_army_treaty_changed } }
+
+on_country_withdrawn_from_treaty = { on_actions = { nesnd_ac_army_treaty_changed } }
+
+on_country_broke_treaty = { on_actions = { nesnd_ac_army_treaty_changed } }
+
+on_character_death = { on_actions = { nesnd_cne_mu_founder_death } }
+
+on_country_default = { on_actions = { nesnd_ac_claim_default } }
+
+on_investment_decreased = { on_actions = { nesnd_ac_claim_safety_changed } }
+
+on_country_formed = { on_actions = { nesnd_ac_claim_country_formed } }
+
+# AC-001. The winner gets another hearing only if the original government
+# never answered and the winner actually has the live, inherited journal.
+
+nesnd_cne_ac_winner = {
+    trigger = {
+        nesnd_cne_ac_unanswered = yes
+        NOT = { nesnd_cne_urban_owner = yes }
+    }
+    effect = { nesnd_cne_ac_first = yes }
+}
+
+nesnd_cne_ac_monthly = {
+    trigger = {
+        OR = {
+            nesnd_cne_ac_may_enter = yes
+            AND = { is_ai = yes nesnd_cne_ac_can_commit = yes }
+        }
+    }
+    effect = {
+        if = {
+            limit = { nesnd_cne_ac_may_enter = yes }
+            add_journal_entry = { type = nesnd_cne_ac_journal }
+        }
+        if = {
+            limit = { is_ai = yes nesnd_cne_ac_can_commit = yes }
+            if = {
+                limit = { nesnd_cne_ac_can_labor = yes }
+                nesnd_cne_ac_commit = { PATH = labor ROUTE = 1 }
+            }
+            else_if = {
+                limit = { nesnd_cne_ac_can_army = yes }
+                nesnd_cne_ac_commit = { PATH = army ROUTE = 2 }
+            }
+            else_if = {
+                limit = { nesnd_cne_ac_can_nation = yes }
+                nesnd_cne_ac_commit = { PATH = nation ROUTE = 3 }
+            }
+            else_if = {
+                limit = { nesnd_cne_ac_can_crown = yes }
+                nesnd_cne_ac_commit = { PATH = crown ROUTE = 4 }
+            }
+            else_if = {
+                limit = { nesnd_cne_ac_can_old = yes }
+                nesnd_cne_ac_commit = { PATH = old ROUTE = 5 }
+            }
+        }
+    }
+}
+
+# AC-021. The original and the uprising are paired before the war.
+nesnd_ac_labor_revolution = {
+    trigger = {
+        has_journal_entry = nesnd_cne_ac_journal
+        nesnd_ac_labor_window = yes
+        NOR = { has_variable = nesnd_ac_uprising has_variable = nesnd_ac_commune_handled }
+        exists = scope:target
+        scope:target ?= {
+            nesnd_ac_labor_rebel = yes
+            civil_war_origin_country ?= root
+            var:civil_war_target_var ?= root
+            any_scope_state = { owner = prev }
+        }
+        # The native type marker is obtained with random_civil_war. Do not guess between two.
+        NOT = { any_civil_war = { is_civil_war_type = revolution civil_war_progress >= 1 count >= 2 } }
+    }
+    effect = {
+        scope:target = { save_scope_as = nesnd_ac_rebel }
+        nesnd_ac_bind_commune = yes
+        nesnd_ac_begin_commune = yes
+    }
+}
+nesnd_ac_commune_war_started = {
+    trigger = {
+        is_diplomatic_play_type = dp_revolution
+        target ?= {
+            has_journal_entry = nesnd_cne_ac_journal
+            nesnd_ac_labor_window = yes
+            NOT = { has_variable = nesnd_ac_commune_handled }
+            NOT = { any_civil_war = { is_civil_war_type = revolution civil_war_progress >= 1 count >= 2 } }
+        }
+        initiator ?= {
+            nesnd_ac_labor_rebel = yes
+            civil_war_origin_country ?= root.target
+            var:civil_war_target_var ?= root.target
+            any_scope_state = { owner = prev }
+        }
+    }
+    effect = {
+        initiator = { save_scope_as = nesnd_ac_rebel }
+        target = {
+            if = { limit = { NOT = { has_variable = nesnd_ac_uprising } } nesnd_ac_bind_commune = yes }
+            if = { limit = { var:nesnd_ac_uprising ?= scope:nesnd_ac_rebel } nesnd_ac_begin_commune = yes }
+        }
+    }
+}
+# A lost state will not regain the wartime measure on being recaptured.
+nesnd_ac_commune_state_changed = {
+    trigger = {
+        OR = { has_variable = nesnd_ac_commune_owner has_modifier = nesnd_ac_mill has_modifier = nesnd_ac_draft }
+        NOT = { owner ?= var:nesnd_ac_commune_owner }
+    }
+    effect = {
+        var:nesnd_ac_commune_owner ?= {
+            if = {
+                limit = { has_variable_list = nesnd_ac_communes }
+                remove_list_variable = { name = nesnd_ac_communes target = root }
+            }
+        }
+        nesnd_ac_clear_commune_state = yes
+    }
+}
+# Only the paired end followed by a victory on the same side can dispatch .24.
+nesnd_ac_commune_ended = {
+    trigger = {
+        exists = scope:target
+        var:nesnd_ac_uprising ?= scope:target
+    }
+    effect = {
+        if = {
+            limit = { has_variable = nesnd_ac_commune_war }
+            if = { limit = { has_global_variable = nesnd_ac_commune_watch } remove_global_variable = nesnd_ac_commune_watch }
+            set_variable = { name = nesnd_ac_pair_ended days = 1 }
+            scope:target = {
+                set_variable = { name = nesnd_ac_rebel_ended days = 1 }
+                nesnd_ac_clear_towns = yes
+            }
+        }
+        else = { nesnd_ac_close_commune = yes }
+    }
+}
+nesnd_ac_labor_winner = {
+    trigger = {
+        has_variable = nesnd_ac_commune_war
+        nesnd_ac_labor_window = yes
+        OR = { has_variable = nesnd_ac_pair_ended has_variable = nesnd_ac_rebel_ended }
+    }
+    effect = {
+        if = {
+            limit = {
+                has_variable = nesnd_ac_pair_ended
+                NOT = { has_variable = nesnd_ac_rebel_ended }
+                NOT = { var:nesnd_ac_uprising ?= this }
+                NOT = { var:nesnd_ac_uprising ?= { is_country_alive = yes } }
+            }
+            set_variable = { name = nesnd_ac_commune_outcome value = 3 }
+            nesnd_ac_dispatch_exiles = yes
+            nesnd_ac_forget_origins = yes
+        }
+        else_if = {
+            limit = {
+                OR = { has_variable = nesnd_ac_rebel_ended var:nesnd_ac_uprising ?= this }
+            }
+            set_variable = { name = nesnd_ac_commune_outcome value = 1 }
+        }
+        nesnd_ac_close_commune = yes
+    }
+}
+# Fallback if the diplomatic-play transition precedes the actual hostilities.
+nesnd_ac_labor_monthly = {
+    trigger = {
+        OR = {
+            has_variable = nesnd_ac_uprising
+            has_variable = nesnd_ac_commune_war
+            has_variable = nesnd_ac_commune_parent
+        }
+    }
+    effect = {
+        if = {
+            limit = {
+                has_variable = nesnd_ac_commune_parent
+                is_revolutionary = yes
+                NOT = { var:nesnd_ac_commune_parent ?= { nesnd_ac_labor_window = yes } }
+            }
+            nesnd_ac_clear_towns = yes
+        }
+        if = {
+            limit = {
+                nesnd_ac_labor_window = yes
+                OR = { has_variable = nesnd_ac_uprising has_variable = nesnd_ac_commune_war }
+            }
+            if = {
+                limit = { var:nesnd_ac_uprising ?= { is_country_alive = yes is_revolutionary = yes has_war_with = root } }
+                nesnd_ac_begin_commune = yes
+                nesnd_ac_refresh_host = yes
+            }
+            else_if = {
+                limit = {
+                    NOR = { has_variable = nesnd_ac_pair_ended has_variable = nesnd_ac_rebel_ended }
+                    OR = {
+                        has_variable = nesnd_ac_commune_war
+                        NOT = { var:nesnd_ac_uprising ?= { is_country_alive = yes is_revolutionary = yes } }
+                    }
+                }
+                # No matching victory callback. Never dispatch .24 or award a victory from a truce.
+                if = {
+                    limit = { NOT = { var:nesnd_ac_uprising ?= this } }
+                    nesnd_ac_forget_origins = yes
+                }
+                nesnd_ac_close_commune = yes
+            }
+        }
+    }
+}
+
+# The one active pairing supplies the owner even for a change on the opposite bank
+# of the border. Only the states of the Chengdu region are sorted. No country scan.
+nesnd_ac_refresh_commune_channel = {
+    trigger = { has_global_variable = nesnd_ac_commune_watch }
+    effect = {
+        global_var:nesnd_ac_commune_watch ?= {
+            if = {
+                limit = { nesnd_ac_host_sample_live = yes }
+                nesnd_ac_refresh_host = yes
+            }
+        }
+    }
+}
+
+# Only watch the local file. Weekly rolls live on AC-040, not on a world pulse.
+
+# Root: diplomatic play. A target-side defensive duty starts even if the war
+# object is not yet in the country's list on the first day.
+nesnd_ac_army_war_begun = {
+    trigger = {
+        exists = target
+        target ?= { nesnd_ac_army_committed = yes NOT = { has_variable = nesnd_ac_army_duty } }
+        nesnd_ac_army_external = yes
+    }
+    effect = {
+        target ?= {
+            save_temporary_scope_as = nesnd_ac_center
+            nesnd_ac_army_bind_war = yes
+            if = {
+                limit = { NOT = { has_variable = nesnd_ac_army_duty } }
+                set_variable = nesnd_ac_army_duty
+                set_variable = { name = nesnd_ac_army_war value = prev }
+            }
+            if = { limit = { nesnd_ac_army_roster_valid = yes nesnd_ac_army_all_bound = yes } set_variable = nesnd_ac_army_ratified }
+            if = { limit = { nesnd_ac_army_original_active = yes } nesnd_ac_army_review = yes }
+        }
+    }
+}
+
+# Root: diplomatic play, scope:target = defending country. Take one last
+# sample if the front still exists. No late treaty may create ratification.
+nesnd_ac_army_war_ended = {
+    trigger = {
+        exists = scope:target
+        scope:target ?= {
+            nesnd_ac_army_committed = yes
+            has_variable = nesnd_ac_army_duty
+            NOT = { has_variable = nesnd_ac_army_postwar }
+            var:nesnd_ac_army_war ?= prev
+        }
+    }
+    effect = {
+        scope:target = { save_temporary_scope_as = nesnd_ac_center }
+        war ?= { nesnd_ac_army_take_roll = yes }
+        scope:target = { nesnd_ac_army_close_war = yes }
+    }
+}
+
+# Root: combatant. No global review for unrelated battles.
+nesnd_ac_army_front_report = {
+    trigger = {
+        exists = scope:battle.front
+        trigger_if = {
+            limit = { exists = scope:battle.front }
+            OR = {
+                nesnd_ac_army_battle_here = yes
+                global_var:nesnd_lobby_cne ?= { nesnd_ac_army_battle_here = yes }
+            }
+        }
+    }
+    effect = {
+        if = { limit = { has_variable = nesnd_ac_army_duty } nesnd_ac_army_review = yes }
+        else = { global_var:nesnd_lobby_cne ?= { nesnd_ac_army_review = yes } }
+    }
+}
+
+# Root: treaty. Both signatories can be the mother country. Never presume
+# an offer or a removed article constitutes a valid defence agreement.
+nesnd_ac_army_treaty_changed = {
+    trigger = {
+        OR = {
+            first_country ?= { has_journal_entry = nesnd_ac_army }
+            second_country ?= { has_journal_entry = nesnd_ac_army }
+        }
+    }
+    effect = {
+        first_country ?= { nesnd_ac_army_review = yes }
+        second_country ?= { nesnd_ac_army_review = yes }
+    }
+}
+
+# Root: state. Limit to the four eligible districts. Recheck other successors
+# on their own weekly journal pulse if the original country has been replaced.
+nesnd_ac_army_district_changed = {
+    trigger = {
+        OR = {
+            state_region = s:STATE_ZHILI
+            state_region = s:STATE_SHANDONG
+            state_region = s:STATE_JINBEI
+            state_region = s:STATE_SHANXI
+        }
+        global_var:nesnd_lobby_cne ?= { has_journal_entry = nesnd_ac_army }
+    }
+    effect = {
+        global_var:nesnd_lobby_cne ?= {
+            save_temporary_scope_as = nesnd_ac_center
+            if = { limit = { nesnd_ac_army_pending = yes } nesnd_ac_army_recheck_order = yes }
+            else_if = {
+                limit = { nesnd_ac_army_committed = yes NOT = { nesnd_ac_army_roster_valid = yes } }
+                nesnd_ac_army_loss = yes
+            }
+        }
+    }
+}
+
+# AC-060/061. Existing CNE callbacks are extended via edits.json.
+nesnd_ac_reform_check = {
+    trigger = { var:nesnd_cne_ac_route ?= 3 }
+    effect = { nesnd_ac_review_government = yes }
+}
+nesnd_ac_secession_check = {
+    trigger = { nesnd_ac_nation_live = yes }
+    effect = { nesnd_cne_ac_finish = { RESULT = 2 } }
+}
+nesnd_ac_law_check = {
+    trigger = {
+        exists = owner
+        owner ?= {
+            OR = {
+                has_variable = the_dynasty_of_mu_variable
+                var:nesnd_cne_ac_route ?= 3
+                var:nesnd_cne_ac_route ?= 4
+            }
+        }
+    }
+    effect = {
+        owner ?= {
+            nesnd_cne_mu_reconcile = yes
+            nesnd_ac_review_government = yes
+        }
+    }
+}
+# Keep this monthly fallback separate from the tag-specific events in ce_monthly_pulse_country.
+nesnd_cne_mu_monthly = {
+    trigger = { has_variable = the_dynasty_of_mu_variable }
+    effect = { nesnd_cne_mu_reconcile = yes }
+}
+nesnd_cne_mu_founder_death = {
+    trigger = {
+        has_template = CNE_mu_zhongtang
+        is_ruler_of_own_country = yes
+        exists = owner
+        owner ?= { nesnd_cne_mu_court = yes }
+        NOT = { has_global_variable = ce_cne_events_12_happened_flag }
+    }
+    effect = {
+        owner ?= {
+            set_variable = { name = nesnd_cne_mu_death days = 1 }
+            nesnd_cne_mu_check_succession = yes
+        }
+    }
+}
+
+# AC-083. ROOT is the changed state. Re-check the claimant, even if it owns
+# no part of the changed region. Do not inspect all countries or other wars.
+nesnd_ac_register_restored = {
+    trigger = {
+        OR = {
+            has_global_variable_list = nesnd_ac_land_offices
+            owner ?= { nesnd_ac_claims_live = yes }
+        }
+    }
+    effect = {
+        if = {
+            limit = {
+                nesnd_cne_initial_reform_state = yes
+                owner ?= {
+                    nesnd_ac_claims_live = yes
+                    NOT = { is_target_in_variable_list = { name = nesnd_ac_restored_regions target = prev.state_region } }
+                }
+            }
+            owner = {
+                add_to_variable_list = { name = nesnd_ac_restored_regions target = prev.state_region }
+            }
+        }
+        every_in_global_list = {
+            variable = nesnd_ac_land_offices
+            limit = {
+                has_variable = nesnd_ac_claim_region
+                nesnd_ac_claims_live = yes
+            }
+            nesnd_ac_drop_stale_claim = yes
+        }
+    }
+}
+
+# AC-080 / 085. Rebuild the cultural union monthly. Foreign ownership is
+# evaluated on demand and the list carries no weights or claim rights.
+nesnd_ac_claim_monthly = {
+    trigger = { nesnd_ac_claims_live = yes }
+    effect = {
+        nesnd_ac_land_refresh = yes
+        nesnd_ac_drop_stale_claim = yes
+    }
+}
+
+# AC-080/082/085. on_country_default itself establishes the interruption.
+# Do not depend on the relative timing of the native country_default modifier.
+nesnd_ac_claim_default = {
+    trigger = {
+        exists = var:nesnd_ac_claim_region
+        nesnd_ac_crown_live = yes
+        var:nesnd_ac_claim_region ?= { nesnd_uni_scope_region = no }
+    }
+    effect = { remove_variable = nesnd_ac_claim_region }
+}
+
+# ROOT is the newly activated law. Recheck its actual owner, including scripted laws.
+nesnd_ac_claim_law_changed = {
+    trigger = {
+        owner ?= { has_variable = nesnd_ac_claim_region nesnd_ac_claims_live = yes }
+    }
+    effect = { owner ?= { nesnd_ac_drop_stale_claim = yes } }
+}
+
+# ROOT is an institution. Only a workplace safety downgrade can invalidate
+# the court's investment requirement. The existing test reads the new level.
+nesnd_ac_claim_safety_changed = {
+    trigger = {
+        owner ?= {
+            exists = var:nesnd_ac_claim_region
+            nesnd_ac_crown_live = yes
+            institution:institution_workplace_safety ?= root
+            var:nesnd_ac_claim_region ?= { nesnd_uni_scope_region = no }
+        }
+    }
+    effect = { owner ?= { nesnd_ac_drop_stale_claim = yes } }
+}
+
+# ROOT is the forming country. A name change alone never cancels a valid demand.
+nesnd_ac_claim_country_formed = {
+    trigger = { has_variable = nesnd_ac_claim_region nesnd_ac_claims_live = yes }
+    effect = {
+        nesnd_ac_land_refresh = yes
+        nesnd_ac_drop_stale_claim = yes
+    }
 }
