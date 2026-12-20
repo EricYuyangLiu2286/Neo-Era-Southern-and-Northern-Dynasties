@@ -4252,3 +4252,272 @@ nesnd_cne_pol_drop_law_bonus = {
     if = { limit = { has_modifier = nesnd_cne_law_b_corporate_state } remove_modifier = nesnd_cne_law_b_corporate_state }
     if = { limit = { has_modifier = nesnd_cne_law_b_assimilation } remove_modifier = nesnd_cne_law_b_assimilation }
 }
+
+# 01 统治者议程（方案 3.4，第④批）。照原版 je_tsarpoints_determine_missions、je_tsarpoints_draw_random_pool_mission、
+# je_tsarpoints_assign_missions（05_tsarpoints_scripted_effects.txt:284-631）：按统治者倾向定池，抽两本，再逐本开启。
+# 由主日志月检调用：没有在开的统治者议程，且现在的统治者不是上次抽签时的统治者（换人后才重抽，方案 3.4「换人」）。
+nesnd_cne_ra_draw = {
+    remove_variable = nesnd_cne_ra_pick_duma
+    remove_variable = nesnd_cne_ra_pick_bureau
+    remove_variable = nesnd_cne_ra_pick_school
+    remove_variable = nesnd_cne_ra_pick_citizen
+    remove_variable = nesnd_cne_ra_pick_landlord
+    remove_variable = nesnd_cne_ra_pick_dissolve
+    remove_variable = nesnd_cne_ra_pick_police
+    remove_variable = nesnd_cne_ra_pick_revolts
+    remove_variable = nesnd_cne_ra_pick_capital
+    remove_variable = nesnd_cne_ra_pick_culture
+    remove_variable = nesnd_cne_ra_pick_frontier
+    remove_variable = nesnd_cne_ra_pick_army
+    remove_variable = nesnd_cne_ra_pick_navy
+    set_variable = { name = nesnd_cne_ra_drawn_for value = ruler }
+    nesnd_cne_ra_set_lean = yes
+    nesnd_cne_ra_draw_one = yes
+    nesnd_cne_ra_draw_one = yes
+    if = { limit = { has_variable = nesnd_cne_ra_pick_duma } add_journal_entry = { type = nesnd_cne_ra_duma } }
+    if = { limit = { has_variable = nesnd_cne_ra_pick_bureau } add_journal_entry = { type = nesnd_cne_ra_bureau } }
+    if = { limit = { has_variable = nesnd_cne_ra_pick_school } add_journal_entry = { type = nesnd_cne_ra_school } }
+    if = { limit = { has_variable = nesnd_cne_ra_pick_citizen } add_journal_entry = { type = nesnd_cne_ra_citizen } }
+    if = { limit = { has_variable = nesnd_cne_ra_pick_landlord } add_journal_entry = { type = nesnd_cne_ra_landlord } }
+    if = { limit = { has_variable = nesnd_cne_ra_pick_dissolve } add_journal_entry = { type = nesnd_cne_ra_dissolve } }
+    if = { limit = { has_variable = nesnd_cne_ra_pick_police } add_journal_entry = { type = nesnd_cne_ra_police } }
+    if = { limit = { has_variable = nesnd_cne_ra_pick_revolts } add_journal_entry = { type = nesnd_cne_ra_revolts } }
+    if = { limit = { has_variable = nesnd_cne_ra_pick_capital } add_journal_entry = { type = nesnd_cne_ra_capital } }
+    if = { limit = { has_variable = nesnd_cne_ra_pick_culture } add_journal_entry = { type = nesnd_cne_ra_culture } }
+    if = { limit = { has_variable = nesnd_cne_ra_pick_frontier } add_journal_entry = { type = nesnd_cne_ra_frontier } }
+    if = { limit = { has_variable = nesnd_cne_ra_pick_army } add_journal_entry = { type = nesnd_cne_ra_army } }
+    if = { limit = { has_variable = nesnd_cne_ra_pick_navy } add_journal_entry = { type = nesnd_cne_ra_navy } }
+}
+
+# 统治者倾向（方案 3.4 倾向表）：nesnd_cne_ra_lean = 1 改革、2 反动，只决定抽哪一池。
+# 第一代牧仲棠改革；第二代（牧驰悯、牧驰武用模板，牧驰声、牧德裕用 flavorCNE.12 加的 nesnd_cne_mu_gen2）反动；
+# 其余君主、所有摄政者、废除君主制后的统治者：第一次当统治者时 60 反动 / 40 改革，存在人物身上，此后不变。
+nesnd_cne_ra_set_lean = {
+    if = {
+        limit = {
+            has_gov_regency = no
+            has_law_or_variant = law_type:law_monarchy
+            ruler ?= { has_template = CNE_mu_zhongtang }
+        }
+        set_variable = { name = nesnd_cne_ra_lean value = 1 }
+    }
+    else_if = {
+        limit = {
+            has_gov_regency = no
+            has_law_or_variant = law_type:law_monarchy
+            ruler ?= {
+                OR = {
+                    has_template = CNE_mu_chimin
+                    has_template = CNE_mu_chiwu
+                    has_variable = nesnd_cne_mu_gen2
+                }
+            }
+        }
+        set_variable = { name = nesnd_cne_ra_lean value = 2 }
+    }
+    else = {
+        ruler ?= {
+            if = {
+                limit = { NOT = { has_variable = nesnd_cne_ra_lean } }
+                random_list = {
+                    60 = { set_variable = { name = nesnd_cne_ra_lean value = 2 } }
+                    40 = { set_variable = { name = nesnd_cne_ra_lean value = 1 } }
+                }
+            }
+        }
+        set_variable = { name = nesnd_cne_ra_lean value = ruler.var:nesnd_cne_ra_lean }
+    }
+}
+
+# 抽一本（照原版 je_tsarpoints_draw_random_pool_mission，抽中条件照抄，州、文化换成中华帝国的）。
+nesnd_cne_ra_draw_one = {
+    random_list = {
+        1 = { # 改革：设立咨议局（原版 establish_duma）
+            trigger = {
+                var:nesnd_cne_ra_lean ?= 1
+                has_technology_researched = political_agitation
+                NOT = { country_has_voting_franchise = yes }
+                NOT = { has_variable = nesnd_cne_ra_pick_duma }
+                NOT = { has_journal_entry = nesnd_cne_ra_duma }
+            }
+            set_variable = nesnd_cne_ra_pick_duma
+        }
+        1 = { # 改革：整顿官僚（原版 bureaucratic_reform；原版排除亚历山大二世的一句是俄国专属，不抄）
+            trigger = {
+                var:nesnd_cne_ra_lean ?= 1
+                OR = {
+                    any_scope_state = {
+                        is_incorporated = yes
+                        tax_capacity < tax_capacity_usage
+                    }
+                    bureaucracy < 0
+                    approaching_bureaucracy_shortage = yes
+                }
+                NOT = { has_variable = nesnd_cne_ra_pick_bureau }
+                NOT = { has_journal_entry = nesnd_cne_ra_bureau }
+            }
+            set_variable = nesnd_cne_ra_pick_bureau
+        }
+        1 = { # 改革：兴学（原版 educational_reform）
+            trigger = {
+                var:nesnd_cne_ra_lean ?= 1
+                NOT = {
+                    calc_true_if = {
+                        amount >= 3
+                        trigger_if = {
+                            limit = { has_technology_researched = human_rights }
+                            has_law_or_variant = law_type:law_compulsory_primary_school
+                        }
+                        has_law_or_variant = law_type:law_public_schools
+                        institution_investment_level = {
+                            institution = institution_schools
+                            value >= 3
+                        }
+                        literacy_rate >= expected_literacy_rate_year
+                        country_innovation >= max_innovation
+                    }
+                }
+                NOT = { has_variable = nesnd_cne_ra_pick_school }
+                NOT = { has_journal_entry = nesnd_cne_ra_school }
+            }
+            set_variable = nesnd_cne_ra_pick_school
+        }
+        1 = { # 改革：公民权改革（原版 citizenship_reform）
+            trigger = {
+                var:nesnd_cne_ra_lean ?= 1
+                NOR = {
+                    has_law_or_variant = law_type:law_cultural_exclusion
+                    has_law_or_variant = law_type:law_multicultural
+                }
+                NOT = { has_variable = nesnd_cne_ra_pick_citizen }
+                NOT = { has_journal_entry = nesnd_cne_ra_citizen }
+            }
+            set_variable = nesnd_cne_ra_pick_citizen
+        }
+        1 = { # 改革：削弱地主（原版 decrease_landowner_influence）
+            trigger = {
+                var:nesnd_cne_ra_lean ?= 1
+                ig:ig_landowners ?= { is_powerful = yes }
+                NOT = { has_variable = nesnd_cne_ra_pick_landlord }
+                NOT = { has_journal_entry = nesnd_cne_ra_landlord }
+            }
+            set_variable = nesnd_cne_ra_pick_landlord
+        }
+        1 = { # 反动：解散咨议局（原版 abolish_duma）
+            trigger = {
+                var:nesnd_cne_ra_lean ?= 2
+                country_has_voting_franchise = yes
+                NOT = { has_variable = nesnd_cne_ra_pick_dissolve }
+                NOT = { has_journal_entry = nesnd_cne_ra_dissolve }
+            }
+            set_variable = nesnd_cne_ra_pick_dissolve
+        }
+        1 = { # 反动：秘密警察（原版 secret_police）
+            trigger = {
+                var:nesnd_cne_ra_lean ?= 2
+                trigger_if = {
+                    limit = {
+                        has_law_or_variant = law_type:law_secret_police
+                        NOT = { has_law = law_type:law_third_section }
+                    }
+                    institution_investment_level = {
+                        institution = institution_home_affairs
+                        value < 3
+                    }
+                }
+                NOT = { has_variable = nesnd_cne_ra_pick_police }
+                NOT = { has_journal_entry = nesnd_cne_ra_police }
+            }
+            set_variable = nesnd_cne_ra_pick_police
+        }
+        1 = { # 反动：镇压叛乱（原版 suppress_revolts）
+            trigger = {
+                var:nesnd_cne_ra_lean ?= 2
+                NOT = { has_variable = nesnd_cne_ra_pick_revolts }
+                NOT = { has_journal_entry = nesnd_cne_ra_revolts }
+            }
+            set_variable = nesnd_cne_ra_pick_revolts
+        }
+        1 = { # 反动：建设燕京（原版 develop_capital；首都用国家首都）
+            trigger = {
+                var:nesnd_cne_ra_lean ?= 2
+                capital ?= {
+                    NOT = {
+                        AND = {
+                            infrastructure >= 100
+                            literacy_rate >= 0.9
+                        }
+                    }
+                }
+                NOT = { has_variable = nesnd_cne_ra_pick_capital }
+                NOT = { has_journal_entry = nesnd_cne_ra_capital }
+            }
+            set_variable = nesnd_cne_ra_pick_capital
+        }
+        1 = { # 反动：文化主导（原版 cultural_dominance）
+            trigger = {
+                var:nesnd_cne_ra_lean ?= 2
+                NOT = { has_variable = nesnd_cne_ra_pick_culture }
+                NOT = { has_journal_entry = nesnd_cne_ra_culture }
+            }
+            set_variable = nesnd_cne_ra_pick_culture
+        }
+        1 = { # 通用：开发塞外（原版 develop_frontier；西伯利亚、中亚、高加索三区换成塞外一区）
+            trigger = {
+                any_scope_state = {
+                    nesnd_cne_ra_frontier_state = yes
+                    count >= tsarpoints_develop_frontier_min_region_states_value
+                }
+                NOT = { has_variable = nesnd_cne_ra_pick_frontier }
+                NOT = { has_journal_entry = nesnd_cne_ra_frontier }
+            }
+            set_variable = nesnd_cne_ra_pick_frontier
+        }
+        1 = { # 通用：扩建陆军（原版 build_army）
+            trigger = {
+                army_power_projection > 0
+                NOT = { has_variable = nesnd_cne_ra_pick_army }
+                NOT = { has_journal_entry = nesnd_cne_ra_army }
+            }
+            set_variable = nesnd_cne_ra_pick_army
+        }
+        1 = { # 通用：扩建海军（原版 build_navy）
+            trigger = {
+                naval_power_projection > 0
+                NOT = { has_variable = nesnd_cne_ra_pick_navy }
+                NOT = { has_journal_entry = nesnd_cne_ra_navy }
+            }
+            set_variable = nesnd_cne_ra_pick_navy
+        }
+    }
+}
+
+# 每本统治者议程开启时（immediate）：存下当时的统治者，记下是否摄政（方案 3.4「换人」）。
+nesnd_cne_ra_open = {
+    scope:journal_entry ?= {
+        set_variable = { name = nesnd_cne_ra_ruler value = root.ruler }
+        if = {
+            limit = { root = { has_gov_regency = yes } }
+            set_variable = nesnd_cne_ra_regency
+        }
+    }
+}
+
+# 统治者议程完成 +5、失败 −5（方案 3.3 点数表；照原版 je_tsarpoints_add_low、je_tsarpoints_subtract_low，扣后夹在 0–100）。
+nesnd_cne_ra_gain = {
+    custom_tooltip = {
+        text = nesnd_cne_pol_gain_5_tt
+        change_variable = { name = nesnd_cne_pol_points add = tsarpoints_value_low }
+    }
+}
+nesnd_cne_ra_lose = {
+    custom_tooltip = {
+        text = nesnd_cne_pol_lose_5_tt
+        change_variable = { name = nesnd_cne_pol_points subtract = tsarpoints_value_low }
+        clamp_variable = {
+            name = nesnd_cne_pol_points
+            max = 100
+            min = 0
+        }
+    }
+}

@@ -1606,6 +1606,19 @@ nesnd_cne_pol_journal = {
                 set_variable = nesnd_cne_pol_red_climax
                 trigger_event = { id = nesnd_cne_pol.4 popup = yes }
             }
+            # 方案 3.4（第④批）：没有在开的统治者议程、且统治者已不是上次抽签时那位，就照原版抽两本。锁线后照常（方案 3.6）。
+            # 幼君刚继位、摄政还没定（原版 regency.1 等玩家选）时先不抽，等摄政者上任后给摄政者抽。
+            if = {
+                limit = {
+                    nesnd_cne_ra_any_open = no
+                    ruler ?= { is_adult = yes }
+                    trigger_if = {
+                        limit = { exists = var:nesnd_cne_ra_drawn_for }
+                        NOT = { ruler ?= var:nesnd_cne_ra_drawn_for }
+                    }
+                }
+                nesnd_cne_ra_draw = yes
+            }
         }
     }
 
@@ -2228,6 +2241,1699 @@ nesnd_cne_ag_bc = {
     }
 
     weight = 1093
+}
+
+# 01 统治者议程（方案 3.4「锁线前：统治者议程」，第④批）：照原版议程池 13 本（08_tsarpoints.txt:1274-2496），每本单目标，
+# 完成条件照抄原版，州、文化、机构换成中华帝国的。由主日志月检 nesnd_cne_ra_draw 抽两本开启；锁线后照常继续（方案 3.6）。
+# 结局次序：主日志已结束（隐藏，不奖不罚）→ 完成 +5 → 摄政期满亲政（不扣）→ 统治者更替（−5）。
+
+# 改革：设立咨议局（原版 je_tp_pool_establish_duma）
+nesnd_cne_ra_duma = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_duma_opened
+        nesnd_cne_ra_open = yes
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_duma_opened
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_duma_opened }
+            country_has_voting_franchise = yes
+            in_election_campaign = no
+            legitimacy >= 50
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_duma_opened
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_duma_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_duma_opened
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_duma_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_duma_opened
+            }
+        }
+    }
+
+    weight = 1090
+}
+
+# 改革：整顿官僚（原版 je_tp_pool_bureaucratic_reform）：开启时税收能力超载最多的 3 个建制州达标，官僚不赤字
+nesnd_cne_ra_bureau = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_bureau_opened
+        nesnd_cne_ra_open = yes
+        ordered_scope_state = {
+            limit = {
+                is_incorporated = yes
+                tax_capacity < tax_capacity_usage
+            }
+            order_by = {
+                value = tax_capacity_usage
+                subtract = tax_capacity
+            }
+            min = 0
+            max = 3
+            check_range_bounds = no
+            if = {
+                limit = { NOT = { exists = scope:nesnd_cne_ra_tax_state_1 } }
+                save_scope_as = nesnd_cne_ra_tax_state_1
+            }
+            else_if = {
+                limit = { NOT = { exists = scope:nesnd_cne_ra_tax_state_2 } }
+                save_scope_as = nesnd_cne_ra_tax_state_2
+            }
+            else_if = {
+                limit = { NOT = { exists = scope:nesnd_cne_ra_tax_state_3 } }
+                save_scope_as = nesnd_cne_ra_tax_state_3
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_bureau_opened
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_bureau_opened }
+            scope:nesnd_cne_ra_tax_state_1 ?= {
+                tax_capacity >= tax_capacity_usage
+            }
+            scope:nesnd_cne_ra_tax_state_2 ?= {
+                tax_capacity >= tax_capacity_usage
+            }
+            scope:nesnd_cne_ra_tax_state_3 ?= {
+                tax_capacity >= tax_capacity_usage
+            }
+            bureaucracy >= 0
+            approaching_bureaucracy_shortage = no
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_bureau_opened
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_bureau_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_bureau_opened
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_bureau_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_bureau_opened
+            }
+        }
+    }
+
+    weight = 1090
+}
+
+# 改革：兴学（原版 je_tp_pool_educational_reform）：5 项满足 3
+nesnd_cne_ra_school = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_school_opened
+        nesnd_cne_ra_open = yes
+        scope:journal_entry ?= {
+            set_variable = {
+                name = nesnd_cne_ra_literacy_target
+                value = expected_literacy_rate_year
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_school_opened
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_school_opened }
+            calc_true_if = {
+                amount >= 3
+                trigger_if = {
+                    limit = { has_technology_researched = human_rights }
+                    has_law_or_variant = law_type:law_compulsory_primary_school
+                }
+                has_law_or_variant = law_type:law_public_schools
+                institution_investment_level = {
+                    institution = institution_schools
+                    value >= 3
+                }
+                literacy_rate >= scope:journal_entry.var:nesnd_cne_ra_literacy_target
+                country_innovation >= max_innovation
+            }
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_school_opened
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_school_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_school_opened
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_school_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_school_opened
+            }
+        }
+    }
+
+    weight = 1090
+}
+
+# 改革：公民权改革（原版 je_tp_pool_citizenship_reform）：公民权法律比开启时更进步
+nesnd_cne_ra_citizen = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_citizen_opened
+        nesnd_cne_ra_open = yes
+        if = {
+            limit = { has_law_or_variant = law_type:law_subjecthood }
+            set_variable = nesnd_cne_ra_citizen_had_subjecthood
+        }
+        else = {
+            remove_variable = nesnd_cne_ra_citizen_had_subjecthood
+            set_variable = {
+                name = nesnd_cne_ra_citizen_law
+                value = active_law:lawgroup_citizenship.type
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_citizen_opened
+                remove_variable = nesnd_cne_ra_citizen_had_subjecthood
+                remove_variable = nesnd_cne_ra_citizen_law
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_citizen_opened }
+            nesnd_cne_ra_citizenship_improved = yes
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_citizen_opened
+                remove_variable = nesnd_cne_ra_citizen_had_subjecthood
+                remove_variable = nesnd_cne_ra_citizen_law
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_citizen_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_citizen_opened
+                remove_variable = nesnd_cne_ra_citizen_had_subjecthood
+                remove_variable = nesnd_cne_ra_citizen_law
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_citizen_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_citizen_opened
+                remove_variable = nesnd_cne_ra_citizen_had_subjecthood
+                remove_variable = nesnd_cne_ra_citizen_law
+            }
+        }
+    }
+
+    weight = 1090
+}
+
+# 改革：削弱地主（原版 je_tp_pool_decrease_landowner_influence）：地主影响力比开启时降 0.10
+nesnd_cne_ra_landlord = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_landlord_opened
+        nesnd_cne_ra_open = yes
+        if = {
+            limit = {
+                ig:ig_landowners ?= { is_powerful = yes }
+            }
+            scope:journal_entry ?= {
+                set_variable = { name = nesnd_cne_ra_landowners_clout value = ROOT.ig:ig_landowners.ig_clout }
+            }
+        }
+        else = {
+            scope:journal_entry ?= {
+                set_variable = { name = nesnd_cne_ra_aristocrats_polstr value = 0.20 }
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_landlord_opened
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_landlord_opened }
+            trigger_if = {
+                limit = {
+                    scope:journal_entry ?= { has_variable = nesnd_cne_ra_landowners_clout }
+                }
+                ig:ig_landowners ?= {
+                    ig_clout <= {
+                        value = scope:journal_entry.var:nesnd_cne_ra_landowners_clout
+                        subtract = 0.10
+                    }
+                }
+            }
+            trigger_else = {
+                political_strength_share = {
+                    pop_type = aristocrats
+                    value <= {
+                        value = scope:journal_entry.var:nesnd_cne_ra_aristocrats_polstr
+                        subtract = 0.10
+                    }
+                }
+            }
+            trigger_if = {
+                limit = {
+                    ruler ?= { is_interest_group_type = ig_landowners }
+                }
+                ig:ig_landowners ?= {
+                    leader = {
+                        custom_tooltip = {
+                            text = landowners_ideology_close_enough_tt
+                            je_tsarpoints_landowner_ideology_close_enough = yes
+                        }
+                    }
+                }
+            }
+            trigger_else = {
+                ig:ig_landowners ?= { is_in_government = no }
+                legitimacy >= 50
+            }
+            ig:ig_landowners ?= { is_insurrectionary = no }
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_landlord_opened
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_landlord_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_landlord_opened
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_landlord_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_landlord_opened
+            }
+        }
+    }
+
+    weight = 1090
+}
+
+# 反动：解散咨议局（原版 je_tp_pool_abolish_duma）
+nesnd_cne_ra_dissolve = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_dissolve_opened
+        nesnd_cne_ra_open = yes
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_dissolve_opened
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_dissolve_opened }
+            NOT = { country_has_voting_franchise = yes }
+            legitimacy >= 50
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_dissolve_opened
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_dissolve_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_dissolve_opened
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_dissolve_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_dissolve_opened
+            }
+        }
+    }
+
+    weight = 1090
+}
+
+# 反动：秘密警察（原版 je_tp_pool_secret_police）：原版三分支
+nesnd_cne_ra_police = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_police_opened
+        nesnd_cne_ra_open = yes
+        if = {
+            limit = {
+                NOT = { has_law_or_variant = law_type:law_secret_police }
+            }
+            scope:journal_entry ?= { set_variable = nesnd_cne_ra_police_new }
+        }
+        if = {
+            limit = { has_law = law_type:law_third_section }
+            scope:journal_entry ?= { set_variable = nesnd_cne_ra_police_upgrade }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_police_opened
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_police_opened }
+            trigger_if = {
+                limit = {
+                    scope:journal_entry ?= { has_variable = nesnd_cne_ra_police_new }
+                }
+                has_law_or_variant = law_type:law_secret_police
+            }
+            trigger_else_if = {
+                limit = {
+                    scope:journal_entry ?= { has_variable = nesnd_cne_ra_police_upgrade }
+                }
+                has_technology_researched = central_archives
+                has_law = law_type:law_okhrana
+            }
+            trigger_else = {
+                institution_investment_level = {
+                    institution = institution_home_affairs
+                    value >= 3
+                }
+            }
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_police_opened
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_police_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_police_opened
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_police_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_police_opened
+            }
+        }
+    }
+
+    weight = 1090
+}
+
+# 反动：镇压叛乱（原版 je_tp_pool_suppress_revolts）：计数条，每月无政变、无内战 +1，否则 −1，到 120 个月
+nesnd_cne_ra_revolts = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_revolts_opened
+        nesnd_cne_ra_open = yes
+        scope:journal_entry = {
+            set_variable = {
+                name = nesnd_cne_ra_revolts_months
+                value = 0
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    # 方案 3.4 两池表：「每月无政变、无内战 +1，否则 −1」。原版 is_progressing 写的是 OR（有一样没有就算推进），这里照方案写成两样都没有。
+    is_progressing = {
+        NOT = { has_journal_entry = je_ip4_coup }
+        any_civil_war = { count = 0 }
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            scope:journal_entry = {
+                if = {
+                    limit = { is_progressing = yes }
+                    change_variable = { name = nesnd_cne_ra_revolts_months add = 1 }
+                }
+                else = {
+                    change_variable = { name = nesnd_cne_ra_revolts_months subtract = 1 }
+                }
+                clamp_variable = {
+                    name = nesnd_cne_ra_revolts_months
+                    max = tsarpoints_goal_duration_months_value
+                    min = 0
+                }
+            }
+        }
+    }
+
+    current_value = {
+        value = scope:journal_entry.var:nesnd_cne_ra_revolts_months
+    }
+
+    goal_add_value = {
+        add = tsarpoints_goal_duration_months_value
+    }
+
+    progressbar = yes
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_revolts_opened
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_revolts_opened }
+            scope:journal_entry = { is_goal_complete = yes }
+            custom_tooltip = {
+                text = no_ongoing_coup_tt
+                NOT = { has_journal_entry = je_ip4_coup }
+            }
+            any_civil_war = { count = 0 }
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_revolts_opened
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_revolts_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_revolts_opened
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_revolts_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_revolts_opened
+            }
+        }
+    }
+
+    weight = 1090
+}
+
+# 反动：建设燕京（原版 je_tp_pool_develop_capital）：首都用国家首都 capital；基建、识字、GDP、人口 4 选 2 达开启时的倍数（倍数照原版脚本值）
+nesnd_cne_ra_capital = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_capital_opened
+        nesnd_cne_ra_open = yes
+        scope:journal_entry = {
+            set_variable = {
+                name = nesnd_cne_ra_capital_infrastructure
+                value = {
+                    value = ROOT.capital.infrastructure
+                    multiply = tsarpoints_develop_state_infrastructure_multiplier_value
+                    max = tsarpoints_develop_state_infrastructure_max_value
+                    round = yes
+                }
+            }
+            set_variable = {
+                name = nesnd_cne_ra_capital_literacy
+                value = {
+                    value = ROOT.capital.literacy_rate
+                    multiply = tsarpoints_develop_state_literacy_multiplier_value
+                    max = tsarpoints_develop_state_literacy_max_value
+                }
+            }
+            set_variable = {
+                name = nesnd_cne_ra_capital_gdp
+                value = {
+                    value = ROOT.capital.gdp
+                    multiply = tsarpoints_develop_state_gdp_multiplier_value
+                    round = yes
+                }
+            }
+            set_variable = {
+                name = nesnd_cne_ra_capital_population
+                value = {
+                    value = ROOT.capital.state_population
+                    multiply = tsarpoints_develop_state_population_multiplier_value
+                    round = yes
+                }
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_capital_opened
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_capital_opened }
+            capital ?= {
+                calc_true_if = {
+                    amount >= 2
+                    infrastructure >= scope:journal_entry.var:nesnd_cne_ra_capital_infrastructure
+                    literacy_rate >= scope:journal_entry.var:nesnd_cne_ra_capital_literacy
+                    gdp >= scope:journal_entry.var:nesnd_cne_ra_capital_gdp
+                    state_population >= scope:journal_entry.var:nesnd_cne_ra_capital_population
+                }
+            }
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_capital_opened
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_capital_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_capital_opened
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_capital_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_capital_opened
+            }
+        }
+    }
+
+    weight = 1090
+}
+
+# 反动：文化主导（原版 je_tp_pool_cultural_dominance）：计数条，主文化政治力量份额过线，持续 120 个月
+nesnd_cne_ra_culture = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_culture_opened
+        nesnd_cne_ra_open = yes
+        scope:journal_entry = {
+            set_variable = {
+                name = nesnd_cne_ra_culture_months
+                value = 0
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    is_progressing = {
+        nesnd_cne_ra_culture_dominant = yes
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            scope:journal_entry = {
+                if = {
+                    limit = { is_progressing = yes }
+                    change_variable = { name = nesnd_cne_ra_culture_months add = 1 }
+                }
+                else = {
+                    change_variable = { name = nesnd_cne_ra_culture_months subtract = 1 }
+                }
+                clamp_variable = {
+                    name = nesnd_cne_ra_culture_months
+                    max = tsarpoints_goal_duration_months_value
+                    min = 0
+                }
+            }
+        }
+    }
+
+    current_value = {
+        value = scope:journal_entry.var:nesnd_cne_ra_culture_months
+    }
+
+    goal_add_value = {
+        add = tsarpoints_goal_duration_months_value
+    }
+
+    progressbar = yes
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_culture_opened
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_culture_opened }
+            scope:journal_entry = { is_goal_complete = yes }
+            nesnd_cne_ra_culture_dominant = yes
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_culture_opened
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_culture_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_culture_opened
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_culture_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_culture_opened
+            }
+        }
+    }
+
+    weight = 1090
+}
+
+# 通用：开发塞外（原版 je_tp_pool_develop_frontier）：原版三个边区换成塞外一区（nesnd_cne_ra_frontier_state），其余照抄
+nesnd_cne_ra_frontier = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_frontier_opened
+        nesnd_cne_ra_open = yes
+        every_scope_state = {
+            set_variable = nesnd_cne_ra_frontier_owned
+            if = {
+                limit = { is_incorporated = no }
+                set_variable = nesnd_cne_ra_frontier_unincorporated
+            }
+        }
+        if = {
+            limit = {
+                any_scope_state = {
+                    nesnd_cne_ra_frontier_state = yes
+                    count >= tsarpoints_develop_frontier_min_region_states_value
+                }
+            }
+            set_variable = {
+                name = nesnd_cne_ra_frontier_population_target
+                value = {
+                    value = nesnd_cne_ra_frontier_population
+                    multiply = tsarpoints_develop_frontier_growth_multiplier_value
+                    round = yes
+                }
+            }
+            set_variable = {
+                name = nesnd_cne_ra_frontier_gdp_target
+                value = {
+                    value = nesnd_cne_ra_frontier_gdp
+                    multiply = tsarpoints_develop_frontier_growth_multiplier_value
+                    round = yes
+                }
+            }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_frontier_opened
+                remove_variable = nesnd_cne_ra_frontier_population_target
+                remove_variable = nesnd_cne_ra_frontier_gdp_target
+                every_scope_state = {
+                    remove_variable = nesnd_cne_ra_frontier_owned
+                    remove_variable = nesnd_cne_ra_frontier_unincorporated
+                }
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_frontier_opened }
+            NOT = { has_law_or_variant = law_type:law_no_colonial_affairs }
+            calc_true_if = {
+                amount >= 2
+                trigger_if = {
+                    limit = {
+                        has_variable = nesnd_cne_ra_frontier_gdp_target
+                        has_variable = nesnd_cne_ra_frontier_population_target
+                    }
+                    AND = {
+                        custom_tooltip = {
+                            text = nesnd_cne_ra_frontier_gdp_tt
+                            var:nesnd_cne_ra_frontier_gdp_target <= nesnd_cne_ra_frontier_gdp
+                        }
+                        custom_tooltip = {
+                            text = nesnd_cne_ra_frontier_population_tt
+                            var:nesnd_cne_ra_frontier_population_target <= nesnd_cne_ra_frontier_population
+                        }
+                    }
+                }
+                custom_tooltip = {
+                    text = any_state_was_not_owned_at_je_start_tt
+                    any_scope_state = {
+                        NOT = { has_variable = nesnd_cne_ra_frontier_owned }
+                    }
+                }
+                custom_tooltip = {
+                    text = any_state_was_not_incorporated_at_je_start_tt
+                    any_scope_state = {
+                        is_incorporated = yes
+                        has_variable = nesnd_cne_ra_frontier_unincorporated
+                    }
+                }
+            }
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_frontier_opened
+                remove_variable = nesnd_cne_ra_frontier_population_target
+                remove_variable = nesnd_cne_ra_frontier_gdp_target
+                every_scope_state = {
+                    remove_variable = nesnd_cne_ra_frontier_owned
+                    remove_variable = nesnd_cne_ra_frontier_unincorporated
+                }
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_frontier_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_frontier_opened
+                remove_variable = nesnd_cne_ra_frontier_population_target
+                remove_variable = nesnd_cne_ra_frontier_gdp_target
+                every_scope_state = {
+                    remove_variable = nesnd_cne_ra_frontier_owned
+                    remove_variable = nesnd_cne_ra_frontier_unincorporated
+                }
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_frontier_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_frontier_opened
+                remove_variable = nesnd_cne_ra_frontier_population_target
+                remove_variable = nesnd_cne_ra_frontier_gdp_target
+                every_scope_state = {
+                    remove_variable = nesnd_cne_ra_frontier_owned
+                    remove_variable = nesnd_cne_ra_frontier_unincorporated
+                }
+            }
+        }
+    }
+
+    weight = 1090
+}
+
+# 通用：扩建陆军（原版 je_tp_pool_build_army）：陆军投射提高 25%，并按开启时是否已有总参谋部科技分两种
+nesnd_cne_ra_army = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_army_opened
+        nesnd_cne_ra_open = yes
+        if = {
+            limit = { has_technology_researched = general_staff }
+            scope:journal_entry ?= { set_variable = nesnd_cne_ra_had_general_staff }
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    current_value = {
+        if = {
+            limit = { has_game_started = yes }
+            value = root.army_power_projection
+        }
+        else = {
+            value = tsarpoints_build_army_approximate_starting_power_projection
+        }
+    }
+
+    goal_add_value = {
+        if = {
+            limit = { has_game_started = yes }
+            value = root.army_power_projection
+            multiply = tsarpoints_build_army_power_projection_increase_value
+        }
+        else = {
+            value = tsarpoints_build_army_approximate_starting_power_projection
+            multiply = tsarpoints_build_army_power_projection_increase_value
+        }
+    }
+
+    progressbar = yes
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_army_opened
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_army_opened }
+            scope:journal_entry = { is_goal_complete = yes }
+            trigger_if = {
+                limit = {
+                    scope:journal_entry ?= { has_variable = nesnd_cne_ra_had_general_staff }
+                }
+                any_scope_barracks = {
+                    je_tsarpoints_barracks_has_most_advanced_training_method = yes
+                    percent >= 0.75
+                }
+            }
+            trigger_else = {
+                has_technology_researched = general_staff
+            }
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_army_opened
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_army_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_army_opened
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_army_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_army_opened
+            }
+        }
+    }
+
+    weight = 1090
+}
+
+# 通用：扩建海军（原版 je_tp_pool_build_navy）：海军投射提高 25%，旗舰或先进舰船达标
+nesnd_cne_ra_navy = {
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_ra_navy_opened
+        nesnd_cne_ra_open = yes
+        set_variable = {
+            name = nesnd_cne_ra_navy_flagship_target
+            value = tsarpoints_expected_flagship_power_projection_value
+        }
+    }
+
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                desc = nesnd_cne_ra_regency_status
+                trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_ra_regency } }
+            }
+            triggered_desc = {
+                desc = nesnd_cne_ra_ruler_status
+                trigger = { always = yes }
+            }
+        }
+    }
+
+    current_value = {
+        value = root.naval_power_projection
+    }
+
+    goal_add_value = {
+        value = root.naval_power_projection
+        multiply = tsarpoints_build_navy_power_projection_increase_value
+    }
+
+    progressbar = yes
+
+    # 主日志结束时一起关，不奖不罚（第④批提示词 A）。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_journal_entry = nesnd_cne_pol_journal } }
+        effect = {
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_navy_opened
+                remove_variable = nesnd_cne_ra_navy_flagship_target
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_navy_opened }
+            trigger_if = {
+                limit = { has_dlc_feature = ship_designer }
+                custom_tooltip = {
+                    text = has_flagship_tt
+                    exists = flagship
+                }
+                trigger_if = {
+                    limit = { exists = flagship }
+                    flagship ?= {
+                        power_projection_value >= ROOT.var:nesnd_cne_ra_navy_flagship_target
+                    }
+                }
+                trigger_else = {
+                    custom_tooltip = {
+                        text = nesnd_cne_ra_navy_flagship_tt
+                        always = no
+                    }
+                }
+            }
+            trigger_else = {
+                any_scope_ship = {
+                    je_tsarpoints_ship_is_most_advanced_type = yes
+                    count >= tsarpoints_build_navy_min_advanced_ships_value
+                }
+            }
+            scope:journal_entry = { is_goal_complete = yes }
+        }
+        effect = {
+            nesnd_cne_ra_gain = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_navy_opened
+                remove_variable = nesnd_cne_ra_navy_flagship_target
+            }
+        }
+    }
+
+    # 摄政期满、幼君亲政：不算失败，不扣点数（方案 3.4「换人」第三种）。单目标议程没有分格，部分奖励为 0。
+    outcome = {
+        header = nesnd_cne_ra_regency_end_header
+        effect_header = nesnd_cne_ra_regency_end_effect_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_cne_ra_regency_end_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_navy_opened }
+            nesnd_cne_ra_regency_ended = yes
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_navy_opened
+                remove_variable = nesnd_cne_ra_navy_flagship_target
+            }
+        }
+    }
+
+    # 统治者更替（含进入摄政）：失败 −5（方案 3.4「换人」第一、二种）。单目标议程没有分格，没有部分奖励。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_ra_navy_opened }
+            nesnd_cne_ra_ruler_changed = yes
+        }
+        effect = {
+            nesnd_cne_ra_lose = yes
+            hidden_effect = {
+                remove_variable = nesnd_cne_ra_navy_opened
+                remove_variable = nesnd_cne_ra_navy_flagship_target
+            }
+        }
+    }
+
+    weight = 1090
 }
 
 # B-001. Only the final national urbanization receipt admits a new country.
