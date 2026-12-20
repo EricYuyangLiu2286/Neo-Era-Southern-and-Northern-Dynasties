@@ -528,6 +528,8 @@ nesnd_cne_urban_journal = {
             add_journal_entry = { type = nesnd_cne_urban_provinces }
             add_journal_entry = { type = nesnd_cne_urban_motors }
             add_journal_entry = { type = nesnd_cne_urban_pressure_journal }
+            # 支线「北方唯一霸权」（作者 2026-12-20 定）：随主日志一起开，不随主日志关；nesnd_cne_urban_start 只设一次，所以只开一次。
+            add_journal_entry = { type = nesnd_cne_urban_north }
             trigger_event = { id = nesnd_cne_urban.1 popup = yes }
         }
     }
@@ -719,6 +721,82 @@ nesnd_cne_urban_journal = {
         }
     }
     weight = 1150
+}
+
+# 支线「北方唯一霸权」（作者 2026-12-20 定）：由主日志 nesnd_cne_urban_journal 的 immediate 加入，不随主日志关闭，直到完成；
+# 没有失败结局。存在期间修正照原版 common/journal_entries/00_impose_law.txt:24 modifiers_while_active，日志结束即撤；
+# 完成奖励逐年衰减照原版 common/journal_entries/06_the_carlist_wars.txt:120-124（years + is_decaying）。
+# 27 州名单同 scripted_triggers nesnd_cne_ra_frontier_state，计数同 script_values nesnd_cne_urban_north_owned，三处同改。
+nesnd_cne_urban_north = {
+    icon = "gfx/interface/icons/event_icons/event_map.dds"
+    group = je_group_foreign_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    modifiers_while_active = {
+        nesnd_cne_urban_north_pacifying
+    }
+
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_cne_urban_north_status } } }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = {
+                OR = {
+                    c:CNE ?= this
+                    was_formed_from = CNE
+                }
+            }
+            custom_tooltip = {
+                text = nesnd_cne_urban_north_owned_tt
+                calc_true_if = {
+                    amount >= 20
+                    owns_entire_state_region = STATE_SHENGJING
+                    owns_entire_state_region = STATE_SOUTHERN_MANCHURIA
+                    owns_entire_state_region = STATE_NORTHERN_MANCHURIA
+                    owns_entire_state_region = STATE_OUTER_MANCHURIA
+                    owns_entire_state_region = STATE_BOLI
+                    owns_entire_state_region = STATE_AMUR
+                    owns_entire_state_region = STATE_SONGJIANG
+                    owns_entire_state_region = STATE_TAOAN
+                    owns_entire_state_region = STATE_CHENGDE
+                    owns_entire_state_region = STATE_CHAHAR
+                    owns_entire_state_region = STATE_HINGGAN
+                    owns_entire_state_region = STATE_ALXA
+                    owns_entire_state_region = STATE_URGA
+                    owns_entire_state_region = STATE_ULIASTAI
+                    owns_entire_state_region = STATE_TUVA
+                    owns_entire_state_region = STATE_ALTAI
+                    owns_entire_state_region = STATE_TRANS_BAIKAL
+                    owns_entire_state_region = STATE_BURYATIA
+                    owns_entire_state_region = STATE_ILI
+                    owns_entire_state_region = STATE_DZUNGARIA
+                    owns_entire_state_region = STATE_TIANSHAN
+                    owns_entire_state_region = STATE_WESTERN_TIANSHAN
+                    owns_entire_state_region = STATE_LHASA
+                    owns_entire_state_region = STATE_NGARI
+                    owns_entire_state_region = STATE_EASTERN_HIMALAYAS
+                    owns_entire_state_region = STATE_QINGHAI
+                    owns_entire_state_region = STATE_KASHMIR
+                }
+            }
+        }
+        effect = {
+            add_modifier = {
+                name = nesnd_cne_urban_north_united
+                years = 25
+                is_decaying = yes
+            }
+        }
+    }
+
+    weight = 1149
 }
 
 nesnd_cne_urban_provinces = {
@@ -3510,19 +3588,17 @@ nesnd_cne_ra_frontier = {
                     count >= tsarpoints_develop_frontier_min_region_states_value
                 }
             }
+            # 作者 2026-12-20 定：塞外资源、农业、牧业建筑等级合计比开启时涨 50%（原版增长倍数），且至少多 20 级。
+            # min 是下限（原版 common/script_values/00_infamy_values.txt:285 INFAMY_STATE_MINIMUM_VALUE），即取两者较大者。
             set_variable = {
-                name = nesnd_cne_ra_frontier_population_target
+                name = nesnd_cne_ra_frontier_land_target
                 value = {
-                    value = nesnd_cne_ra_frontier_population
+                    value = nesnd_cne_ra_frontier_land_levels
                     multiply = tsarpoints_develop_frontier_growth_multiplier_value
-                    round = yes
-                }
-            }
-            set_variable = {
-                name = nesnd_cne_ra_frontier_gdp_target
-                value = {
-                    value = nesnd_cne_ra_frontier_gdp
-                    multiply = tsarpoints_develop_frontier_growth_multiplier_value
+                    min = {
+                        value = nesnd_cne_ra_frontier_land_levels
+                        add = 20
+                    }
                     round = yes
                 }
             }
@@ -3550,8 +3626,7 @@ nesnd_cne_ra_frontier = {
         effect = {
             hidden_effect = {
                 remove_variable = nesnd_cne_ra_frontier_opened
-                remove_variable = nesnd_cne_ra_frontier_population_target
-                remove_variable = nesnd_cne_ra_frontier_gdp_target
+                remove_variable = nesnd_cne_ra_frontier_land_target
                 every_scope_state = {
                     remove_variable = nesnd_cne_ra_frontier_owned
                     remove_variable = nesnd_cne_ra_frontier_unincorporated
@@ -3570,19 +3645,22 @@ nesnd_cne_ra_frontier = {
             NOT = { has_law_or_variant = law_type:law_no_colonial_affairs }
             calc_true_if = {
                 amount >= 2
+                # 作者 2026-12-20 定：原「人口、GDP 各涨 50%」换成铁路通到每个塞外州、资源农牧建筑等级合计达标，两条都要满足。
                 trigger_if = {
-                    limit = {
-                        has_variable = nesnd_cne_ra_frontier_gdp_target
-                        has_variable = nesnd_cne_ra_frontier_population_target
-                    }
+                    limit = { has_variable = nesnd_cne_ra_frontier_land_target }
                     AND = {
                         custom_tooltip = {
-                            text = nesnd_cne_ra_frontier_gdp_tt
-                            var:nesnd_cne_ra_frontier_gdp_target <= nesnd_cne_ra_frontier_gdp
+                            text = nesnd_cne_ra_frontier_rail_tt
+                            NOT = {
+                                any_scope_state = {
+                                    nesnd_cne_ra_frontier_state = yes
+                                    state_has_building_type_levels = { target = bt:building_railway value < 1 }
+                                }
+                            }
                         }
                         custom_tooltip = {
-                            text = nesnd_cne_ra_frontier_population_tt
-                            var:nesnd_cne_ra_frontier_population_target <= nesnd_cne_ra_frontier_population
+                            text = nesnd_cne_ra_frontier_land_tt
+                            var:nesnd_cne_ra_frontier_land_target <= nesnd_cne_ra_frontier_land_levels
                         }
                     }
                 }
@@ -3605,8 +3683,7 @@ nesnd_cne_ra_frontier = {
             nesnd_cne_ra_gain = yes
             hidden_effect = {
                 remove_variable = nesnd_cne_ra_frontier_opened
-                remove_variable = nesnd_cne_ra_frontier_population_target
-                remove_variable = nesnd_cne_ra_frontier_gdp_target
+                remove_variable = nesnd_cne_ra_frontier_land_target
                 every_scope_state = {
                     remove_variable = nesnd_cne_ra_frontier_owned
                     remove_variable = nesnd_cne_ra_frontier_unincorporated
@@ -3629,8 +3706,7 @@ nesnd_cne_ra_frontier = {
             custom_tooltip = nesnd_cne_ra_regency_no_loss_tt
             hidden_effect = {
                 remove_variable = nesnd_cne_ra_frontier_opened
-                remove_variable = nesnd_cne_ra_frontier_population_target
-                remove_variable = nesnd_cne_ra_frontier_gdp_target
+                remove_variable = nesnd_cne_ra_frontier_land_target
                 every_scope_state = {
                     remove_variable = nesnd_cne_ra_frontier_owned
                     remove_variable = nesnd_cne_ra_frontier_unincorporated
@@ -3653,8 +3729,7 @@ nesnd_cne_ra_frontier = {
             nesnd_cne_ra_lose = yes
             hidden_effect = {
                 remove_variable = nesnd_cne_ra_frontier_opened
-                remove_variable = nesnd_cne_ra_frontier_population_target
-                remove_variable = nesnd_cne_ra_frontier_gdp_target
+                remove_variable = nesnd_cne_ra_frontier_land_target
                 every_scope_state = {
                     remove_variable = nesnd_cne_ra_frontier_owned
                     remove_variable = nesnd_cne_ra_frontier_unincorporated
