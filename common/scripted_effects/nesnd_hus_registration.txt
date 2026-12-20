@@ -1,12 +1,5 @@
 ﻿# nesnd_hus_registration.txt
 # All effects below use country scope.
-nesnd_hus_clear_tiers = {
-    if = { limit = { has_modifier = nesnd_hus_acceptance_hierarchy } remove_modifier = nesnd_hus_acceptance_hierarchy }
-    if = { limit = { has_modifier = nesnd_hus_acceptance_manchu } remove_modifier = nesnd_hus_acceptance_manchu }
-    if = { limit = { has_modifier = nesnd_hus_acceptance_native } remove_modifier = nesnd_hus_acceptance_native }
-}
-# Legacy callers may still invoke this name, but never reinstall the obsolete modifiers.
-nesnd_hus_refresh_tiers = { nesnd_hus_clear_tiers = yes }
 nesnd_hus_clear_cmf_law = {
     if = { limit = { nesnd_hus_owns_cmf_reference = yes }
         remove_variable = custom_social_hierarchy
@@ -28,14 +21,12 @@ nesnd_hus_uninstall_hierarchy = {
     if = { limit = { has_law = law_type:law_nesnd_hus_four_tier_system } deactivate_law = law_type:law_nesnd_hus_four_tier_system }
     if = { limit = { has_law = law_type:law_nesnd_hus_manchu_registration } deactivate_law = law_type:law_nesnd_hus_manchu_registration }
     if = { limit = { has_law = law_type:law_nesnd_hus_native_registration } deactivate_law = law_type:law_nesnd_hus_native_registration }
-    nesnd_hus_clear_tiers = yes
 }
 # Caller already holds the synchronous mutation guard.
 nesnd_hus_install_expected_hierarchy = {
     if = { limit = { exists = var:nesnd_hus_frozen_citizenship_type }
         if = { limit = { NOT = { has_law = var:nesnd_hus_frozen_citizenship_type } } activate_law = var:nesnd_hus_frozen_citizenship_type }
     }
-    else = { set_variable = nesnd_hus_migration_conflict }
     if = { limit = { NOT = { has_social_hierarchy = nesnd_hus_social_hierarchy } } set_social_hierarchy = nesnd_hus_social_hierarchy }
     if = { limit = { has_variable = nesnd_hus_registration_done nesnd_hus_manchu_route = yes }
         if = { limit = { NOT = { has_law = law_type:law_nesnd_hus_manchu_registration } } activate_law = law_type:law_nesnd_hus_manchu_registration }
@@ -46,8 +37,6 @@ nesnd_hus_install_expected_hierarchy = {
     else_if = { limit = { NOT = { has_variable = nesnd_hus_registration_done } }
         if = { limit = { NOT = { has_law = law_type:law_nesnd_hus_four_tier_system } } activate_law = law_type:law_nesnd_hus_four_tier_system }
     }
-    else = { set_variable = nesnd_hus_migration_conflict }
-    nesnd_hus_clear_tiers = yes
     nesnd_hus_sync_cmf_law = yes
 }
 nesnd_hus_allocate_registration_epoch = {
@@ -62,32 +51,9 @@ nesnd_hus_allocate_registration_epoch = {
         set_global_variable = { name = nesnd_hus_registration_record_owner value = this }
     }
 }
-nesnd_hus_record_legacy_clock = {
-    if = { limit = { nesnd_hus_valid_registration_choice = yes NOT = { nesnd_hus_epoch_matches_record = yes } }
-        nesnd_hus_allocate_registration_epoch = yes
-        if = { limit = { has_variable = nesnd_hus_registration_done }
-            set_global_variable = { name = nesnd_hus_registration_record_state value = 3 }
-        }
-        else_if = { limit = { has_variable = nesnd_hus_registration_wait }
-            set_global_variable = { name = nesnd_hus_registration_record_state value = 5 }
-            set_variable = { name = nesnd_hus_registration_clock_source value = this }
-        }
-        else = { set_global_variable = { name = nesnd_hus_registration_record_state value = 2 } }
-    }
-}
 nesnd_hus_migrate_hierarchy = {
     if = { limit = { nesnd_hus_original_country = yes NOT = { has_variable = nesnd_hus_hierarchy_version } }
         set_variable = nesnd_hus_hierarchy_mutating
-        if = { limit = { has_variable = nesnd_hus_registration_done NOT = { nesnd_hus_valid_registration_choice = yes } }
-            if = { limit = { OR = { has_variable = nesnd_hus_manchu_exodus_pending has_variable = nesnd_hus_manchu_exodus_done } }
-                set_variable = { name = nesnd_hus_registration_choice value = 2 }
-            }
-            else = { set_variable = nesnd_hus_migration_conflict }
-        }
-        if = { limit = { has_variable = nesnd_hus_registration_choice NOT = { nesnd_hus_valid_registration_choice = yes } } set_variable = nesnd_hus_migration_conflict }
-        if = { limit = { OR = {
-            AND = { nesnd_hus_manchu_route = yes OR = { has_variable = nesnd_hus_manchu_exodus_pending has_variable = nesnd_hus_manchu_exodus_done } }
-        } } set_variable = nesnd_hus_migration_conflict }
         if = { limit = { NOT = { exists = var:nesnd_hus_frozen_citizenship_type } }
             clear_saved_scope = nesnd_hus_current_citizenship
             active_law:lawgroup_citizenship ?= { save_scope_as = nesnd_hus_current_citizenship }
@@ -99,11 +65,7 @@ nesnd_hus_migrate_hierarchy = {
         }
         set_variable = { name = nesnd_hus_hierarchy_version value = 2 }
         set_variable = nesnd_hus_hierarchy_active
-        if = { limit = { NOT = { has_variable = nesnd_hus_migration_conflict } }
-            nesnd_hus_record_legacy_clock = yes
-            nesnd_hus_install_expected_hierarchy = yes
-        }
-        else = { nesnd_hus_clear_tiers = yes }
+        nesnd_hus_install_expected_hierarchy = yes
         remove_variable = nesnd_hus_hierarchy_mutating
         recalculate_pop_ig_support = yes
     }
@@ -111,7 +73,7 @@ nesnd_hus_migrate_hierarchy = {
 nesnd_hus_initialize_hierarchy = {
     if = { limit = { nesnd_hus_original_country = yes NOT = { has_global_variable = nesnd_hus_registers_abolished } NOT = { has_variable = nesnd_hus_hierarchy_mutating } }
         nesnd_hus_migrate_hierarchy = yes
-        if = { limit = { has_variable = nesnd_hus_hierarchy_active NOT = { has_variable = nesnd_hus_migration_conflict } }
+        if = { limit = { has_variable = nesnd_hus_hierarchy_active }
             set_variable = nesnd_hus_hierarchy_mutating
             nesnd_hus_install_expected_hierarchy = yes
             remove_variable = nesnd_hus_hierarchy_mutating
@@ -170,7 +132,6 @@ nesnd_hus_end_registration = {
     nesnd_hus_uninstall_hierarchy = yes
     remove_variable = nesnd_hus_registration_wait
     remove_variable = nesnd_hus_frozen_citizenship_type
-    remove_variable = nesnd_hus_registration_clock_source
     remove_variable = nesnd_hus_revolution_source
     remove_variable = nesnd_hus_revolution_continuation
     remove_variable = nesnd_hus_revolution_suspended
@@ -197,20 +158,12 @@ nesnd_hus_update_registration_clock = {
         if = { limit = { global_var:nesnd_hus_registration_record_state = 1 NOT = { has_global_variable = nesnd_hus_registration_wait } }
             set_global_variable = { name = nesnd_hus_registration_record_state value = 2 }
         }
-        else_if = { limit = { global_var:nesnd_hus_registration_record_state = 5 }
-            if = { limit = { exists = var:nesnd_hus_registration_clock_source }
-                if = { limit = { var:nesnd_hus_registration_clock_source = { NOT = { has_variable = nesnd_hus_registration_wait } } }
-                    set_global_variable = { name = nesnd_hus_registration_record_state value = 2 }
-                }
-            }
-            else = { set_variable = nesnd_hus_migration_conflict }
-        }
     }
 }
 nesnd_hus_registration_settle = {
     if = { limit = { nesnd_hus_registration_open = yes nesnd_hus_valid_registration_choice = yes NOT = { nesnd_hus_registers_inapplicable = yes } }
         nesnd_hus_update_registration_clock = yes
-        if = { limit = { nesnd_hus_registration_clock_ready = yes NOT = { has_variable = nesnd_hus_migration_conflict } }
+        if = { limit = { nesnd_hus_registration_clock_ready = yes }
             set_variable = nesnd_hus_hierarchy_mutating
             if = { limit = { nesnd_hus_manchu_route = yes } activate_law = law_type:law_nesnd_hus_manchu_registration }
             else_if = { limit = { nesnd_hus_native_route = yes } activate_law = law_type:law_nesnd_hus_native_registration }
@@ -221,11 +174,10 @@ nesnd_hus_registration_settle = {
                 set_variable = nesnd_hus_registration_done
                 set_global_variable = { name = nesnd_hus_registration_record_state value = 3 }
                 remove_variable = nesnd_hus_registration_wait
-                remove_variable = nesnd_hus_registration_clock_source
                 if = { limit = { nesnd_hus_native_route = yes NOT = { has_variable = nesnd_hus_manchu_exodus_done } } set_variable = nesnd_hus_manchu_exodus_pending }
                 trigger_event = { id = nesnd_hus_registration.21 popup = yes }
             }
-            nesnd_hus_clear_tiers = yes nesnd_hus_sync_cmf_law = yes
+            nesnd_hus_sync_cmf_law = yes
             remove_variable = nesnd_hus_hierarchy_mutating
             recalculate_pop_ig_support = yes
         }
@@ -249,18 +201,12 @@ nesnd_hus_copy_revolution_payload = {
     if = { limit = { scope:nesnd_hus_revolution_origin = { has_variable = nesnd_hus_registration_epoch } }
         set_variable = { name = nesnd_hus_registration_epoch value = scope:nesnd_hus_revolution_origin.var:nesnd_hus_registration_epoch }
     } else = { remove_variable = nesnd_hus_registration_epoch }
-    if = { limit = { scope:nesnd_hus_revolution_origin = { has_variable = nesnd_hus_registration_clock_source } }
-        set_variable = { name = nesnd_hus_registration_clock_source value = scope:nesnd_hus_revolution_origin.var:nesnd_hus_registration_clock_source }
-    } else = { remove_variable = nesnd_hus_registration_clock_source }
     if = { limit = { scope:nesnd_hus_revolution_origin = { has_variable = nesnd_hus_manchu_exodus_pending } }
         set_variable = { name = nesnd_hus_manchu_exodus_pending value = scope:nesnd_hus_revolution_origin.var:nesnd_hus_manchu_exodus_pending }
     } else = { remove_variable = nesnd_hus_manchu_exodus_pending }
     if = { limit = { scope:nesnd_hus_revolution_origin = { has_variable = nesnd_hus_manchu_exodus_done } }
         set_variable = { name = nesnd_hus_manchu_exodus_done value = scope:nesnd_hus_revolution_origin.var:nesnd_hus_manchu_exodus_done }
     } else = { remove_variable = nesnd_hus_manchu_exodus_done }
-    if = { limit = { scope:nesnd_hus_revolution_origin = { has_variable = nesnd_hus_migration_conflict } }
-        set_variable = { name = nesnd_hus_migration_conflict value = scope:nesnd_hus_revolution_origin.var:nesnd_hus_migration_conflict }
-    } else = { remove_variable = nesnd_hus_migration_conflict }
 }
 nesnd_hus_capture_revolution = {
     # ROOT/source country scope, target is the native on_revolution_start target.
@@ -281,7 +227,7 @@ nesnd_hus_capture_revolution = {
 nesnd_hus_reconcile_hierarchy = {
     if = { limit = { is_country_alive = yes NOT = { has_variable = nesnd_hus_hierarchy_mutating } }
         if = { limit = { OR = { c:NKH ?= this was_formed_from = NKH } }
-            if = { limit = { OR = { has_variable = nesnd_hus_hierarchy_active has_social_hierarchy = nesnd_hus_social_hierarchy nesnd_hus_has_hierarchy_law = yes nesnd_hus_has_tier_modifier = yes has_variable = nesnd_hus_revolution_continuation } }
+            if = { limit = { OR = { has_variable = nesnd_hus_hierarchy_active has_social_hierarchy = nesnd_hus_social_hierarchy nesnd_hus_has_hierarchy_law = yes has_variable = nesnd_hus_revolution_continuation } }
                 nesnd_hus_clear_hierarchy = yes
             }
         }
@@ -292,17 +238,6 @@ nesnd_hus_reconcile_hierarchy = {
             }
         }
         else = {
-            # Recovery of a saved game already in a native revolution, before our start hook existed.
-            if = { limit = { NOT = { has_variable = nesnd_hus_revolution_continuation } is_revolutionary = yes exists = civil_war_origin_country
-                civil_war_origin_country ?= { nesnd_hus_original_country = yes has_variable = nesnd_hus_hierarchy_active }
-            }
-                civil_war_origin_country = { save_scope_as = nesnd_hus_revolution_origin }
-                set_variable = nesnd_hus_revolution_continuation
-                set_variable = { name = nesnd_hus_revolution_source value = scope:nesnd_hus_revolution_origin }
-                nesnd_hus_copy_revolution_payload = yes
-                remove_variable = nesnd_hus_hierarchy_retired
-                clear_saved_scope = nesnd_hus_revolution_origin
-            }
             if = { limit = { OR = { c:HUS ?= this was_formed_from = HUS } nesnd_hus_revolution_snapshot_valid = yes }
                 # Capture choices completed by the original government while the civil war ran.
                 if = { limit = { exists = var:nesnd_hus_revolution_source var:nesnd_hus_revolution_source ?= { exists = var:nesnd_hus_frozen_citizenship_type } }
@@ -320,7 +255,7 @@ nesnd_hus_reconcile_hierarchy = {
                     nesnd_hus_suspend_revolution_hierarchy = yes
                 }
             }
-            else_if = { limit = { OR = { has_variable = nesnd_hus_hierarchy_active has_social_hierarchy = nesnd_hus_social_hierarchy nesnd_hus_has_hierarchy_law = yes nesnd_hus_has_tier_modifier = yes has_variable = nesnd_hus_revolution_continuation } }
+            else_if = { limit = { OR = { has_variable = nesnd_hus_hierarchy_active has_social_hierarchy = nesnd_hus_social_hierarchy nesnd_hus_has_hierarchy_law = yes has_variable = nesnd_hus_revolution_continuation } }
                 nesnd_hus_clear_hierarchy = yes
             }
         }
@@ -340,66 +275,8 @@ nesnd_hus_registration_maintenance = {
     }
     if = { limit = { nesnd_hus_original_country = yes has_variable = nesnd_hus_hierarchy_active }
         nesnd_hus_registration_settle = yes
-        if = { limit = { nesnd_hus_registration_enacted_correctly = yes NOT = { has_variable = nesnd_hus_migration_conflict } }
+        if = { limit = { nesnd_hus_registration_enacted_correctly = yes }
             nesnd_hus_manchu_exodus = yes
-        }
-    }
-}
-
-# nesnd_hus_road_projects.txt
-# Selected child journals activate through their native activation conditions.
-nesnd_hus_road_attach_selected = {
-    nesnd_c2_sync_hus_transport = yes
-}
-nesnd_hus_road_ai_construction = {
-    if = {
-        limit = {
-            has_variable = nesnd_c2_hus_transport_active
-            is_player = no
-            nesnd_c2_hus_transport_open = yes
-            has_variable = nesnd_c2_hus_transport_choice
-            has_variable = nesnd_c2_hus_transport_baseline
-            nesnd_c2_hus_transport_target_valid = yes
-            nesnd_hus_road_site_peace = yes
-            in_default = no
-            NOT = { has_modifier = declared_bankruptcy }
-            net_total_income >= 0
-            is_construction_paused = no
-            construction_queue_num_queued_government_levels = 0
-            var:nesnd_c2_hus_transport_target = {
-                NOT = { any_scope_building = { is_under_construction = yes } }
-            }
-        }
-        if = {
-            limit = {
-                var:nesnd_c2_hus_transport_choice = 2
-                nesnd_c2_hus_transport_levels < 1
-            }
-            var:nesnd_c2_hus_transport_target = {
-                if = { limit = { can_construct_building = building_railway } start_building_construction = building_railway }
-            }
-        }
-        else_if = {
-            limit = {
-                var:nesnd_c2_hus_transport_target = {
-                    NOT = { any_scope_building = { level >= 1 OR = { is_building_type = building_port is_building_type = building_railway } } }
-                }
-            }
-            var:nesnd_c2_hus_transport_target = {
-                if = { limit = { can_construct_building = building_port } start_building_construction = building_port }
-                else_if = { limit = { can_construct_building = building_railway } start_building_construction = building_railway }
-            }
-        }
-        else_if = {
-            limit = {
-                var:nesnd_c2_hus_transport_choice = 1
-                nesnd_c2_hus_transport_levels < nesnd_c2_hus_transport_goal
-            }
-            var:nesnd_c2_hus_transport_target = {
-                if = { limit = { can_construct_building = building_tooling_workshop } start_building_construction = building_tooling_workshop }
-                else_if = { limit = { can_construct_building = building_iron_mine } start_building_construction = building_iron_mine }
-                else_if = { limit = { can_construct_building = building_logging_camp } start_building_construction = building_logging_camp }
-            }
         }
     }
 }
