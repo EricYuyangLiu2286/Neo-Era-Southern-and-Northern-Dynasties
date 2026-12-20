@@ -3936,7 +3936,7 @@ nesnd_cne_pol_lock = {
     }
     nesnd_cne_pol_line_open_agenda = { LINE = $LINE$ }
     nesnd_cne_pol_line_spawn_agitator = { LINE = $LINE$ }
-    nesnd_cne_pol_line_raise_uprising = yes
+    nesnd_cne_pol_line_raise_uprising = { LINE = $LINE$ }
 }
 # 开路线议程第一本（第③批）：LINE = 1 红线、2 褐线。
 nesnd_cne_pol_line_open_agenda = {
@@ -4082,8 +4082,606 @@ nesnd_cne_pol_ensure_yuan = {
         set_global_variable = { name = nesnd_cne_yuan_shikai value = this }
     }
 }
-# 挂钩：第⑥批发起义事件（对立运动未出现时推迟）。
+# 01 锁线时发起义事件（方案 3.6 第一条、第五节，第⑥批）：LINE = 1 红线出法团起义国 NRG（等褐色运动），2 褐线出北京公社 BJC（等红色运动）。
+# 对立一方的运动还没出现的，记 nesnd_cne_rising_pending，主日志月检看到运动出现后再发。全局变量 nesnd_cne_rising_happened 保证全局只起一次。
 nesnd_cne_pol_line_raise_uprising = {
+    nesnd_cne_rising_try_$LINE$ = yes
+}
+nesnd_cne_rising_try_1 = {
+    if = {
+        limit = { NOT = { has_global_variable = nesnd_cne_rising_happened } }
+        if = {
+            limit = { nesnd_cne_pol_brown_movement = yes }
+            remove_variable = nesnd_cne_rising_pending
+            trigger_event = { id = nesnd_cne_pol.7 popup = yes }
+        }
+        else = {
+            custom_tooltip = {
+                text = nesnd_cne_rising_pending_1_tt
+                set_variable = nesnd_cne_rising_pending
+            }
+        }
+    }
+}
+nesnd_cne_rising_try_2 = {
+    if = {
+        limit = { NOT = { has_global_variable = nesnd_cne_rising_happened } }
+        if = {
+            limit = { nesnd_cne_pol_red_movement = yes }
+            remove_variable = nesnd_cne_rising_pending
+            trigger_event = { id = nesnd_cne_pol.8 popup = yes }
+        }
+        else = {
+            custom_tooltip = {
+                text = nesnd_cne_rising_pending_2_tt
+                set_variable = nesnd_cne_rising_pending
+            }
+        }
+    }
+}
+
+# 01 起义国起事（方案第五节）。中华帝国作用域，由起义事件 nesnd_cne_pol.7（TAG = NRG）、.8（TAG = BJC）的 immediate 调用。
+# 起事范围（默认值）：首都州，及与首都州相邻、属于本国的建制州。create_country 先给首都州，再逐州 set_state_owner。
+# 起事前先存相邻州名单：首都州易手后本国首都会迁走。
+nesnd_cne_rising_raise = {
+    set_global_variable = nesnd_cne_rising_happened
+    save_scope_as = nesnd_cne_rising_empire
+    # 兵营分档按起事前算（审查第 7 条）：首都一带转走前先存档位，nesnd_cne_rising_raise_armies 读它，建国后撤下。
+    # 8 至 2 档对应帝国兵营总级数 ≥1000、≥800、≥600、≥400、≥250、≥180、≥110，其下为 1 档。
+    if = {
+        limit = { country_has_building_type_levels = { target = bt:building_barrack value >= 1000 } }
+        set_variable = { name = nesnd_cne_rising_tier value = 8 }
+    }
+    else_if = {
+        limit = { country_has_building_type_levels = { target = bt:building_barrack value >= 800 } }
+        set_variable = { name = nesnd_cne_rising_tier value = 7 }
+    }
+    else_if = {
+        limit = { country_has_building_type_levels = { target = bt:building_barrack value >= 600 } }
+        set_variable = { name = nesnd_cne_rising_tier value = 6 }
+    }
+    else_if = {
+        limit = { country_has_building_type_levels = { target = bt:building_barrack value >= 400 } }
+        set_variable = { name = nesnd_cne_rising_tier value = 5 }
+    }
+    else_if = {
+        limit = { country_has_building_type_levels = { target = bt:building_barrack value >= 250 } }
+        set_variable = { name = nesnd_cne_rising_tier value = 4 }
+    }
+    else_if = {
+        limit = { country_has_building_type_levels = { target = bt:building_barrack value >= 180 } }
+        set_variable = { name = nesnd_cne_rising_tier value = 3 }
+    }
+    else_if = {
+        limit = { country_has_building_type_levels = { target = bt:building_barrack value >= 110 } }
+        set_variable = { name = nesnd_cne_rising_tier value = 2 }
+    }
+    else = {
+        set_variable = { name = nesnd_cne_rising_tier value = 1 }
+    }
+    capital = {
+        save_scope_as = nesnd_cne_rising_seat
+        every_neighbouring_state = {
+            limit = {
+                owner ?= scope:nesnd_cne_rising_empire
+                is_incorporated = yes
+            }
+            add_to_temporary_list = nesnd_cne_rising_states
+        }
+    }
+    # 政府胜结局的屠杀与破坏落在这个州（照原版 paris_commune.2 的巴黎所在州）。
+    set_variable = { name = nesnd_cne_rising_seat value = scope:nesnd_cne_rising_seat.state_region }
+    create_country = {
+        tag = $TAG$
+        origin = scope:nesnd_cne_rising_empire
+        state = scope:nesnd_cne_rising_seat
+        on_created = {
+            nesnd_rising_clear_inherited = yes
+            nesnd_cne_rising_clear_inherited_01 = yes
+            # 照原版巴黎公社建国（events/agitators_events/paris_commune_events.txt:46，create_country 的 on_created）：起义国不发生革命。
+            set_immune_to_revolutions = yes
+        }
+    }
+    c:$TAG$ ?= { save_scope_as = nesnd_cne_rising_scope }
+    if = {
+        limit = { exists = scope:nesnd_cne_rising_scope }
+        every_in_list = {
+            list = nesnd_cne_rising_states
+            set_state_owner = scope:nesnd_cne_rising_scope
+        }
+        set_variable = { name = nesnd_cne_rising_foe value = scope:nesnd_cne_rising_scope }
+        # 建国成功的普通标记（审查第 2 条）：帝国日志的结局按它判断，不靠存国家的变量。
+        set_variable = nesnd_cne_rising_founded
+        # 起义国类型（审查第 6 条）：政府胜事件 nesnd_cne_pol.9 按它选镇压修正。
+        set_variable = nesnd_cne_rising_was_$TAG$
+        scope:nesnd_cne_rising_scope = {
+            set_variable = { name = nesnd_cne_rising_empire value = scope:nesnd_cne_rising_empire }
+            # 帝国当时的号（审查第 3 条）：已成立华夏（CHI）就记下，胜利改号与补科技的对手按它分支。
+            if = {
+                limit = { c:CHI ?= scope:nesnd_cne_rising_empire }
+                set_variable = nesnd_cne_rising_empire_chi
+            }
+            nesnd_cne_rising_setup_$TAG$ = yes
+            nesnd_cne_rising_raise_armies = { A = nesnd_cne_rising_$TAG$_army }
+            # 照 nesnd_sha_yan_rising（static_modifiers/nesnd_sha.txt:153），60 个月递减。
+            add_modifier = { name = nesnd_cne_rising_uprising months = 60 is_decaying = yes }
+            add_journal_entry = { type = nesnd_cne_rising_seize }
+        }
+        nesnd_cne_rising_start_war = yes
+    }
+    remove_variable = nesnd_cne_rising_tier
+}
+# 起义国建国时（create_country 的 on_created）清掉从中华帝国带来的 01 国家变量（审查第 8 条）。
+# 只列会被读到的国家变量；日志作用域、利益集团、人物身上的变量不随建国复制，不列。议程项完成变量用 nesnd_cne_ag_clear。
+nesnd_cne_rising_clear_inherited_01 = {
+    remove_variable = nesnd_cne_pol_opened
+    remove_variable = nesnd_cne_pol_points
+    remove_variable = nesnd_cne_pol_line
+    remove_variable = nesnd_cne_pol_branch
+    remove_variable = nesnd_cne_pol_fail_count
+    remove_variable = nesnd_cne_pol_wait
+    remove_variable = nesnd_cne_pol_wait_started
+    remove_variable = nesnd_cne_pol_red_climax
+    remove_variable = nesnd_cne_pol_soviet_end
+    remove_variable = nesnd_cne_pol_corporate_state_end
+    remove_variable = nesnd_cne_pol_junta_begun
+    remove_variable = nesnd_cne_bal_opened
+    remove_variable = nesnd_cne_bal_tier_red
+    remove_variable = nesnd_cne_bal_tier_brown
+    remove_variable = nesnd_cne_ag_r1_opened
+    remove_variable = nesnd_cne_ag_rs_opened
+    remove_variable = nesnd_cne_ag_rv_opened
+    remove_variable = nesnd_cne_ag_b1_opened
+    remove_variable = nesnd_cne_ag_bc_opened
+    remove_variable = nesnd_cne_ag_bm_opened
+    remove_variable = nesnd_cne_ag_r1_complete
+    remove_variable = nesnd_cne_ag_rs_complete
+    remove_variable = nesnd_cne_ag_rv_complete
+    remove_variable = nesnd_cne_ag_b1_complete
+    remove_variable = nesnd_cne_ag_bc_complete
+    remove_variable = nesnd_cne_ag_bm_complete
+    nesnd_cne_ag_clear = { CODE = r1 }
+    nesnd_cne_ag_clear = { CODE = rs }
+    nesnd_cne_ag_clear = { CODE = rv }
+    nesnd_cne_ag_clear = { CODE = b1 }
+    nesnd_cne_ag_clear = { CODE = bc }
+    nesnd_cne_ag_clear = { CODE = bm }
+    remove_variable = nesnd_cne_ra_duma_opened
+    remove_variable = nesnd_cne_ra_bureau_opened
+    remove_variable = nesnd_cne_ra_school_opened
+    remove_variable = nesnd_cne_ra_citizen_opened
+    remove_variable = nesnd_cne_ra_landlord_opened
+    remove_variable = nesnd_cne_ra_dissolve_opened
+    remove_variable = nesnd_cne_ra_police_opened
+    remove_variable = nesnd_cne_ra_revolts_opened
+    remove_variable = nesnd_cne_ra_capital_opened
+    remove_variable = nesnd_cne_ra_culture_opened
+    remove_variable = nesnd_cne_ra_frontier_opened
+    remove_variable = nesnd_cne_ra_army_opened
+    remove_variable = nesnd_cne_ra_navy_opened
+    remove_variable = nesnd_cne_ra_pick_duma
+    remove_variable = nesnd_cne_ra_pick_bureau
+    remove_variable = nesnd_cne_ra_pick_school
+    remove_variable = nesnd_cne_ra_pick_citizen
+    remove_variable = nesnd_cne_ra_pick_landlord
+    remove_variable = nesnd_cne_ra_pick_dissolve
+    remove_variable = nesnd_cne_ra_pick_police
+    remove_variable = nesnd_cne_ra_pick_revolts
+    remove_variable = nesnd_cne_ra_pick_capital
+    remove_variable = nesnd_cne_ra_pick_culture
+    remove_variable = nesnd_cne_ra_pick_frontier
+    remove_variable = nesnd_cne_ra_pick_army
+    remove_variable = nesnd_cne_ra_pick_navy
+    remove_variable = nesnd_cne_ra_drawn_for
+    remove_variable = nesnd_cne_ra_lean
+    remove_variable = nesnd_cne_ra_citizen_had_subjecthood
+    remove_variable = nesnd_cne_ra_citizen_law
+    remove_variable = nesnd_cne_ra_navy_flagship_target
+    # 起事前设在中华帝国身上、建国时可能一并带来的本批变量。
+    remove_variable = nesnd_cne_rising_tier
+    remove_variable = nesnd_cne_rising_seat
+}
+
+# 起义国作用域。北京公社（褐线出）：工会、知识分子执政，李大钊领导；法律照苏联式结局全套（方案第五节）。
+nesnd_cne_rising_setup_BJC = {
+    set_ruling_interest_groups = { ig_trade_unions ig_intelligentsia }
+    nesnd_cne_rising_laws_BJC = yes
+    nesnd_cne_rising_leader = { WHO = li_dazhao TEMPLATE = CNE_li_dazhao IG = ig_trade_unions }
+    # 照原版巴黎公社日志 immediate（01_paris_commune.txt:155-169）：世界上第一次无产阶级革命记在这里。
+    if = {
+        limit = {
+            NOT = { has_global_variable_map = first_proletarian_revolution }
+        }
+        add_to_global_variable_map = { name = first_proletarian_revolution key = capital.state_region value = year }
+        every_country = {
+            limit = {
+                OR = {
+                    has_technology_researched = socialism
+                    can_research = socialism
+                }
+            }
+            trigger_event = { id = factory_councils.2 months = 3 }
+        }
+    }
+}
+# 起义国作用域。法团起义国（红线出）：小市民、军队执政，秦力山领导；法律照法团国家结局全套（方案第五节）。
+nesnd_cne_rising_setup_NRG = {
+    set_ruling_interest_groups = { ig_petty_bourgeoisie ig_armed_forces }
+    nesnd_cne_rising_laws_NRG = yes
+    nesnd_cne_rising_leader = { WHO = qin_lishan TEMPLATE = CNE_qin_lishan IG = ig_petty_bourgeoisie }
+}
+
+# 起义国的法律（方案第五节两张清单），照原版巴黎公社 paris_commune.1 的写法逐条 if NOT has_law + activate_law，不看科技。
+# 委员会共和制、一党制国家写在前面：计划经济、革命卫队的 unlocking_laws 要其中之一。
+nesnd_cne_rising_laws_BJC = {
+    if = {
+        limit = { NOT = { has_law = law_type:law_council_republic } }
+        activate_law = law_type:law_council_republic
+    }
+    if = {
+        limit = { NOT = { has_law = law_type:law_single_party_state } }
+        activate_law = law_type:law_single_party_state
+    }
+    if = {
+        limit = { NOT = { has_law = law_type:law_command_economy } }
+        activate_law = law_type:law_command_economy
+    }
+    # 红线第一本的「结社权」（组织工会权）与工厂委员会同属工会法组，只能有一部；这里只颁布工厂委员会（见交付「未决」）。
+    if = {
+        limit = { NOT = { has_law = law_type:law_factory_councils } }
+        activate_law = law_type:law_factory_councils
+    }
+    if = {
+        limit = { NOT = { has_law = law_type:law_revolutionary_guard } }
+        activate_law = law_type:law_revolutionary_guard
+    }
+    # 红线第一本「养老金或劳动者保障」取前一部，与褐线清单取「保护主义或干预主义」的前一部同（见交付「未决」）。
+    if = {
+        limit = { NOT = { has_law = law_type:law_old_age_pension } }
+        activate_law = law_type:law_old_age_pension
+    }
+}
+nesnd_cne_rising_laws_NRG = {
+    if = {
+        limit = { NOT = { has_law = law_type:law_corporate_state } }
+        activate_law = law_type:law_corporate_state
+    }
+    if = {
+        limit = { NOT = { has_law = law_type:law_single_party_state } }
+        activate_law = law_type:law_single_party_state
+    }
+    if = {
+        limit = { NOT = { has_law = law_type:law_ethnostate } }
+        activate_law = law_type:law_ethnostate
+    }
+    if = {
+        limit = { NOT = { has_law = law_type:law_outlawed_dissent } }
+        activate_law = law_type:law_outlawed_dissent
+    }
+    if = {
+        limit = { NOT = { has_law = law_type:law_militarized_police } }
+        activate_law = law_type:law_militarized_police
+    }
+    if = {
+        limit = { NOT = { has_law = law_type:law_mass_conscription } }
+        activate_law = law_type:law_mass_conscription
+    }
+    if = {
+        limit = { NOT = { has_law = law_type:law_corporatized_unions } }
+        activate_law = law_type:law_corporatized_unions
+    }
+    if = {
+        limit = { NOT = { has_law = law_type:law_regulatory_bodies } }
+        activate_law = law_type:law_regulatory_bodies
+    }
+    if = {
+        limit = { NOT = { has_law = law_type:law_protectionism } }
+        activate_law = law_type:law_protectionism
+    }
+}
+
+# 起义国领导人（方案第五节）：起义国作用域，scope:nesnd_cne_rising_scope 已存。WHO = li_dazhao / qin_lishan，TEMPLATE = 第⑤批模板，IG = 执政集团。
+# 人活着、在某国或在流亡池、不在别国当统治者或继承人：transfer_character 转来，保护（不死、不准流放）照旧。抓取不到才生成：
+# 从没生成过的用第⑤批效果 nesnd_cne_create_<WHO>；生成过但已死、不在任何国家也不在流亡池、或在别国当统治者或继承人的，第⑤批效果被全局变量挡住，照同一模板直接生成（模板 on_created 改记新人）。
+nesnd_cne_rising_leader = {
+    if = {
+        limit = {
+            global_var:nesnd_cne_$WHO$ ?= {
+                is_character_alive = yes
+                OR = {
+                    exists = owner
+                    is_in_exile_pool = yes
+                }
+                is_ruler_of_own_country = no
+                is_heir_of_own_country = no
+            }
+        }
+        global_var:nesnd_cne_$WHO$ = {
+            transfer_character = scope:nesnd_cne_rising_scope
+            save_scope_as = nesnd_cne_rising_leader_scope
+        }
+    }
+    else_if = {
+        limit = { NOT = { has_global_variable = nesnd_cne_$WHO$ } }
+        nesnd_cne_create_$WHO$ = yes
+        global_var:nesnd_cne_$WHO$ ?= { save_scope_as = nesnd_cne_rising_leader_scope }
+    }
+    else = {
+        create_character = {
+            template = $TEMPLATE$
+            save_scope_as = nesnd_cne_rising_leader_scope
+        }
+    }
+    scope:nesnd_cne_rising_leader_scope ?= {
+        if = {
+            limit = { NOT = { is_interest_group_type = $IG$ } }
+            set_interest_group = owner.ig:$IG$
+        }
+        set_character_as_ruler = yes
+        set_global_variable = { name = nesnd_cne_rising_leader value = this }
+    }
+}
+
+# 起义国军队（方案第五节八档表，作者 2026-12-20）。起义国作用域；scope:nesnd_cne_rising_empire 是中华帝国，按它起事前的兵营总级数分档（nesnd_cne_rising_raise 开头存的 nesnd_cne_rising_tier）。
+# 400 级以下照东燕复国（scripted_effects/nesnd_sha.txt:293-333）四档两支军；400 级以上新四档。兵种、配将、自动动员（nesnd_rising.10）都在 nesnd_rising_raise_army 里。
+# 驻地：第一支驻首都州，其余驻起事范围里人口最多的州（state_population 排序）；不足的驻首都州。A = 军名前缀（_1 至 _4）。
+nesnd_cne_rising_raise_armies = {
+    capital = { save_scope_as = nesnd_cne_rising_g0 }
+    ordered_scope_state = {
+        limit = { is_capital = no }
+        order_by = state_population
+        position = 0
+        check_range_bounds = no
+        save_scope_as = nesnd_cne_rising_g1
+    }
+    ordered_scope_state = {
+        limit = { is_capital = no }
+        order_by = state_population
+        position = 1
+        check_range_bounds = no
+        save_scope_as = nesnd_cne_rising_g2
+    }
+    ordered_scope_state = {
+        limit = { is_capital = no }
+        order_by = state_population
+        position = 2
+        check_range_bounds = no
+        save_scope_as = nesnd_cne_rising_g3
+    }
+    if = {
+        limit = { NOT = { exists = scope:nesnd_cne_rising_g1 } }
+        capital = { save_scope_as = nesnd_cne_rising_g1 }
+    }
+    if = {
+        limit = { NOT = { exists = scope:nesnd_cne_rising_g2 } }
+        capital = { save_scope_as = nesnd_cne_rising_g2 }
+    }
+    if = {
+        limit = { NOT = { exists = scope:nesnd_cne_rising_g3 } }
+        capital = { save_scope_as = nesnd_cne_rising_g3 }
+    }
+    if = {
+        limit = { has_variable = nesnd_cne_rising_empire_chi }
+        nesnd_rising_military_tech = { RIVAL = CHI }
+    }
+    else = {
+        nesnd_rising_military_tech = { RIVAL = CNE }
+    }
+    if = {
+        limit = { scope:nesnd_cne_rising_empire ?= { var:nesnd_cne_rising_tier >= 8 } }
+        nesnd_rising_raise_army = { NAME = $A$_1 HQ = scope:nesnd_cne_rising_g0.region STATE = scope:nesnd_cne_rising_g0.state_region INF = 90 CAV = 30 ART = 30 }
+        nesnd_rising_raise_army = { NAME = $A$_2 HQ = scope:nesnd_cne_rising_g1.region STATE = scope:nesnd_cne_rising_g1.state_region INF = 90 CAV = 30 ART = 30 }
+        nesnd_rising_raise_army = { NAME = $A$_3 HQ = scope:nesnd_cne_rising_g2.region STATE = scope:nesnd_cne_rising_g2.state_region INF = 90 CAV = 30 ART = 30 }
+        nesnd_rising_raise_army = { NAME = $A$_4 HQ = scope:nesnd_cne_rising_g3.region STATE = scope:nesnd_cne_rising_g3.state_region INF = 90 CAV = 30 ART = 30 }
+    }
+    else_if = {
+        limit = { scope:nesnd_cne_rising_empire ?= { var:nesnd_cne_rising_tier >= 7 } }
+        nesnd_rising_raise_army = { NAME = $A$_1 HQ = scope:nesnd_cne_rising_g0.region STATE = scope:nesnd_cne_rising_g0.state_region INF = 72 CAV = 24 ART = 24 }
+        nesnd_rising_raise_army = { NAME = $A$_2 HQ = scope:nesnd_cne_rising_g1.region STATE = scope:nesnd_cne_rising_g1.state_region INF = 72 CAV = 24 ART = 24 }
+        nesnd_rising_raise_army = { NAME = $A$_3 HQ = scope:nesnd_cne_rising_g2.region STATE = scope:nesnd_cne_rising_g2.state_region INF = 72 CAV = 24 ART = 24 }
+        nesnd_rising_raise_army = { NAME = $A$_4 HQ = scope:nesnd_cne_rising_g3.region STATE = scope:nesnd_cne_rising_g3.state_region INF = 72 CAV = 24 ART = 24 }
+    }
+    else_if = {
+        limit = { scope:nesnd_cne_rising_empire ?= { var:nesnd_cne_rising_tier >= 6 } }
+        nesnd_rising_raise_army = { NAME = $A$_1 HQ = scope:nesnd_cne_rising_g0.region STATE = scope:nesnd_cne_rising_g0.state_region INF = 54 CAV = 18 ART = 18 }
+        nesnd_rising_raise_army = { NAME = $A$_2 HQ = scope:nesnd_cne_rising_g1.region STATE = scope:nesnd_cne_rising_g1.state_region INF = 54 CAV = 18 ART = 18 }
+        nesnd_rising_raise_army = { NAME = $A$_3 HQ = scope:nesnd_cne_rising_g2.region STATE = scope:nesnd_cne_rising_g2.state_region INF = 54 CAV = 18 ART = 18 }
+        nesnd_rising_raise_army = { NAME = $A$_4 HQ = scope:nesnd_cne_rising_g3.region STATE = scope:nesnd_cne_rising_g3.state_region INF = 54 CAV = 18 ART = 18 }
+    }
+    else_if = {
+        limit = { scope:nesnd_cne_rising_empire ?= { var:nesnd_cne_rising_tier >= 5 } }
+        nesnd_rising_raise_army = { NAME = $A$_1 HQ = scope:nesnd_cne_rising_g0.region STATE = scope:nesnd_cne_rising_g0.state_region INF = 72 CAV = 24 ART = 24 }
+        nesnd_rising_raise_army = { NAME = $A$_2 HQ = scope:nesnd_cne_rising_g1.region STATE = scope:nesnd_cne_rising_g1.state_region INF = 72 CAV = 24 ART = 24 }
+    }
+    else_if = {
+        limit = { scope:nesnd_cne_rising_empire ?= { var:nesnd_cne_rising_tier >= 4 } }
+        nesnd_rising_raise_army = { NAME = $A$_1 HQ = scope:nesnd_cne_rising_g0.region STATE = scope:nesnd_cne_rising_g0.state_region INF = 30 CAV = 10 ART = 10 }
+        nesnd_rising_raise_army = { NAME = $A$_2 HQ = scope:nesnd_cne_rising_g1.region STATE = scope:nesnd_cne_rising_g1.state_region INF = 30 CAV = 10 ART = 10 }
+    }
+    else_if = {
+        limit = { scope:nesnd_cne_rising_empire ?= { var:nesnd_cne_rising_tier >= 3 } }
+        nesnd_rising_raise_army = { NAME = $A$_1 HQ = scope:nesnd_cne_rising_g0.region STATE = scope:nesnd_cne_rising_g0.state_region INF = 24 CAV = 8 ART = 8 }
+        nesnd_rising_raise_army = { NAME = $A$_2 HQ = scope:nesnd_cne_rising_g1.region STATE = scope:nesnd_cne_rising_g1.state_region INF = 24 CAV = 8 ART = 8 }
+    }
+    else_if = {
+        limit = { scope:nesnd_cne_rising_empire ?= { var:nesnd_cne_rising_tier >= 2 } }
+        nesnd_rising_raise_army = { NAME = $A$_1 HQ = scope:nesnd_cne_rising_g0.region STATE = scope:nesnd_cne_rising_g0.state_region INF = 15 CAV = 5 ART = 5 }
+        nesnd_rising_raise_army = { NAME = $A$_2 HQ = scope:nesnd_cne_rising_g1.region STATE = scope:nesnd_cne_rising_g1.state_region INF = 15 CAV = 5 ART = 5 }
+    }
+    else = {
+        nesnd_rising_raise_army = { NAME = $A$_1 HQ = scope:nesnd_cne_rising_g0.region STATE = scope:nesnd_cne_rising_g0.state_region INF = 10 CAV = 3 ART = 3 }
+        nesnd_rising_raise_army = { NAME = $A$_2 HQ = scope:nesnd_cne_rising_g1.region STATE = scope:nesnd_cne_rising_g1.state_region INF = 10 CAV = 3 ART = 3 }
+    }
+}
+
+# 内战（方案第五节「战争」）：照共和军 nesnd_cne_start_republic_war。中华帝国作用域，双方的主要目标都是吞并对方。
+nesnd_cne_rising_start_war = {
+    if = {
+        limit = { var:nesnd_cne_rising_foe ?= { is_country_alive = yes } }
+        save_scope_as = nesnd_cne_rising_war_holder
+        var:nesnd_cne_rising_foe = { save_scope_as = nesnd_cne_rising_target }
+        end_truce = scope:nesnd_cne_rising_target
+        create_diplomatic_play = {
+            name = nesnd_cne_rising_war
+            type = dp_nesnd_cne_rising
+            target_country = scope:nesnd_cne_rising_target
+            war = yes
+            annex_as_civil_war = no
+            add_war_goal = { holder = scope:nesnd_cne_rising_war_holder target_country = scope:nesnd_cne_rising_target type = wg_nesnd_cne_rising_crush primary_demand = yes }
+            add_war_goal = { holder = scope:nesnd_cne_rising_target target_country = scope:nesnd_cne_rising_war_holder type = wg_nesnd_cne_rising_seize primary_demand = yes }
+        }
+    }
+}
+# 中华帝国一方的日志月检：还没打起来、也没有这场博弈时，重发一次（照共和军 nesnd_cne_republic_watch）。
+nesnd_cne_rising_war_retry = {
+    if = {
+        limit = {
+            NOT = { has_variable = nesnd_cne_rising_war_seen }
+            var:nesnd_cne_rising_foe ?= {
+                is_country_alive = yes
+                NOT = { has_war_with = root }
+            }
+            NOT = { any_diplomatic_play = { is_diplomatic_play_type = dp_nesnd_cne_rising } }
+        }
+        nesnd_cne_rising_start_war = yes
+    }
+}
+
+# 两本占领日志的月检（方案第五节）。FOE = 存对方国家的变量名。记下战争已打起来；
+# 对方的非首都州、本国控制的，转给本国并设为未建制（照原版 rcw_collapse_check 05_russian_civil_war_scripted_effects.txt:3870-3888、acw_je_events.txt:223）。
+nesnd_cne_rising_monthly = {
+    var:$FOE$ ?= {
+        if = {
+            limit = {
+                is_country_alive = yes
+                has_war_with = root
+            }
+            root = { set_variable = nesnd_cne_rising_war_seen }
+        }
+        every_scope_state = {
+            limit = {
+                is_capital = no
+                controller ?= root
+            }
+            set_state_owner = root
+            set_state_type = unincorporated
+        }
+    }
+}
+
+# 中华帝国胜（方案第五节结局一）：起义国已被吞并。中华帝国作用域。
+# 照原版巴黎公社政府胜（paris_commune.2）发镇压事件；失败计数 +1（方案 4.1）；点数 +10（方案 3.3）；起义国领导人撤不死、撤不准流放，处决。
+nesnd_cne_rising_crushed = {
+    trigger_event = { id = nesnd_cne_pol.9 popup = yes }
+    nesnd_cne_pol_fail_count_add = yes
+    custom_tooltip = {
+        text = nesnd_cne_pol_gain_10_tt
+        change_variable = { name = nesnd_cne_pol_points add = 10 }
+    }
+    global_var:nesnd_cne_rising_leader ?= {
+        if = {
+            limit = { is_character_alive = yes }
+            hidden_effect = {
+                set_character_immortal = no
+                remove_variable = nesnd_cne_pol_no_exile
+            }
+            kill_character = yes
+        }
+    }
+    hidden_effect = { nesnd_cne_rising_clear = yes }
+}
+# 停战未分胜负（方案第五节结局三）：中华帝国作用域。已转手的州不退；失败计数 −1（方案 4.1）；点数 −10（方案 3.3）。
+# 起义国领导人撤不死与不准流放（审查第 10 条）。
+nesnd_cne_rising_stalemate = {
+    custom_tooltip = nesnd_cne_rising_states_kept_tt
+    nesnd_cne_pol_fail_count_sub = yes
+    custom_tooltip = {
+        text = nesnd_cne_pol_lose_10_tt
+        change_variable = { name = nesnd_cne_pol_points subtract = 10 }
+        clamp_variable = {
+            name = nesnd_cne_pol_points
+            max = 100
+            min = 0
+        }
+    }
+    hidden_effect = {
+        global_var:nesnd_cne_rising_leader ?= {
+            set_character_immortal = no
+            remove_variable = nesnd_cne_pol_no_exile
+        }
+        remove_variable = nesnd_cne_rising_was_BJC
+        remove_variable = nesnd_cne_rising_was_NRG
+        nesnd_cne_rising_clear = yes
+    }
+}
+# 起义国类型标记 nesnd_cne_rising_was_<TAG> 不在这里撤：政府胜事件 nesnd_cne_pol.9 发出后还要读，由它的选项撤。
+nesnd_cne_rising_clear = {
+    remove_variable = nesnd_cne_rising_foe
+    remove_variable = nesnd_cne_rising_founded
+    remove_variable = nesnd_cne_rising_war_seen
+}
+# 起义国胜（方案第五节结局二）：起义国作用域，中华帝国已被吞并。照 nesnd_cne_republic_victory 改回帝国建国时的号（华夏 CHI 或中华帝国 CNE，见 nesnd_cne_rising_empire_chi），换上自己的法律；
+# 主日志随中华帝国灭亡而结束、nesnd_cne_pol_finish 不跑，这里照它的 hidden_effect 撤起义国领导人与李大钊、秦力山的不死与不准流放（袁世凯留给第⑦批）；本线失败，交第⑦批挂钩。
+nesnd_cne_rising_victory = {
+    if = {
+        limit = { c:BJC ?= this }
+        nesnd_cne_rising_laws_BJC = yes
+    }
+    else_if = {
+        limit = { c:NRG ?= this }
+        nesnd_cne_rising_laws_NRG = yes
+    }
+    if = {
+        limit = { has_variable = nesnd_cne_rising_empire_chi }
+        change_tag = CHI
+    }
+    else = {
+        change_tag = CNE
+    }
+    hidden_effect = {
+        global_var:nesnd_cne_rising_leader ?= {
+            set_character_immortal = no
+            remove_variable = nesnd_cne_pol_no_exile
+        }
+        global_var:nesnd_cne_li_dazhao ?= {
+            set_character_immortal = no
+            remove_variable = nesnd_cne_pol_no_exile
+        }
+        global_var:nesnd_cne_qin_lishan ?= {
+            set_character_immortal = no
+            remove_variable = nesnd_cne_pol_no_exile
+        }
+        remove_variable = nesnd_cne_rising_empire
+        remove_variable = nesnd_cne_rising_empire_chi
+        remove_variable = nesnd_cne_rising_war_seen
+    }
+    nesnd_cne_pol_line_failed = yes
+}
+# 挂钩：第⑦批「本线失败，主日志按第四节走军阀分裂」（方案第五节结局二、第四节）。起义国打赢、改号为中华帝国（或华夏）后在它的作用域调用。
+# 第⑦批在此撤袁世凯（global_var:nesnd_cne_yuan_shikai）的不死与不准流放（方案 4.2）：nesnd_cne_rising_victory 只撤了起义国领导人与李大钊、秦力山。
+nesnd_cne_pol_line_failed = {
+}
+
+# 01 失败计数（方案 4.1）：国家变量 nesnd_cne_pol_fail_count，开局 5，降到 0 失败（判定与显示第⑦批做）。读之前先设。
+nesnd_cne_pol_fail_count_init = {
+    if = {
+        limit = { NOT = { has_variable = nesnd_cne_pol_fail_count } }
+        set_variable = { name = nesnd_cne_pol_fail_count value = 5 }
+    }
+}
+nesnd_cne_pol_fail_count_add = {
+    nesnd_cne_pol_fail_count_init = yes
+    custom_tooltip = {
+        text = nesnd_cne_pol_fail_count_add_tt
+        change_variable = { name = nesnd_cne_pol_fail_count add = 1 }
+    }
+}
+nesnd_cne_pol_fail_count_sub = {
+    nesnd_cne_pol_fail_count_init = yes
+    custom_tooltip = {
+        text = nesnd_cne_pol_fail_count_sub_tt
+        change_variable = { name = nesnd_cne_pol_fail_count subtract = 1 }
+    }
 }
 
 # 01 路线议程第一本（方案 3.4）：锁线时由 nesnd_cne_pol_line_open_agenda 按 LINE 调用。

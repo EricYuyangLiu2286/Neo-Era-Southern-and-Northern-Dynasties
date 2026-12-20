@@ -1614,6 +1614,8 @@ nesnd_cne_pol_journal = {
         add_journal_entry = { type = nesnd_cne_bal_journal }
         # 方案第六节：袁世凯活着、在本国、是军队集团领袖，主日志期间受保护。
         nesnd_cne_pol_ensure_yuan = yes
+        # 方案 4.1：失败计数开局 5（第⑥批起义国结局加减，第⑦批做判定）。
+        nesnd_cne_pol_fail_count_init = yes
     }
 
     # 方案 3.6：开满 2 年还没锁线的，按当时偏向的一侧锁；偏向一侧没有运动而另一侧有，锁有运动的一侧；两侧都没有运动、或两侧都有而条正好在 0，下个月再看。
@@ -1685,6 +1687,18 @@ nesnd_cne_pol_journal = {
                 }
                 set_variable = nesnd_cne_pol_red_climax
                 trigger_event = { id = nesnd_cne_pol.4 popup = yes }
+            }
+            # 方案 3.6 第一条：锁线时对立一方的运动还没出现的，起义推迟到它出现之后（第⑥批）。
+            if = {
+                limit = { has_variable = nesnd_cne_rising_pending }
+                if = {
+                    limit = { var:nesnd_cne_pol_line ?= 1 }
+                    nesnd_cne_rising_try_1 = yes
+                }
+                else_if = {
+                    limit = { var:nesnd_cne_pol_line ?= 2 }
+                    nesnd_cne_rising_try_2 = yes
+                }
             }
             # 方案第六节「自带槽位」：人不在本国或不再是鼓动者时撤掉槽位。
             nesnd_cne_pol_agitator_slot_check = yes
@@ -1893,6 +1907,187 @@ nesnd_cne_bal_journal = {
     }
 
     weight = 1099
+}
+
+# 01 起义国（方案第五节，第⑥批）：两本占领日志。中华帝国一方按对手分两本（日志名不同，内容相同），起义国一方一本。
+# 每月：对方的非首都州、整州由本国控制的，转给本国并设为未建制（nesnd_cne_rising_monthly）。都不随革命继承、不可转移。
+# 中华帝国一方，对北京公社：遏制革命（起义事件 nesnd_cne_pol.8 加入）。
+nesnd_cne_rising_contain_red = {
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_rising_contain_opened
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            nesnd_cne_rising_monthly = { FOE = nesnd_cne_rising_foe }
+            nesnd_cne_rising_war_retry = yes
+        }
+    }
+
+    # 中华帝国胜：吞并起义国（照原版巴黎公社政府胜）。
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_rising_founded }
+            nesnd_cne_rising_foe_gone = { FOE = nesnd_cne_rising_foe TT = nesnd_cne_rising_bjc_gone_tt }
+        }
+        effect = {
+            nesnd_cne_rising_crushed = yes
+            hidden_effect = { remove_variable = nesnd_cne_rising_contain_opened }
+        }
+    }
+    # 停战未分胜负：已转手的州不退，失败计数 −1。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            nesnd_cne_rising_truce = { FOE = nesnd_cne_rising_foe }
+        }
+        effect = {
+            nesnd_cne_rising_stalemate = yes
+            hidden_effect = { remove_variable = nesnd_cne_rising_contain_opened }
+        }
+    }
+    # 起事没有成国（起义国没有建立）：无事可做，静默关闭。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_variable = nesnd_cne_rising_founded } }
+        effect = { hidden_effect = { remove_variable = nesnd_cne_rising_contain_opened } }
+    }
+
+    weight = 1150
+}
+
+# 中华帝国一方，对法团起义国：遏制反革命（起义事件 nesnd_cne_pol.7 加入）。
+nesnd_cne_rising_contain_brown = {
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_rising_contain_opened
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            nesnd_cne_rising_monthly = { FOE = nesnd_cne_rising_foe }
+            nesnd_cne_rising_war_retry = yes
+        }
+    }
+
+    # 中华帝国胜：吞并起义国（照原版巴黎公社政府胜）。
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_rising_founded }
+            nesnd_cne_rising_foe_gone = { FOE = nesnd_cne_rising_foe TT = nesnd_cne_rising_nrg_gone_tt }
+        }
+        effect = {
+            nesnd_cne_rising_crushed = yes
+            hidden_effect = { remove_variable = nesnd_cne_rising_contain_opened }
+        }
+    }
+    # 停战未分胜负：已转手的州不退，失败计数 −1。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            nesnd_cne_rising_truce = { FOE = nesnd_cne_rising_foe }
+        }
+        effect = {
+            nesnd_cne_rising_stalemate = yes
+            hidden_effect = { remove_variable = nesnd_cne_rising_contain_opened }
+        }
+    }
+    # 起事没有成国（起义国没有建立）：无事可做，静默关闭。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { has_variable = nesnd_cne_rising_founded } }
+        effect = { hidden_effect = { remove_variable = nesnd_cne_rising_contain_opened } }
+    }
+
+    weight = 1150
+}
+
+# 起义国一方：夺取国家政权（建国时 nesnd_cne_rising_raise 加入）。开着期间整合速度 +25%。
+nesnd_cne_rising_seize = {
+    icon = "gfx/interface/icons/event_icons/event_fire.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+
+    immediate = {
+        set_variable = nesnd_cne_rising_seize_opened
+    }
+
+    modifiers_while_active = {
+        nesnd_cne_rising_seize_power
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            nesnd_cne_rising_monthly = { FOE = nesnd_cne_rising_empire }
+        }
+    }
+
+    # 起义国胜：吞并中华帝国，改回中华帝国的号（照共和军 nesnd_cne_republic_victory）。
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { has_variable = nesnd_cne_rising_seize_opened }
+            nesnd_cne_rising_foe_gone = { FOE = nesnd_cne_rising_empire TT = nesnd_cne_rising_empire_gone_tt }
+        }
+        effect = {
+            nesnd_cne_rising_victory = yes
+            hidden_effect = { remove_variable = nesnd_cne_rising_seize_opened }
+        }
+    }
+    # 停战未分胜负：已夺得的州不退。
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            nesnd_cne_rising_truce = { FOE = nesnd_cne_rising_empire }
+        }
+        effect = {
+            custom_tooltip = nesnd_cne_rising_states_kept_tt
+            hidden_effect = {
+                remove_variable = nesnd_cne_rising_seize_opened
+                remove_variable = nesnd_cne_rising_war_seen
+            }
+        }
+    }
+
+    weight = 1150
 }
 
 # 01 路线议程：红线第一本（方案 3.4）。改良派胜的世界里第一项换成累进税（按钮 nesnd_cne_ag_r1_1g）。
