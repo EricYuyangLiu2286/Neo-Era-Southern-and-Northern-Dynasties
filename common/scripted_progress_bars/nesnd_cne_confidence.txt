@@ -779,12 +779,241 @@ nesnd_cne_b_zeal_bar = {
     min_value = 0
     max_value = 100
 
+    # 每月来源（作者 2026-12-20 定）。基础 +1、战争或外交博弈 −3、内战或革命 −3、工会与知识分子举足轻重各 −1、生活水平与 GDP 比重的算法、
+    # 四项世界最大生产国各 +1 是作者给的数；其余是默认值（协调者定，作者确认基础 +1 时其余不变）。前提：02 在办（外层普通 if，不显示）。
+    # 写法照 scripted_progress_bars/nesnd_unification.txt 的 nesnd_uni_call_bar（效忠派、激进派、陆军、海军各项的触发器与它相同）。
     monthly_progress = {
-        progress_condition = {
+        if = {
             limit = { nesnd_cne_b_live = yes }
             add = {
-                desc = "nesnd_cne_b_call"
-                value = 3
+                desc = "nesnd_cne_b_zeal_base"
+                value = 1
+            }
+            # 战争：is_at_war；外交博弈：is_diplomatic_play_committed_participant（docs/triggers.log；原版 character_interactions/00_character_interactions.txt:1485）。两者满足其一只扣一次。
+            progress_condition = {
+                limit = {
+                    OR = {
+                        is_at_war = yes
+                        is_diplomatic_play_committed_participant = yes
+                    }
+                }
+                add = {
+                    desc = "nesnd_cne_b_zf_war"
+                    value = -3
+                }
+            }
+            # 内战或革命已爆发：any_civil_war 的 civil_war_progress >= 1（照原版 scripted_effects/00_victoria_on_revolution_effects.txt:10；本 MOD on_actions/nesnd_cne.txt 同写法），与上一项叠加。
+            progress_condition = {
+                limit = {
+                    OR = {
+                        any_civil_war = { civil_war_progress >= 1 }
+                        has_revolution = yes
+                    }
+                }
+                add = {
+                    desc = "nesnd_cne_b_zf_civil_war"
+                    value = -3
+                }
+            }
+            progress_condition = {
+                limit = { loyalist_fraction = { value >= 0.2 } }
+                add = {
+                    desc = "nesnd_uni_f_loyal"
+                    value = 1
+                }
+            }
+            progress_condition = {
+                limit = { radical_fraction = { value >= 0.2 } }
+                add = {
+                    desc = "nesnd_uni_f_radical"
+                    value = 1
+                }
+            }
+            progress_condition = {
+                limit = { army_size >= 500 }
+                add = {
+                    desc = "nesnd_cne_b_zf_army_big"
+                    value = 1
+                }
+                else = {
+                    limit = { army_size >= 250 }
+                    add = {
+                        desc = "nesnd_cne_b_zf_army"
+                        value = 0.5
+                    }
+                }
+            }
+            progress_condition = {
+                limit = { navy_size >= 200 }
+                add = {
+                    desc = "nesnd_cne_b_zf_navy"
+                    value = 0.5
+                }
+            }
+            # 举足轻重：is_powerful（原版 scripted_progress_bars/00_victoria_progress_bars.txt:1645-1655）；支持度：ig_approval（docs/triggers.log，原版 00_ip5_poland_progress_bars.txt:193）。
+            progress_condition = {
+                limit = {
+                    any_interest_group = {
+                        is_powerful = yes
+                        ig_approval < -3
+                    }
+                }
+                add = {
+                    desc = "nesnd_cne_b_zf_ig_angry"
+                    value = -1
+                }
+            }
+            progress_condition = {
+                limit = { ig:ig_armed_forces ?= { is_powerful = yes } }
+                add = {
+                    desc = "nesnd_cne_b_zf_armed_forces"
+                    value = 1
+                }
+            }
+            progress_condition = {
+                limit = { ig:ig_petty_bourgeoisie ?= { is_powerful = yes } }
+                add = {
+                    desc = "nesnd_cne_b_zf_petty_bourgeoisie"
+                    value = 1
+                }
+            }
+            progress_condition = {
+                limit = { ig:ig_trade_unions ?= { is_powerful = yes } }
+                add = {
+                    desc = "nesnd_cne_b_zf_trade_unions"
+                    value = -1
+                }
+            }
+            progress_condition = {
+                limit = { ig:ig_intelligentsia ?= { is_powerful = yes } }
+                add = {
+                    desc = "nesnd_cne_b_zf_intelligentsia"
+                    value = -1
+                }
+            }
+            # （平均生活水平 − 12）÷ 5，可为负（作者定；写法照原版 00_ip4_morocco_progress_bars.txt:61-67）。
+            add = {
+                desc = "nesnd_cne_b_zf_sol"
+                value = average_sol
+                subtract = 12
+                divide = 5
+            }
+            # 本国 GDP 占世界的比重 × 1（作者定；算法同 script_values/nesnd_cne.txt 的 nesnd_cne_b_gdp_share，写在这里才会在明细里列出）。
+            add = {
+                desc = "nesnd_cne_b_zf_gdp"
+                value = gdp
+                divide = { value = global_gdp min = 1 }
+            }
+            # 世界最大生产国：leading_producer_of（docs/triggers.log；原版 achievements/base_achievements.txt:38）。
+            progress_condition = {
+                limit = { leading_producer_of = g:small_arms }
+                add = {
+                    desc = "nesnd_cne_b_zf_small_arms"
+                    value = 1
+                }
+            }
+            progress_condition = {
+                limit = { leading_producer_of = g:artillery }
+                add = {
+                    desc = "nesnd_cne_b_zf_artillery"
+                    value = 1
+                }
+            }
+            progress_condition = {
+                limit = { leading_producer_of = g:ammunition }
+                add = {
+                    desc = "nesnd_cne_b_zf_ammunition"
+                    value = 1
+                }
+            }
+            progress_condition = {
+                limit = {
+                    OR = {
+                        leading_producer_of = g:ironclads
+                        leading_producer_of = g:manowars
+                    }
+                }
+                add = {
+                    desc = "nesnd_cne_b_zf_warships"
+                    value = 1
+                }
+            }
+        }
+    }
+}
+
+# 02【征服者民族】「宣传力」（02 重做方案「七之二」）：0–100，选了一项宣传后才涨（外层普通 if，没选时条目不显示）；到 100 由日志月脉冲结算并归零。
+# 各项是方案的值；说明只写条目名字。
+nesnd_cne_cq_bar = {
+    name = "nesnd_cne_cq_bar"
+    desc = "nesnd_cne_cq_bar_desc"
+
+    default_green = yes
+
+    start_value = 0
+    min_value = 0
+    max_value = 100
+
+    monthly_progress = {
+        if = {
+            limit = { has_variable = nesnd_cne_cq_running }
+            add = {
+                desc = "nesnd_cne_cq_bar_base"
+                value = 1
+            }
+            # （平均生活水平 − 10）÷ 2，可为负（方案；写法照原版 00_ip4_morocco_progress_bars.txt:61-67）。
+            add = {
+                desc = "nesnd_cne_cq_bar_sol"
+                value = average_sol
+                subtract = 10
+                divide = 2
+            }
+            progress_condition = {
+                limit = { scaled_debt <= 0 }
+                add = {
+                    desc = "nesnd_cne_cq_bar_no_debt"
+                    value = 0.5
+                }
+            }
+            if = {
+                limit = { var:nesnd_cne_cq_running ?= 1 }
+                progress_condition = {
+                    limit = { leading_producer_of = g:small_arms }
+                    add = {
+                        desc = "nesnd_cne_cq_bar_leader_small_arms"
+                        value = 0.5
+                    }
+                }
+            }
+            if = {
+                limit = { var:nesnd_cne_cq_running ?= 2 }
+                progress_condition = {
+                    limit = { leading_producer_of = g:artillery }
+                    add = {
+                        desc = "nesnd_cne_cq_bar_leader_artillery"
+                        value = 0.5
+                    }
+                }
+            }
+            if = {
+                limit = { var:nesnd_cne_cq_running ?= 3 }
+                progress_condition = {
+                    limit = { leading_producer_of = g:ammunition }
+                    add = {
+                        desc = "nesnd_cne_cq_bar_leader_ammunition"
+                        value = 0.5
+                    }
+                }
+            }
+            if = {
+                limit = { var:nesnd_cne_cq_running ?= 4 }
+                progress_condition = {
+                    limit = { leading_producer_of = g:automobiles }
+                    add = {
+                        desc = "nesnd_cne_cq_bar_leader_automobiles"
+                        value = 0.5
+                    }
+                }
             }
         }
     }

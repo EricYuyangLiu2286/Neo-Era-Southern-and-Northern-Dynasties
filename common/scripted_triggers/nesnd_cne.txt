@@ -877,6 +877,17 @@ nesnd_cne_b_original = {
                 has_variable = nesnd_cne_republican_challenger
             }
         }
+        # 国族革命政府起义胜利后完成【证明革命的正当性】（02 重做方案一之二）：身份条件与法团国家那支相同。
+        AND = {
+            has_variable = nesnd_cne_nrg_proven
+            is_country_alive = yes
+            is_revolutionary = no
+            is_secessionist = no
+            NOR = {
+                has_variable = nesnd_cne_republic_restored
+                has_variable = nesnd_cne_republican_challenger
+            }
+        }
     }
     num_states > 0
     NOR = {
@@ -927,7 +938,7 @@ nesnd_cne_b_can_answer = {
     nesnd_cne_b_has_gain = yes
 }
 
-# B-009. Reused in the AI check and at execution, including stale clicks.
+# 02「跨洲帝国」结局的隐藏前提（结局改为自动完成，作者 2026-12-20）：父日志在办。
 nesnd_cne_b_peace = {
     hidden_trigger = { nesnd_cne_b_live = yes nesnd_b_can_proceed = yes }
 }
@@ -998,13 +1009,118 @@ nesnd_cne_b_target = {
     is_subject = no
     NOT = { is_country_type = decentralized }
     NOT = { has_variable = nesnd_cne_b_ultimatum }
+    # 拒绝过最后通牒的国家不再收（作者 2026-12-20；变量由事件 nesnd_cne_b.2 的拒绝选项设）。
+    NOT = { has_variable = nesnd_cne_b_ultimatum_refused }
     trigger_if = {
         limit = { NOT = { has_global_variable = nesnd_uni_declared } }
         NOT = { is_involved_in_journal_entry = nesnd_uni_trend }
     }
 }
 
-# B-009. Only the empire button permits explicit player confirmation.
+# 【证明革命的正当性】（02 重做方案一之二），州区作用域，root = 本国：州区里的州全部归本国或本国的附属国（至少有一个州）。
+# 写法照本 MOD scripted_triggers/nesnd_unification.txt 的 nesnd_uni_fading_claim_region（反过来判）；州区里未殖民的省份不计。
+nesnd_cne_nrg_region_held = {
+    any_scope_state = {
+        owner ?= { OR = { this = root is_subject_of = root } }
+    }
+    NOT = {
+        any_scope_state = {
+            NOT = { owner ?= { OR = { this = root is_subject_of = root } } }
+        }
+    }
+}
+
+# 【征服者民族】（02 重做方案七之二）「可调整的主要文化」，文化作用域：没有痴迷，或痴迷茶叶。
+# 原版没有「任一痴迷」触发器，按全部商品逐一 NOR（原版 common/goods 的 54 种与本 MOD common/goods/nesnd_consumer_industries.txt 的 2 种）。
+nesnd_cne_cq_adjustable = {
+    OR = {
+        has_cultural_obsession = tea
+        NOR = {
+            has_cultural_obsession = ammunition
+            has_cultural_obsession = small_arms
+            has_cultural_obsession = artillery
+            has_cultural_obsession = tanks
+            has_cultural_obsession = aeroplanes
+            has_cultural_obsession = manowars
+            has_cultural_obsession = ironclads
+            has_cultural_obsession = grain
+            has_cultural_obsession = fish
+            has_cultural_obsession = fabric
+            has_cultural_obsession = wood
+            has_cultural_obsession = groceries
+            has_cultural_obsession = clothes
+            has_cultural_obsession = furniture
+            has_cultural_obsession = paper
+            has_cultural_obsession = services
+            has_cultural_obsession = transportation
+            has_cultural_obsession = electricity
+            has_cultural_obsession = merchant_marine
+            has_cultural_obsession = clippers
+            has_cultural_obsession = steamers
+            has_cultural_obsession = silk
+            has_cultural_obsession = dye
+            has_cultural_obsession = sulfur
+            has_cultural_obsession = coal
+            has_cultural_obsession = iron
+            has_cultural_obsession = lead
+            has_cultural_obsession = copper
+            has_cultural_obsession = hardwood
+            has_cultural_obsession = rubber
+            has_cultural_obsession = oil
+            has_cultural_obsession = engines
+            has_cultural_obsession = steel
+            has_cultural_obsession = glass
+            has_cultural_obsession = fertilizer
+            has_cultural_obsession = tools
+            has_cultural_obsession = explosives
+            has_cultural_obsession = porcelain
+            has_cultural_obsession = meat
+            has_cultural_obsession = fruit
+            has_cultural_obsession = liquor
+            has_cultural_obsession = wine
+            has_cultural_obsession = coffee
+            has_cultural_obsession = sugar
+            has_cultural_obsession = tobacco
+            has_cultural_obsession = opium
+            has_cultural_obsession = automobiles
+            has_cultural_obsession = telephones
+            has_cultural_obsession = radios
+            has_cultural_obsession = luxury_clothes
+            has_cultural_obsession = luxury_furniture
+            has_cultural_obsession = gold
+            has_cultural_obsession = fine_art
+            has_cultural_obsession = nesnd_modern_consumer_goods
+            has_cultural_obsession = nesnd_home_appliances
+        }
+    }
+}
+
+# 02「宣称[战略区域]」按钮的可见与可按条件（作者 2026-12-20：每个战略区域一个按钮）。REGION = 战略区域键（如 region_western_europe）。
+# 可见：02 在办，本区域的按钮还没按过（nesnd_cne_b_send_ultimatum 设变量）。
+nesnd_cne_b_ultimatum_visible = {
+    nesnd_cne_b_live = yes
+    NOT = { has_variable = nesnd_cne_b_ultimatum_$REGION$ }
+}
+# 可按：战争热情 ≥ 100；本区域（天下一统范围除外）内有可以接收通牒的国家。any_scope_state 里有随遍历对象变化的比较（this = root），整段包进具名提示。
+nesnd_cne_b_ultimatum_possible = {
+    custom_tooltip = {
+        text = nesnd_cne_b_zeal_100_tt
+        je:nesnd_cne_b ?= {
+            scripted_bar_progress = { name = nesnd_cne_b_zeal_bar value >= 100 }
+        }
+    }
+    custom_tooltip = {
+        text = nesnd_cne_b_target_tt
+        sr:$REGION$ = {
+            any_scope_state = {
+                state_region = { nesnd_uni_scope_region = no }
+                owner ?= { nesnd_cne_b_target = yes }
+            }
+        }
+    }
+}
+
+# 02「跨洲帝国」结局：玩家三本总计划都完成即完成。
 # The AI does not conclude while a play may still change the plan regions.
 nesnd_b_can_proceed = {
     trigger_if = {

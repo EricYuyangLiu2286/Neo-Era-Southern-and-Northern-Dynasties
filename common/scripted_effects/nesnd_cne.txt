@@ -1813,9 +1813,10 @@ nesnd_cne_b_plan_count = {
     set_variable = { name = nesnd_cne_b_south_total value = nesnd_cne_b_south_total_value }
 }
 
-# 02「发出最后通牒」（02 重做方案第四节），三本总计划的按钮共用。PLAN = north / west / south，NUM = 1 / 2 / 3（事件按它找回是哪本计划）。
-# 一次发给本计划区域内的全部对象：按钮不能选对象；作者改法原文是「对区内所有小国」；原版对一组国家一次处理的写法见
+# 02「宣称[战略区域]」按钮共用（作者 2026-12-20：每个战略区域一个按钮）。REGION = 战略区域键（如 region_western_europe）。
+# 一次发给该区域内（天下一统范围除外）有州的全部对象：按钮不能选对象；原版对一组国家一次处理的写法见
 # events/soi_events/00_ep1_kazakh_events.txt:659-670（kazakhstan_events.3.a 的 every_country）。
+# 区域存为 scope:nesnd_cne_b_region 带进事件，拒绝时只宣称该区域内的州区（存战略区域作用域照原版 events/iberia_events/spanish_africa_events.txt:304-309）。
 nesnd_cne_b_send_ultimatum = {
     custom_tooltip = {
         text = nesnd_cne_b_zeal_minus_100_tt
@@ -1825,16 +1826,41 @@ nesnd_cne_b_send_ultimatum = {
     }
     custom_tooltip = nesnd_cne_b_ultimatum_sent_tt
     hidden_effect = {
+        # 每个区域只能发一次（作者 2026-12-20）：按钮 visible 读这个变量，按过就隐藏。
+        set_variable = nesnd_cne_b_ultimatum_$REGION$
         save_scope_as = nesnd_cne_b_sender
+        sr:$REGION$ = { save_scope_as = nesnd_cne_b_region }
         every_country = {
             limit = {
                 nesnd_cne_b_target = yes
-                any_scope_state = { nesnd_cne_b_$PLAN$_state = yes }
+                any_scope_state = {
+                    region = sr:$REGION$
+                    state_region = { nesnd_uni_scope_region = no }
+                }
             }
-            set_variable = { name = nesnd_cne_b_ultimatum value = $NUM$ }
+            set_variable = nesnd_cne_b_ultimatum
             trigger_event = { id = nesnd_cne_b.2 popup = yes }
         }
     }
+}
+
+# 【征服者民族】（02 重做方案七之二）宣传力到 100：随机一个可调整的主要文化加上对应痴迷（痴迷茶叶的先去掉茶叶），宣传力归零，这项宣传记为完成。
+# GOOD = small_arms / artillery / ammunition / automobiles。痴迷效果照原版 events/opium_events.txt:89、opium_wars_events.txt:396；随机主要文化照原版 journal_entries/00_autocracy.txt:36。
+# 归零用 set_bar_progress（docs/effects.log）。由日志 nesnd_cne_cq 的月脉冲调用。
+nesnd_cne_cq_succeed = {
+    random_primary_culture = {
+        limit = { nesnd_cne_cq_adjustable = yes }
+        if = {
+            limit = { has_cultural_obsession = tea }
+            remove_cultural_obsession = tea
+        }
+        add_cultural_obsession = $GOOD$
+    }
+    je:nesnd_cne_cq ?= {
+        set_bar_progress = { name = nesnd_cne_cq_bar value = 0 }
+    }
+    set_variable = nesnd_cne_cq_done_$GOOD$
+    remove_variable = nesnd_cne_cq_running
 }
 
 # B-001. Close only the expedition. Civilian commitments run to their original end.
@@ -1854,6 +1880,26 @@ nesnd_cne_b_cleanup = {
     remove_variable = nesnd_cne_b_north_done
     remove_variable = nesnd_cne_b_west_done
     remove_variable = nesnd_cne_b_south_done
+    remove_variable = nesnd_cne_b_ultimatum_region_western_europe
+    remove_variable = nesnd_cne_b_ultimatum_region_southern_europe
+    remove_variable = nesnd_cne_b_ultimatum_region_balkans
+    remove_variable = nesnd_cne_b_ultimatum_region_central_europe
+    remove_variable = nesnd_cne_b_ultimatum_region_northern_europe
+    remove_variable = nesnd_cne_b_ultimatum_region_russia
+    remove_variable = nesnd_cne_b_ultimatum_region_eastern_europe
+    remove_variable = nesnd_cne_b_ultimatum_region_siberia
+    remove_variable = nesnd_cne_b_ultimatum_region_near_east
+    remove_variable = nesnd_cne_b_ultimatum_region_arabia
+    remove_variable = nesnd_cne_b_ultimatum_region_greater_persia
+    remove_variable = nesnd_cne_b_ultimatum_region_central_asia
+    remove_variable = nesnd_cne_b_ultimatum_region_south_india
+    remove_variable = nesnd_cne_b_ultimatum_region_himalayas
+    remove_variable = nesnd_cne_b_ultimatum_region_north_india
+    remove_variable = nesnd_cne_b_ultimatum_region_north_africa
+    remove_variable = nesnd_cne_b_ultimatum_region_nile_basin
+    remove_variable = nesnd_cne_b_ultimatum_region_indochina
+    remove_variable = nesnd_cne_b_ultimatum_region_indonesia
+    remove_variable = nesnd_cne_b_ultimatum_region_oceania
 }
 
 # All callers recheck current eligibility. Mark closed before any side effect.
@@ -2689,6 +2735,7 @@ nesnd_cne_rising_victory = {
     else_if = {
         limit = { c:NRG ?= this }
         nesnd_cne_rising_laws_NRG = yes
+        set_local_variable = { name = nesnd_cne_nrg_won value = 1 }
     }
     if = {
         limit = { has_variable = nesnd_cne_rising_empire_chi }
@@ -2696,6 +2743,15 @@ nesnd_cne_rising_victory = {
     }
     else = {
         change_tag = CNE
+    }
+    # 国族革命政府胜：改回帝国名号后开【证明革命的正当性】（02 重做方案一之二），只开一次。
+    if = {
+        limit = {
+            has_local_variable = nesnd_cne_nrg_won
+            NOT = { has_variable = nesnd_cne_nrg_proof_added }
+        }
+        hidden_effect = { set_variable = nesnd_cne_nrg_proof_added }
+        add_journal_entry = { type = nesnd_cne_nrg_proof }
     }
     hidden_effect = {
         global_var:nesnd_cne_rising_leader ?= {

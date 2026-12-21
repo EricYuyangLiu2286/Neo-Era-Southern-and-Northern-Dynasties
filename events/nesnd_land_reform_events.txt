@@ -709,7 +709,7 @@ nesnd_cne_b.1 = {
 }
 
 # 02 最后通牒（02 重做方案第四节）：发给对象国，一个事件、一份文案。由 scripted_effects/nesnd_cne.txt 的 nesnd_cne_b_send_ultimatum 发出，
-# 发出国存为 scope:nesnd_cne_b_sender；对象国的 nesnd_cne_b_ultimatum 记是哪本计划（1 北进、2 西进、3 南进），答复后清掉。
+# 发出国存为 scope:nesnd_cne_b_sender，战略区域存为 scope:nesnd_cne_b_region（每个战略区域一个按钮，作者 2026-12-20）；对象国的 nesnd_cne_b_ultimatum 标记正在答复，答复后清掉。
 # 接受成为傀儡：照原版 events/agitators_events/algeria_events.txt:1028-1046（宗主 create_diplomatic_pact type = puppet，未获承认的宗主改 vassal）。
 # 拒绝给宣称：州区作用域 add_claim，已宣称的跳过（照本 MOD events/flavorCNE_ce.txt:1472-1475 的判法）。
 # AI 接受概率按对象等级（默认值）：小国 70%、中等国 35%、大国 5%。
@@ -758,44 +758,21 @@ nesnd_cne_b.2 = {
     option = {
         name = nesnd_cne_b.2.b
         default_option = yes
-        scope:nesnd_cne_b_sender ?= {
-            if = {
-                limit = { root = { var:nesnd_cne_b_ultimatum ?= 1 } }
-                root = {
-                    every_scope_state = {
-                        limit = {
-                            nesnd_cne_b_north_state = yes
-                            NOT = { scope:nesnd_cne_b_sender = { has_claim = prev.state_region } }
-                        }
-                        state_region = { add_claim = scope:nesnd_cne_b_sender }
-                    }
+        # 只宣称发出通牒的那个战略区域内的州区（作者 2026-12-20），区域由 nesnd_cne_b_send_ultimatum 存为 scope:nesnd_cne_b_region。
+        scope:nesnd_cne_b_region ?= {
+            every_scope_state = {
+                limit = {
+                    owner ?= root
+                    state_region = { nesnd_uni_scope_region = no }
+                    NOT = { scope:nesnd_cne_b_sender ?= { has_claim = prev.state_region } }
                 }
-            }
-            else_if = {
-                limit = { root = { var:nesnd_cne_b_ultimatum ?= 2 } }
-                root = {
-                    every_scope_state = {
-                        limit = {
-                            nesnd_cne_b_west_state = yes
-                            NOT = { scope:nesnd_cne_b_sender = { has_claim = prev.state_region } }
-                        }
-                        state_region = { add_claim = scope:nesnd_cne_b_sender }
-                    }
-                }
-            }
-            else = {
-                root = {
-                    every_scope_state = {
-                        limit = {
-                            nesnd_cne_b_south_state = yes
-                            NOT = { scope:nesnd_cne_b_sender = { has_claim = prev.state_region } }
-                        }
-                        state_region = { add_claim = scope:nesnd_cne_b_sender }
-                    }
-                }
+                state_region = { add_claim = scope:nesnd_cne_b_sender }
             }
         }
         remove_variable = nesnd_cne_b_ultimatum
+        # 拒绝过的国家此后不再收到任何一本总计划的最后通牒（作者 2026-12-20）：nesnd_cne_b_target 读这个变量。
+        custom_tooltip = nesnd_cne_b_refused_tt
+        set_variable = nesnd_cne_b_ultimatum_refused
         ai_chance = {
             base = 95
             modifier = {

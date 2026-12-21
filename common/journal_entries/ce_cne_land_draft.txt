@@ -2365,6 +2365,91 @@ nesnd_cne_rising_seize = {
     weight = 1150
 }
 
+# 【证明革命的正当性】（02 重做方案「一之二」，作者 2026-12-20）：国族革命政府（NRG）起义胜利、改回帝国名号后，由 scripted_effects/nesnd_cne.txt 的
+# nesnd_cne_rising_victory（NRG 分支）加入，只开一次。只由效果加入，possible、is_shown_when_inactive 都不写（技能 journal-display.md §4，原版 je_tp_tsar_gendarme_of_europe）。
+# 完成：列强（原版 journal_entries/00_alaska.txt:175）；开局 29 个州区（common/history/states/00_states.txt 中 CNE 的州区）全部由本国或附属国整州拥有
+# （原版 journal_entries/00_player_objectives_great_game.txt:747-749）；天下一统范围内本国或附属国整州拥有的州区至少 45 个（默认值，开局 29 个之外再多 16 个），
+# 开启时与每月各存一次（照父日志 nesnd_cne_b 存州数的写法），完成条件只读变量。开启时在日志上设标记，防开启当刻已达成而被引擎删条（技能 journal-display.md §4，本文件 nesnd_cne_urban_provinces 同写法）。
+# 完成设 nesnd_cne_nrg_proven，02 入口 nesnd_cne_b_original 读它，on_actions/nesnd_cne.txt 的 nesnd_cne_b_dispatch 随即开 02。只读拥有，不给宣称、不碰天下一统的机制。无失败条件、无期限。
+nesnd_cne_nrg_proof = {
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_foreign_affairs
+    transferable = no
+    can_revolution_inherit = yes
+    should_be_pinned_by_default_uninvolved_or_context = yes
+
+    immediate = {
+        set_variable = { name = nesnd_cne_nrg_regions value = nesnd_cne_nrg_regions_value }
+        scope:journal_entry = { set_variable = nesnd_cne_nrg_proof_live }
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            set_variable = { name = nesnd_cne_nrg_regions value = nesnd_cne_nrg_regions_value }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry ?= { has_variable = nesnd_cne_nrg_proof_live } }
+            country_rank >= rank_value:great_power
+            country_or_subject_owns_entire_state_region = STATE_SHANDONG
+            country_or_subject_owns_entire_state_region = STATE_ALXA
+            country_or_subject_owns_entire_state_region = STATE_HINGGAN
+            country_or_subject_owns_entire_state_region = STATE_BEIJING
+            country_or_subject_owns_entire_state_region = STATE_SHENGJING
+            country_or_subject_owns_entire_state_region = STATE_OUTER_MANCHURIA
+            country_or_subject_owns_entire_state_region = STATE_BOLI
+            country_or_subject_owns_entire_state_region = STATE_SOUTHERN_MANCHURIA
+            country_or_subject_owns_entire_state_region = STATE_NORTHERN_MANCHURIA
+            country_or_subject_owns_entire_state_region = STATE_SHANXI
+            country_or_subject_owns_entire_state_region = STATE_NINGXIA
+            country_or_subject_owns_entire_state_region = STATE_GANSU
+            country_or_subject_owns_entire_state_region = STATE_XIAN
+            country_or_subject_owns_entire_state_region = STATE_HENAN
+            country_or_subject_owns_entire_state_region = STATE_ZHILI
+            country_or_subject_owns_entire_state_region = STATE_NORTHERN_ANHUI
+            country_or_subject_owns_entire_state_region = STATE_AMUR
+            country_or_subject_owns_entire_state_region = STATE_HANZHONG
+            country_or_subject_owns_entire_state_region = STATE_SHAANBEI
+            country_or_subject_owns_entire_state_region = STATE_JINBEI
+            country_or_subject_owns_entire_state_region = STATE_CHENGDE
+            country_or_subject_owns_entire_state_region = STATE_SONGJIANG
+            country_or_subject_owns_entire_state_region = STATE_HEXI
+            country_or_subject_owns_entire_state_region = STATE_JIAOHAI
+            country_or_subject_owns_entire_state_region = STATE_YILUO
+            country_or_subject_owns_entire_state_region = STATE_NANYANG
+            country_or_subject_owns_entire_state_region = STATE_GONGCHANG
+            country_or_subject_owns_entire_state_region = STATE_CHAHAR
+            country_or_subject_owns_entire_state_region = STATE_TAOAN
+            custom_tooltip = {
+                text = nesnd_cne_nrg_regions_tt
+                has_variable = nesnd_cne_nrg_regions
+                var:nesnd_cne_nrg_regions >= 45
+            }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_cne_nrg_proven_tt
+                set_variable = nesnd_cne_nrg_proven
+            }
+            # 「国族革命进行时」50 年，衰减（作者 2026-12-20；写法照原版 events/balkans_events/montenegro_events.txt:630-634）。
+            add_modifier = {
+                name = nesnd_cne_nrg_revolution
+                years = 50
+                is_decaying = yes
+            }
+            hidden_effect = { remove_variable = nesnd_cne_nrg_regions }
+        }
+    }
+
+    weight = 1150
+}
+
 # 01 路线议程：红线第一本（方案 3.4）。改良派胜的世界里第一项换成累进税（按钮 nesnd_cne_ag_r1_1g）。
 nesnd_cne_ag_r1 = {
     icon = "gfx/interface/icons/event_icons/waving_flag.dds"
@@ -4495,7 +4580,6 @@ nesnd_cne_b = {
     activation_description = { always = yes }
     modifiers_while_active = { nesnd_cne_b_mobilization }
 
-    scripted_button = nesnd_cne_b_empire
     # 02「战争热情」（02 重做方案第四节）。
     scripted_progress_bar = nesnd_cne_b_zeal_bar
 
@@ -4559,15 +4643,13 @@ nesnd_cne_b = {
         effect_header = je_standard_on_completion_header
         color = "gold_positive"
         conclusion_desc = nesnd_cne_b_empire_conclusion
-        trigger = {
-            custom_tooltip = {
-                text = nesnd_cne_b_empire_condition
-                var:nesnd_cne_b_result ?= 1
-            }
-        }
+        # 三本总计划都完成即自动完成（作者 2026-12-20：删「宣布跨洲帝国成立」按钮，改成日志完成条件）。1.15 起 complete / on_complete 并入 outcome 的
+        # trigger / effect（原版 common/journal_entries/journal_entries.md:137-142）。效果栏照旧显示评级与奖励预览，结算交 nesnd_cne_b_finish（奖励、评级、清理）。
+        trigger = { nesnd_cne_b_can_empire = yes }
         effect = {
             custom_tooltip = nesnd_cne_b_close_tt
             nesnd_cne_b_preview_scale = yes
+            hidden_effect = { nesnd_cne_b_finish = { RESULT = 1 } }
         }
     }
 
@@ -4599,7 +4681,14 @@ nesnd_cne_b_north = {
     can_revolution_inherit = yes
     should_be_pinned_by_default_uninvolved_or_context = yes
 
-    scripted_button = nesnd_cne_b_north_ultimatum
+    scripted_button = nesnd_cne_b_claim_western_europe
+    scripted_button = nesnd_cne_b_claim_southern_europe
+    scripted_button = nesnd_cne_b_claim_balkans
+    scripted_button = nesnd_cne_b_claim_central_europe
+    scripted_button = nesnd_cne_b_claim_northern_europe
+    scripted_button = nesnd_cne_b_claim_russia
+    scripted_button = nesnd_cne_b_claim_eastern_europe
+    scripted_button = nesnd_cne_b_claim_siberia
 
     # 父日志结案、失效或本国沦为附属国（父日志 RESULT 3）后随之收起。
     outcome = {
@@ -4645,7 +4734,15 @@ nesnd_cne_b_west = {
     can_revolution_inherit = yes
     should_be_pinned_by_default_uninvolved_or_context = yes
 
-    scripted_button = nesnd_cne_b_west_ultimatum
+    scripted_button = nesnd_cne_b_claim_near_east
+    scripted_button = nesnd_cne_b_claim_arabia
+    scripted_button = nesnd_cne_b_claim_greater_persia
+    scripted_button = nesnd_cne_b_claim_central_asia
+    scripted_button = nesnd_cne_b_claim_south_india
+    scripted_button = nesnd_cne_b_claim_himalayas
+    scripted_button = nesnd_cne_b_claim_north_india
+    scripted_button = nesnd_cne_b_claim_north_africa
+    scripted_button = nesnd_cne_b_claim_nile_basin
 
     # 父日志结案、失效或本国沦为附属国（父日志 RESULT 3）后随之收起。
     outcome = {
@@ -4691,7 +4788,9 @@ nesnd_cne_b_south = {
     can_revolution_inherit = yes
     should_be_pinned_by_default_uninvolved_or_context = yes
 
-    scripted_button = nesnd_cne_b_south_ultimatum
+    scripted_button = nesnd_cne_b_claim_indochina
+    scripted_button = nesnd_cne_b_claim_indonesia
+    scripted_button = nesnd_cne_b_claim_oceania
 
     # 父日志结案、失效或本国沦为附属国（父日志 RESULT 3）后随之收起。
     outcome = {
@@ -4726,4 +4825,116 @@ nesnd_cne_b_south = {
         }
     }
     weight = 1103
+}
+
+# 02 子日志【征服者民族】（02 重做方案「七之二」，作者 2026-12-20 定）。自动开启：显示 = 有 02 父日志，且已研究「大众宣传」或「大众传播」；
+# 开始 = 有「可调整的主要文化」（没有痴迷或痴迷茶叶，scripted_triggers/nesnd_cne.txt 的 nesnd_cne_cq_adjustable）。
+# 开启时存六种建筑的全国等级（读法照原版 script_values/negotiation_values.txt:689），四个宣传按钮的门槛按它算（script_values/nesnd_cne.txt 的 nesnd_cne_cq_goal_*）。
+# 一次只进行一项宣传、每项只用一次（按钮在 scripted_buttons/nesnd_cne.txt）；选了以后「宣传力」开始涨，到 100 由月脉冲结算（进度条在日志月脉冲之前结算，原版 scripted_progress_bars.md）。
+# 完成：没有可调整的主要文化，或四项宣传都已完成。无失败条件、无期限（方案未设）。
+nesnd_cne_cq = {
+    icon = "gfx/interface/icons/event_icons/event_newspaper.dds"
+    group = je_group_internal_affairs
+    transferable = no
+    can_revolution_inherit = yes
+    should_be_pinned_by_default_uninvolved_or_context = yes
+
+    is_shown_when_inactive = {
+        has_journal_entry = nesnd_cne_b
+        # 只开一次：结案时设的变量不再删除（照原版 journal_entries/00_art_jes.txt:14 的完成标记）。
+        NOT = { has_variable = nesnd_cne_cq_finished }
+        OR = {
+            has_technology_researched = mass_propaganda
+            has_technology_researched = mass_communication
+        }
+    }
+
+    possible = {
+        custom_tooltip = {
+            text = nesnd_cne_cq_start_tt
+            any_primary_culture = { nesnd_cne_cq_adjustable = yes }
+        }
+    }
+
+    scripted_button = nesnd_cne_cq_small_arms
+    scripted_button = nesnd_cne_cq_artillery
+    scripted_button = nesnd_cne_cq_ammunition
+    scripted_button = nesnd_cne_cq_automobiles
+    scripted_progress_bar = nesnd_cne_cq_bar
+
+    immediate = {
+        set_variable = { name = nesnd_cne_cq_base_arms value = { value = "country_has_building_type_levels(bt:building_arms_industry)" } }
+        set_variable = { name = nesnd_cne_cq_base_steel value = { value = "country_has_building_type_levels(bt:building_steel_mill)" } }
+        set_variable = { name = nesnd_cne_cq_base_artillery value = { value = "country_has_building_type_levels(bt:building_artillery_foundry)" } }
+        set_variable = { name = nesnd_cne_cq_base_munition value = { value = "country_has_building_type_levels(bt:building_munition_plant)" } }
+        set_variable = { name = nesnd_cne_cq_base_explosives value = { value = "country_has_building_type_levels(bt:building_explosives_factory)" } }
+        set_variable = { name = nesnd_cne_cq_base_automotive value = { value = "country_has_building_type_levels(bt:building_automotive_industry)" } }
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = {
+                    je:nesnd_cne_cq ?= { scripted_bar_progress = { name = nesnd_cne_cq_bar value >= 100 } }
+                }
+                if = {
+                    limit = { var:nesnd_cne_cq_running ?= 1 }
+                    nesnd_cne_cq_succeed = { GOOD = small_arms }
+                }
+                else_if = {
+                    limit = { var:nesnd_cne_cq_running ?= 2 }
+                    nesnd_cne_cq_succeed = { GOOD = artillery }
+                }
+                else_if = {
+                    limit = { var:nesnd_cne_cq_running ?= 3 }
+                    nesnd_cne_cq_succeed = { GOOD = ammunition }
+                }
+                else_if = {
+                    limit = { var:nesnd_cne_cq_running ?= 4 }
+                    nesnd_cne_cq_succeed = { GOOD = automobiles }
+                }
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            OR = {
+                custom_tooltip = {
+                    text = nesnd_cne_cq_no_culture_tt
+                    NOT = { any_primary_culture = { nesnd_cne_cq_adjustable = yes } }
+                }
+                custom_tooltip = {
+                    text = nesnd_cne_cq_all_done_tt
+                    has_variable = nesnd_cne_cq_done_small_arms
+                    has_variable = nesnd_cne_cq_done_artillery
+                    has_variable = nesnd_cne_cq_done_ammunition
+                    has_variable = nesnd_cne_cq_done_automobiles
+                }
+            }
+        }
+        effect = {
+            # 完成奖励「新式宣传机器」：25 年，不衰减（作者 2026-12-21 定名与数值）。
+            add_modifier = { name = nesnd_cne_cq_machine months = 300 }
+            hidden_effect = {
+                set_variable = nesnd_cne_cq_finished
+                remove_variable = nesnd_cne_cq_running
+                remove_variable = nesnd_cne_cq_base_arms
+                remove_variable = nesnd_cne_cq_base_steel
+                remove_variable = nesnd_cne_cq_base_artillery
+                remove_variable = nesnd_cne_cq_base_munition
+                remove_variable = nesnd_cne_cq_base_explosives
+                remove_variable = nesnd_cne_cq_base_automotive
+                remove_variable = nesnd_cne_cq_done_small_arms
+                remove_variable = nesnd_cne_cq_done_artillery
+                remove_variable = nesnd_cne_cq_done_ammunition
+                remove_variable = nesnd_cne_cq_done_automobiles
+            }
+        }
+    }
+    weight = 1104
 }
