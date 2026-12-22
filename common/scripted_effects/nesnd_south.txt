@@ -1741,7 +1741,7 @@ nesnd_south_tilt_month = {
     debug_log = "NESND_TILT [THIS.GetCountry.GetNameNoFormatting] (court) army_size=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_army').GetValue|0] with_conscripts=[THIS.GetCountry.MakeScope.Var('nesnd_tilt_dbg_army_all').GetValue|0]"
     if = { limit = { var:nesnd_pledge_milli >= 1000 } set_global_variable = nesnd_south_peace_forced }
     # The existing assassination case keeps its own start until batch 2 moves it.
-    
+    nesnd_south_appease_pick = yes
     nesnd_refresh_south_display = yes
 }
 # Hook for the event chain (batches 2 and 3). In batch 1 the month only advances the pressure.
@@ -2104,16 +2104,16 @@ nesnd_south_tilt_dispatch = {
             nesnd_south_tilt_fire_event = yes
         }
 }
-# Wu scope: appease the subject closest to the line on the wrong side of it.
-nesnd_south_appease = {
+# Wu scope: the subject closest to the line on the wrong side of it, kept so that the button can name it (2026-12-22).
+nesnd_south_appease_pick = {
     clear_saved_scope = nesnd_appease_target
+    if = { limit = { has_global_variable = nesnd_appease_next } remove_global_variable = nesnd_appease_next }
     if = { limit = { nesnd_board_stance_value = 1 }
         ordered_country = {
             limit = { nesnd_tilt_member = yes NOT = { nesnd_tilt_zone_ming = yes } NOT = { has_variable = nesnd_tilt_appease } }
             order_by = { value = nesnd_tilt_now multiply = -1 }
             save_scope_as = nesnd_appease_target
         }
-        scope:nesnd_appease_target ?= { set_variable = { name = nesnd_tilt_appease value = -1 months = 6 } }
     }
     else = {
         ordered_country = {
@@ -2121,10 +2121,16 @@ nesnd_south_appease = {
             order_by = nesnd_tilt_now
             save_scope_as = nesnd_appease_target
         }
-        scope:nesnd_appease_target ?= { set_variable = { name = nesnd_tilt_appease value = 1 months = 6 } }
     }
-    set_variable = { name = nesnd_appease_cooldown months = 6 }
+    if = { limit = { exists = scope:nesnd_appease_target } set_global_variable = { name = nesnd_appease_next value = scope:nesnd_appease_target } }
     clear_saved_scope = nesnd_appease_target
+}
+nesnd_south_appease = {
+    nesnd_south_appease_pick = yes
+    if = { limit = { nesnd_board_stance_value = 1 } global_var:nesnd_appease_next ?= { set_variable = { name = nesnd_tilt_appease value = -1 months = 6 } } }
+    else = { global_var:nesnd_appease_next ?= { set_variable = { name = nesnd_tilt_appease value = 1 months = 6 } } }
+    set_variable = { name = nesnd_appease_cooldown months = 6 }
+    nesnd_south_appease_pick = yes
 }
 # Wu scope, weekly: Wu and its subjects fight better against a great power or a breakaway subject.
 nesnd_south_wartime_refresh = {
