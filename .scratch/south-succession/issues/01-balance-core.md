@@ -246,3 +246,13 @@ MOD 改不了或没有改的：
 - `dp_nesnd_eastern_intervention` 战争结束时移除该变量。
 - `nesnd_japan_create_eastern_intervention` 删去吴方的第二个「重组日本诸藩」（博弈类型自带一个）。原有东征入口同样只剩一个。
 - 检查：`script_xcheck.py`（3 条未知键均为原有参数写法）、`static_lints.py`（bom、anyeq、deadhook）、`toolkit_check.py`（4 个文件 0 条诊断）。v3tree 已按部署重建索引，查过 `nesnd_open_japan_jingnan_war`、`wg_nesnd_japan_reorganization`、`nesnd_eastern_reorganization_valid`、`nesnd_partition_japan` 的上下游。STATIC_PASS。崩溃是否由此引起仍待新开局验证。
+
+## 日本单独计算：全部判断查补（2026-12-22）
+
+作者：“日本需要单独算很早就定了。游戏里没改是BUG。必须修复。”规则见上文 2026-11-17 第 3、4 项。STATIC_PASS，未进游戏。
+
+- 新判断 `nesnd_south_mainland_play`（只认大陆内战博弈）、`nesnd_south_no_war_but_japan`、`nesnd_south_free_but_japan`（`common/scripted_triggers/nesnd_south.txt`）。大陆开战、续战、受降、定局一律用它们；`nesnd_south_named_play` 仍含日本，只留给日本自己的结算和各国“在靖难战争中”的判断。
+- 起兵：日本反吴不算已有藩国起兵，也不再当大陆盟主（`nesnd_south_resolve`、`nesnd_tilt_no_rebel_left`、`nesnd_open_southern_war`、`dp_usm_civil_war`）。和平建吴时清掉日本的反吴标记。
+- 续战：`nesnd_continue_war_open` 不再把三藩并进对日战争；对日战争不挡败退诸国的去留、再战、降吴。
+- 定局：对日战争不挡大陆停战结算、天朝帝国解体和僵局收场；吞并日本不再触发收复本土州的并入。
+- 明室出奔、吴军军心只看大陆内战。

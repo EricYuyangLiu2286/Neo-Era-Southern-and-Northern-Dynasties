@@ -39,7 +39,7 @@ nesnd_holdout_peace_eligible = {
 }
 nesnd_holdout_offer_due = {
     nesnd_holdout_peace_eligible = yes
-    NOT = { any_diplomatic_play = { nesnd_south_named_play = yes } }
+    NOT = { any_diplomatic_play = { nesnd_south_mainland_play = yes } }
     nesnd_holdout_answered_value < nesnd_holdout_round_value
     NOT = { has_variable = nesnd_holdout_choice_pending }
     NOT = { has_variable = nesnd_holdout_north_awaited }
@@ -76,12 +76,9 @@ nesnd_holdout_north_can_accept = {
 nesnd_south_campaign_peace = {
     nesnd_south_wu_survives = yes
     NOT = { c:USM ?= { custom_tooltip = { text = nesnd_ui_war_opening_grace_tt has_variable = nesnd_war_opening_grace } } }
-    NOT = { any_diplomatic_play = { nesnd_south_named_play = yes NOT = { is_diplomatic_play_type = dp_nesnd_eastern_intervention } } }
+    NOT = { any_diplomatic_play = { nesnd_south_mainland_play = yes } }
     # Japan's own war does not hold up the mainland settlement (author, 2026-11-17).
-    c:USM ?= {
-        NOT = { any_scope_war = { NOT = { diplomatic_play ?= { is_diplomatic_play_type = dp_nesnd_eastern_intervention custom_tooltip = { text = nesnd_ui_jingnan_japan_play_tt has_variable = nesnd_jingnan_japan_play } } } } }
-        NOT = { any_diplomatic_play = { is_war = no any_scope_play_involved = { this = c:USM } NOT = { is_diplomatic_play_type = dp_nesnd_eastern_intervention custom_tooltip = { text = nesnd_ui_jingnan_japan_play_tt has_variable = nesnd_jingnan_japan_play } } } }
-    }
+    c:USM ?= { nesnd_south_free_but_japan = yes }
     NOT = { nesnd_south_defeat_resolution_pending = yes }
 }
 # Candidate countries can shelter a guest emperor without changing their own government.
@@ -133,6 +130,24 @@ nesnd_south_named_play = {
     OR = { is_diplomatic_play_type = dp_usm_civil_war AND = { is_diplomatic_play_type = dp_nesnd_eastern_intervention custom_tooltip = { text = nesnd_ui_jingnan_japan_play_tt has_variable = nesnd_jingnan_japan_play } } }
     initiator_is = c:USM OR = { is_war = yes escalation < 100 }
 }
+# Diplomatic-play scope. The mainland civil war alone. Japan against Wu fights and settles apart (author, 2026-11-17 and
+# 2026-12-22), so whatever opens, joins, holds up or closes the mainland war asks for this one.
+nesnd_south_mainland_play = {
+    is_diplomatic_play_type = dp_usm_civil_war
+    nesnd_south_named_play = yes
+}
+# Wu scope. Japan's own war does not keep Wu from fighting or settling on the mainland.
+nesnd_south_no_war_but_japan = {
+    custom_tooltip = { text = nesnd_ui_south_no_war_but_japan_tt
+        NOT = { any_scope_war = { NOT = { diplomatic_play ?= { nesnd_south_wu_japan_play = yes } } } }
+    }
+}
+nesnd_south_free_but_japan = {
+    nesnd_south_no_war_but_japan = yes
+    custom_tooltip = { text = nesnd_ui_south_no_play_but_japan_tt
+        NOT = { any_diplomatic_play = { is_war = no escalation < 100 any_scope_play_involved = { this = c:USM } NOT = { nesnd_south_wu_japan_play = yes } } }
+    }
+}
 # Country scope. PREV inside the country's own war iterator is the candidate country.
 nesnd_south_defender_in_campaign_war = {
     custom_tooltip = {
@@ -150,7 +165,7 @@ nesnd_holdout_can_resume_war = {
     has_variable = nesnd_holdout_resistance_pending
     trigger_if = { limit = { exists = c:USM }
         NOT = { has_truce_with = c:USM }
-        c:USM = { is_at_war = no is_active_in_diplomatic_play = no is_subject = no }
+        c:USM = { nesnd_south_free_but_japan = yes is_subject = no }
     }
     trigger_else = { always = no }
 }
@@ -158,7 +173,7 @@ nesnd_holdout_can_submit_to_wu = {
     nesnd_holdout_peace_eligible = yes
     # Japan has its own defeat, occupation and partition sequence.
     NOT = { c:JAP ?= this }
-    c:USM ?= { is_at_war = no is_active_in_diplomatic_play = no }
+    c:USM ?= { nesnd_south_free_but_japan = yes }
 }
 # An exact post-war source for the actual faction. Earlier CNE/Japan aid or generic foreign participation is not a mainland case.
 nesnd_holdout_can_recover_round = {
@@ -166,7 +181,7 @@ nesnd_holdout_can_recover_round = {
     has_global_variable = usm_civilwar_occured
     NOR = { has_variable = nesnd_holdout_enrolled_round has_variable = nesnd_holdout_resolved }
     c:USM ?= { NOT = { has_variable = nesnd_war_opening_grace } }
-    NOT = { any_diplomatic_play = { nesnd_south_named_play = yes } }
+    NOT = { any_diplomatic_play = { nesnd_south_mainland_play = yes } }
 }
 
 nesnd_holdout_offer_ticket_live = {
@@ -180,8 +195,8 @@ nesnd_holdout_offer_ticket_live = {
 # An anonymous capitulation notice does not identify the war. Accept only a typed supplied play/war.
 nesnd_south_callback_in_campaign = {
     OR = {
-        AND = { exists = scope:diplomatic_play scope:diplomatic_play ?= { nesnd_south_named_play = yes } }
-        AND = { exists = scope:war scope:war ?= { exists = diplomatic_play diplomatic_play ?= { nesnd_south_named_play = yes } } }
+        AND = { exists = scope:diplomatic_play scope:diplomatic_play ?= { nesnd_south_mainland_play = yes } }
+        AND = { exists = scope:war scope:war ?= { exists = diplomatic_play diplomatic_play ?= { nesnd_south_mainland_play = yes } } }
     }
 }
 
@@ -191,7 +206,7 @@ nesnd_holdout_abandoned_answer = {
     nesnd_holdout_answered_value >= nesnd_holdout_round_value
     NOR = { has_variable = nesnd_holdout_choice_pending has_variable = nesnd_holdout_north_awaited
         has_variable = nesnd_holdout_resistance_pending }
-    NOT = { any_diplomatic_play = { nesnd_south_named_play = yes } }
+    NOT = { any_diplomatic_play = { nesnd_south_mainland_play = yes } }
     trigger_if = { limit = { has_variable = nesnd_holdout_recovered_answer_round }
         NOT = { var:nesnd_holdout_recovered_answer_round = nesnd_holdout_round_value }
     }
@@ -440,6 +455,7 @@ nesnd_south_overseas_member = {
 
 # nesnd_south_restoration.txt
 nesnd_rebel_unclaimed_total_victory = {
+    NOT = { c:JAP ?= this }
     is_country_alive = yes
     is_subject = no
     has_global_variable = usm_civilwar_occured
