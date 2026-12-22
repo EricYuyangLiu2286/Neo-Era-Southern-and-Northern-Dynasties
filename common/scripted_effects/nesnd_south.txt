@@ -1219,112 +1219,18 @@ nesnd_south_measure_readiness = {
 				}
 			}
 		}
-		set_variable = {
-			name = nesnd_ready_supply
-			value = 0
-		}
-		if = {
-			limit = {
-				exists = capital
-				capital ?= {
-					exists = market
-				}
-			}
-			capital.market ?= {
-				mg:paper = {
-					if = {
-						limit = {
-							market_goods_pricier <= 0.5
-							trigger_if = {
-								limit = {
-									exists = scope:nesnd_ready_country
-								}
-								NOT = {
-									country_has_local_shortage = scope:nesnd_ready_country
-								}
-							}
-							trigger_else = {
-								always = no
-							}
-						}
-						scope:nesnd_ready_country ?= {
-							change_variable = {
-								name = nesnd_ready_supply
-								add = 8
-							}
-						}
-					}
-				}
-				mg:tools = {
-					if = {
-						limit = {
-							market_goods_pricier <= 0.5
-							trigger_if = {
-								limit = {
-									exists = scope:nesnd_ready_country
-								}
-								NOT = {
-									country_has_local_shortage = scope:nesnd_ready_country
-								}
-							}
-							trigger_else = {
-								always = no
-							}
-						}
-						scope:nesnd_ready_country ?= {
-							change_variable = {
-								name = nesnd_ready_supply
-								add = 8
-							}
-						}
-					}
-				}
-				mg:small_arms = {
-					if = {
-						limit = {
-							market_goods_pricier <= 0.5
-							trigger_if = {
-								limit = {
-									exists = scope:nesnd_ready_country
-								}
-								NOT = {
-									country_has_local_shortage = scope:nesnd_ready_country
-								}
-							}
-							trigger_else = {
-								always = no
-							}
-						}
-						scope:nesnd_ready_country ?= {
-							change_variable = {
-								name = nesnd_ready_supply
-								add = 9
-							}
-						}
-					}
-				}
-			}
-		}
+		# Finance 20, military 35 and government 20, shown as a percentage of 75.
 		set_variable = {
 			name = nesnd_ready_total
-			value = nesnd_preview_c_ready_finance_value
-		}
-		change_variable = {
-			name = nesnd_ready_total
-			add = nesnd_preview_c_ready_military_value
-		}
-		change_variable = {
-			name = nesnd_ready_total
-			add = nesnd_preview_c_ready_supply_value
-		}
-		change_variable = {
-			name = nesnd_ready_total
-			add = nesnd_preview_c_ready_domestic_value
-		}
-		clamp_variable = {
-			name = nesnd_ready_total
-			min = 0
-			max = 100
+			value = {
+				value = nesnd_preview_c_ready_finance_value
+				add = nesnd_preview_c_ready_military_value
+				add = nesnd_preview_c_ready_domestic_value
+				multiply = 100
+				divide = 75
+				min = 0
+				max = 100
+			}
 		}
 		set_variable = {
 			name = nesnd_ready_naval_projection
@@ -1666,6 +1572,7 @@ nesnd_south_settlement_retry = {
 # Wu scope, from the opening of ce_usm_conflicts_within.
 nesnd_south_tilt_enrol = {
     if = { limit = { OR = { c:USM ?= this was_formed_from = USM } NOT = { has_variable = nesnd_tilt_month } }
+        nesnd_south_save_names = yes
         set_variable = { name = nesnd_tilt_month value = 0 }
         
         set_variable = { name = nesnd_pledge_milli value = 0 }
@@ -1762,9 +1669,23 @@ nesnd_south_tilt_cleanup_country = {
     remove_variable = nesnd_tilt_declare_cooldown remove_variable = nesnd_tilt_appease remove_variable = nesnd_tilt_envoy remove_variable = nesnd_tilt_concession remove_variable = nesnd_tilt_returning
 }
 
+# Wu scope. Characters and countries that player text names anywhere (nesnd_char_*, nesnd_lobby_name_bur / _mug).
+nesnd_south_save_names = {
+    if = { limit = { NOT = { has_global_variable = nesnd_south_names_saved } }
+        set_global_variable = nesnd_south_names_saved
+        random_scope_character = { limit = { has_template = USM_zheng_qin is_character_alive = yes } set_global_variable = { name = nesnd_char_zheng_qin value = this } }
+        random_scope_character = { limit = { has_template = USM_chen_dongyang is_character_alive = yes } set_global_variable = { name = nesnd_char_chen_dongyang value = this } }
+        random_scope_character = { limit = { has_template = USM_deng_mingyu is_character_alive = yes } set_global_variable = { name = nesnd_char_deng_mingyu value = this } }
+        c:CNE ?= { random_scope_character = { limit = { has_template = CNE_mu_zhongtang is_character_alive = yes } set_global_variable = { name = nesnd_char_mu_zhongtang value = this } } }
+        c:BUR ?= { set_global_variable = { name = nesnd_lobby_bur value = this } }
+        c:MUG ?= { set_global_variable = { name = nesnd_lobby_mug value = this } }
+    }
+}
+
 # Wu scope, monthly pulse of ce_usm_conflicts_within. Every event is worth 4 pressure; 25 events fill the bar in July 1839.
 nesnd_south_tilt_month = {
     nesnd_south_initialize = yes
+    nesnd_south_save_names = yes
     if = { limit = { NOT = { has_variable = nesnd_tilt_month } } nesnd_south_tilt_enrol = yes }
     change_variable = { name = nesnd_tilt_month add = 1 }
     nesnd_south_tilt_dispatch = yes
@@ -1865,7 +1786,9 @@ nesnd_south_lock = {
         set_global_variable = nesnd_south_locked
         nesnd_notify_foreign_countries = yes
         c:JAP ?= { trigger_event = { id = usm_civilwar.23 days = 1 popup = yes } }
-        trigger_event = { id = nesnd_south_tilt.101 days = 10 }
+        # A hidden event has no name to show, so the text says what happens on the tenth day.
+        hidden_effect = { trigger_event = { id = nesnd_south_tilt.101 days = 10 } }
+        custom_tooltip = nesnd_south_lock_tenth_day_tt
     }
 }
 
