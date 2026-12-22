@@ -53,6 +53,10 @@ function Get-Sha([string]$Path) {
     $fs = [IO.File]::OpenRead($Path)
     try { return ([BitConverter]::ToString($sha.ComputeHash($fs))).Replace('-', '') } finally { $fs.Dispose(); $sha.Dispose() }
 }
+function Test-Locked([string]$Path) {
+    try { $fs = New-Object IO.FileStream $Path, ([IO.FileMode]::Open), ([IO.FileAccess]::Read), ([IO.FileShare]::None); $fs.Dispose(); return $false }
+    catch { return $true }
+}
 function Get-Rel([string]$Root, [string]$Full) { return $Full.Substring($Root.Length + 1).Replace('\', '/') }
 
 # ---------- 白名单 ----------
@@ -371,6 +375,18 @@ function Invoke-Deploy([bool]$Force) {
     $srcHash = @{}
     foreach ($rel in $plan.Deploy) { $srcHash[$rel] = Get-Sha (Join-Path $SOURCE $rel) }
 
+    # 游戏停在主菜单时会占用菜单视频等文件，删不掉。内容与源文件一致的，留在原处、不重新复制（作者 2026-12-22：部署不要求退出游戏）。
+    # 被占用而内容又不同的，换不了：在删除任何东西之前停下。
+    $keep = @{}
+    foreach ($rel in @(Get-TargetListing)) {
+        $full = Join-Path $TARGET $rel
+        for ($try = 0; (Test-Locked $full) -and $try -lt 5; $try++) { Start-Sleep -Milliseconds 300 }
+        if (-not (Test-Locked $full)) { continue }
+        if ($srcHash.ContainsKey($rel) -and (Get-Sha $full) -eq $srcHash[$rel]) { $keep[$rel] = $true }
+        else { Stop-Here "$rel 被占用，而且内容与源目录不同，无法替换" }
+    }
+    if ($keep.Count) { Say "   被占用、内容与源目录一致，留在原处：$(($keep.Keys | Sort-Object) -join '、')" Yellow }
+
     $script:Step = 'e'
     $script:TargetState = '正在清空（部分文件可能已删除）'
     $script:RerunHint = '版本号已无法对上，常规部署会在第 d 步停止。确认 MOD 文件夹里没有需要保留的改动后，运行 deploy.bat force。'
@@ -382,30 +398,39 @@ function Invoke-Deploy([bool]$Force) {
         if (-not $it.FullName.StartsWith($prefix, [StringComparison]::Ordinal)) { Stop-Here "拒绝删除 MOD 文件夹之外的路径：$($it.FullName)" }
         if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { Stop-Here "拒绝删除链接：$($it.FullName)" }
         if ($it.PSIsContainer) {
-            Get-ChildItem -LiteralPath $it.FullName -Recurse -Force | ForEach-Object {
-                $_.Attributes = $(if ($_.PSIsContainer) { [IO.FileAttributes]::Directory } else { [IO.FileAttributes]::Normal }) }
+            $sub = @(Get-ChildItem -LiteralPath $it.FullName -Recurse -Force)
+            foreach ($x in $sub) {
+                if ($x.PSIsContainer) { $x.Attributes = [IO.FileAttributes]::Directory; continue }
+                if ($keep.ContainsKey((Get-Rel $TARGET $x.FullName))) { continue }
+                $x.Attributes = [IO.FileAttributes]::Normal
+                [IO.File]::Delete($x.FullName)
+            }
             $it.Attributes = [IO.FileAttributes]::Directory
-            [IO.Directory]::Delete($it.FullName, $true)
-        } else {
+            # 由深到浅删空文件夹；里面还有保留文件的文件夹留下
+            foreach ($d in @(@($sub | Where-Object { $_.PSIsContainer } | ForEach-Object { $_.FullName }) + $it.FullName | Sort-Object Length -Descending)) {
+                if (-not [IO.Directory]::GetFileSystemEntries($d).Length) { [IO.Directory]::Delete($d) }
+            }
+        } elseif (-not $keep.ContainsKey((Get-Rel $TARGET $it.FullName))) {
             $it.Attributes = [IO.FileAttributes]::Normal
             [IO.File]::Delete($it.FullName)
         }
     }
-    $left = @(Get-ChildItem -LiteralPath $TARGET -Force)
-    if ($left.Count) { Stop-Here "清空后仍有 $($left.Count) 项残留，如 $($left[0].FullName)" }
+    $left = @(Get-TargetListing | Where-Object { -not $keep.ContainsKey($_) })
+    if ($left.Count) { Stop-Here "清空后仍有 $($left.Count) 个文件残留，如 $($left[0])" }
     $script:TargetState = '已清空，尚未复制'
     Say 'e. MOD 文件夹已清空（文件夹本身保留）。' Green
 
     $script:Step = 'f'
     $n = 0; $total = $plan.Deploy.Count
     foreach ($rel in $plan.Deploy) {
+        if ($keep.ContainsKey($rel)) { continue }
         $dst = Join-Path $TARGET $rel
         [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dst))
         [IO.File]::Copy((Join-Path $SOURCE $rel), $dst, $false)
         $n++; $script:TargetState = "已清空，复制未完成（已复制 $n / $total）"
     }
     $script:TargetState = '运行文件已复制，尚未核对，版本号尚未写入'
-    Say "f. 已复制 $n 个文件。" Green
+    Say "f. 已复制 $n 个文件$(if ($keep.Count) { "，保留 $($keep.Count) 个" })。" Green
 
     $script:Step = 'g'
     $bad = @()
