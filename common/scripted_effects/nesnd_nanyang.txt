@@ -285,11 +285,32 @@ nesnd_ny_give_directive = {
         # 记下下达指令时的产量：日志的进度从 0 算起，只数比这时多出来的部分。
         set_global_variable = { name = nesnd_ny_$REGION$_directive_start value = nesnd_ny_$REGION$_directive_production }
         add_journal_entry = { type = nesnd_ny_$REGION$_directive }
+        nesnd_ny_edict_add = { REGION = $REGION$ }
         every_direct_subject = {
             limit = { nesnd_ny_$REGION$_member = yes }
             add_journal_entry = { type = nesnd_ny_$REGION$_directive }
+            nesnd_ny_edict_add = { REGION = $REGION$ }
         }
     }
+}
+# 帝国投资敕令。国家作用域。按 $REGION$ 指令的货物给对应建筑类别的那一条；已有就不重复给。
+nesnd_ny_edict_add = {
+    if = { limit = { OR = { global_var:nesnd_ny_$REGION$_directive_goods ?= g:sugar global_var:nesnd_ny_$REGION$_directive_goods ?= g:tobacco global_var:nesnd_ny_$REGION$_directive_goods ?= g:dye global_var:nesnd_ny_$REGION$_directive_goods ?= g:fabric global_var:nesnd_ny_$REGION$_directive_goods ?= g:coffee } NOT = { has_modifier = nesnd_ny_edict_plantations } } add_modifier = { name = nesnd_ny_edict_plantations } }
+    else_if = { limit = { OR = { global_var:nesnd_ny_$REGION$_directive_goods ?= g:iron global_var:nesnd_ny_$REGION$_directive_goods ?= g:copper global_var:nesnd_ny_$REGION$_directive_goods ?= g:lead global_var:nesnd_ny_$REGION$_directive_goods ?= g:coal global_var:nesnd_ny_$REGION$_directive_goods ?= g:sulfur } NOT = { has_modifier = nesnd_ny_edict_mining } } add_modifier = { name = nesnd_ny_edict_mining } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods ?= g:wood NOT = { has_modifier = nesnd_ny_edict_logging } } add_modifier = { name = nesnd_ny_edict_logging } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods ?= g:rubber NOT = { has_modifier = nesnd_ny_edict_rubber } } add_modifier = { name = nesnd_ny_edict_rubber } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods ?= g:oil NOT = { has_modifier = nesnd_ny_edict_oil } } add_modifier = { name = nesnd_ny_edict_oil } }
+}
+# 一份指令结束时调用：先撤掉全部敕令，再按本国仍然持有的其他地区的指令补回。SKIP_* = yes 的是正在结束的那一份。
+nesnd_ny_edict_refresh = {
+    if = { limit = { has_modifier = nesnd_ny_edict_plantations } remove_modifier = nesnd_ny_edict_plantations }
+    if = { limit = { has_modifier = nesnd_ny_edict_mining } remove_modifier = nesnd_ny_edict_mining }
+    if = { limit = { has_modifier = nesnd_ny_edict_logging } remove_modifier = nesnd_ny_edict_logging }
+    if = { limit = { has_modifier = nesnd_ny_edict_rubber } remove_modifier = nesnd_ny_edict_rubber }
+    if = { limit = { has_modifier = nesnd_ny_edict_oil } remove_modifier = nesnd_ny_edict_oil }
+    if = { limit = { NOT = { always = $SKIP_LUZON$ } has_journal_entry = nesnd_ny_luzon_directive } nesnd_ny_edict_add = { REGION = luzon } }
+    if = { limit = { NOT = { always = $SKIP_ARCHIPELAGO$ } has_journal_entry = nesnd_ny_archipelago_directive } nesnd_ny_edict_add = { REGION = archipelago } }
+    if = { limit = { NOT = { always = $SKIP_INDOCHINA$ } has_journal_entry = nesnd_ny_indochina_directive } nesnd_ny_edict_add = { REGION = indochina } }
 }
 # 十年修正；同名的还在就先撤掉，重新计时。
 nesnd_ny_add_directive_modifier = {
