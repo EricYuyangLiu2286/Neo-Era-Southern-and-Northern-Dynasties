@@ -1,0 +1,641 @@
+﻿# 《南洋的战争与和平》的全部日志。三个地区各一节，每节两份常驻日志：
+#   nesnd_ny_<地区>_affairs 「……局势」，该地区附属国的宗主持有
+#   nesnd_ny_<地区>_future  「……的去向」，该宗主在地区内的每个直属附属国各一份
+# 宗主的日志写在前面：附属国那份要等宗主登记（nesnd_ny_<地区>_holder）之后才能开出。
+
+# ======== 吕宋 ========
+nesnd_ny_luzon_affairs = {
+    is_shown_in_lobby = { c:USM ?= THIS }
+    icon = "gfx/interface/icons/event_icons/event_map.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        nesnd_ny_can_hold = { REGION = luzon }
+        NOR = { has_modifier = nesnd_ny_luzon_model_vassals has_modifier = nesnd_ny_luzon_direct_rule }
+    }
+    possible = { is_country_alive = yes }
+    immediate = { nesnd_ny_open_affairs = { REGION = luzon } }
+    scripted_progress_bar = nesnd_ny_luzon_tilt_bar
+
+    outcome = {
+        header = nesnd_ny_model_vassals_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ny_model_vassals_conclusion
+        trigger = {
+            cu:filipino = { has_discrimination_trait = tradition_sinosphere }
+            cu:tagalog = { has_discrimination_trait = tradition_sinosphere }
+            cu:ilocano = { has_discrimination_trait = tradition_sinosphere }
+            cu:visayan = { has_discrimination_trait = tradition_sinosphere }
+            cu:moro = { has_discrimination_trait = tradition_sinosphere }
+            cu:lumad = { has_discrimination_trait = tradition_sinosphere }
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_luzon_model_vassals }
+            every_direct_subject = {
+                limit = { nesnd_ny_luzon_member = yes }
+                add_modifier = { name = nesnd_ny_model_vassal_subject }
+            }
+        }
+    }
+    outcome = {
+        header = nesnd_ny_luzon_direct_rule_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ny_direct_rule_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ny_luzon_no_subjects_tt
+                NOT = { any_direct_subject = { nesnd_ny_luzon_member = yes } }
+            }
+            owns_entire_state_region = STATE_LUZON
+            owns_entire_state_region = STATE_VISAYAS
+            owns_entire_state_region = STATE_MINDANAO
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_luzon_direct_rule }
+            every_scope_state = {
+                limit = { nesnd_ny_luzon_state = yes }
+                add_modifier = { name = nesnd_ny_luzon_direct_rule_state }
+            }
+        }
+    }
+    outcome = {
+        header = nesnd_ny_luzon_lost_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ny_lost_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ny_luzon_no_subjects_tt
+                NOT = { any_direct_subject = { nesnd_ny_luzon_member = yes } }
+            }
+            custom_tooltip = {
+                text = nesnd_ny_luzon_no_states_tt
+                NOT = { any_scope_state = { nesnd_ny_luzon_state = yes } }
+            }
+        }
+        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+    }
+    # 别国成了该地区附属国的宗主，日志换到那一国。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { global_var:nesnd_ny_luzon_holder ?= { NOT = { this = root } } }
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            # 内战换了政府，登记的旧国家已不存在：改登记本国。
+            if = {
+                limit = { NOT = { exists = global_var:nesnd_ny_luzon_holder } }
+                set_global_variable = { name = nesnd_ny_luzon_holder value = root }
+            }
+            if = {
+                limit = { global_var:nesnd_ny_luzon_holder ?= root }
+                set_global_variable = { name = nesnd_ny_luzon_tilt value = "scope:journal_entry.scripted_bar_progress(nesnd_ny_luzon_tilt_bar)" }
+                nesnd_ny_share_tilt = { REGION = luzon }
+            }
+        }
+    }
+
+    map_color = {
+        if = {
+            limit = { owner ?= { nesnd_ny_counted = { REGION = luzon } } }
+            if = { limit = { owner ?= { var:nesnd_ny_route ?= 1 } } value = "nesnd_ny_color_independence" }
+            else_if = { limit = { owner ?= { var:nesnd_ny_route ?= 2 } } value = "nesnd_ny_color_model" }
+            else = { value = "nesnd_ny_color_undecided" }
+        }
+    }
+    map_tooltip = {
+        owner ?= { save_scope_as = nesnd_ny_map_owner }
+        if = {
+            limit = { owner ?= { nesnd_ny_counted = { REGION = luzon } } }
+            if = { limit = { owner ?= { var:nesnd_ny_route ?= 1 } } custom_tooltip_no_bullet = nesnd_ny_map_independence }
+            else_if = { limit = { owner ?= { var:nesnd_ny_route ?= 2 } } custom_tooltip_no_bullet = nesnd_ny_map_model }
+            else = { custom_tooltip_no_bullet = nesnd_ny_map_undecided }
+        }
+    }
+    weight = 1000
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+nesnd_ny_luzon_future = {
+    is_shown_in_lobby = { c:PHI ?= THIS }
+    icon = "gfx/interface/icons/event_icons/event_scales.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        nesnd_ny_counted = { REGION = luzon }
+        NOT = { has_modifier = nesnd_ny_model_colony }
+    }
+    possible = { is_country_alive = yes }
+    immediate = { nesnd_ny_open_future = { REGION = luzon } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { var:nesnd_ny_route ?= 1 } desc = nesnd_ny_status_independence }
+            triggered_desc = { trigger = { var:nesnd_ny_route ?= 2 } desc = nesnd_ny_status_model }
+            triggered_desc = { trigger = { var:nesnd_ny_route ?= 3 } desc = nesnd_ny_status_equality }
+            desc = nesnd_ny_status_undecided
+        }
+    }
+    scripted_button = nesnd_ny_luzon_route_independence
+    scripted_button = nesnd_ny_luzon_route_model
+    scripted_progress_bar = nesnd_ny_luzon_tilt_bar
+
+    # 平衡条在汉化一侧、民族独立一侧各一个修正，满格 100 时为全额。
+    scaling_modifiers_while_active = {
+        modifier = nesnd_ny_sinicization
+        value = {
+            value = "scope:journal_entry.scripted_bar_progress(nesnd_ny_luzon_tilt_bar)"
+            divide = 100
+            min = 0
+        }
+    }
+    scaling_modifiers_while_active = {
+        modifier = nesnd_ny_national_independence
+        value = {
+            value = 0
+            subtract = "scope:journal_entry.scripted_bar_progress(nesnd_ny_luzon_tilt_bar)"
+            divide = 100
+            min = 0
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ny_independent_conclusion
+        trigger = { is_subject = no }
+        effect = { add_modifier = { name = nesnd_ny_newly_independent years = 20 is_decaying = yes } }
+        event_outcome_desc = { desc = nesnd_ny_independent_outcome }
+    }
+    outcome = {
+        header = nesnd_ny_model_colony_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ny_model_colony_conclusion
+        trigger = {
+            custom_tooltip = { text = nesnd_ny_route_model_chosen_tt var:nesnd_ny_route ?= 2 }
+            nesnd_ny_native_sinicized = { REGION = luzon }
+        }
+        effect = { add_modifier = { name = nesnd_ny_model_colony } }
+    }
+    # 仍是附属国，但宗主换了。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            is_subject = yes
+            NOT = { nesnd_ny_counted = { REGION = luzon } }
+        }
+    }
+
+    # 宗主的「……局势」已经完成时不再有人写全局的数，本国的条照四行自己推进。
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = { global_var:nesnd_ny_luzon_holder ?= { has_journal_entry = nesnd_ny_luzon_affairs } }
+                nesnd_ny_read_tilt = { REGION = luzon }
+            }
+        }
+    }
+    weight = 1000
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# ======== 南洋群岛 ========
+nesnd_ny_archipelago_affairs = {
+    is_shown_in_lobby = { c:USM ?= THIS }
+    icon = "gfx/interface/icons/event_icons/event_map.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        nesnd_ny_can_hold = { REGION = archipelago }
+        NOR = { has_modifier = nesnd_ny_archipelago_model_vassals has_modifier = nesnd_ny_archipelago_direct_rule }
+    }
+    possible = { is_country_alive = yes }
+    immediate = { nesnd_ny_open_affairs = { REGION = archipelago } }
+    scripted_progress_bar = nesnd_ny_archipelago_tilt_bar
+
+    outcome = {
+        header = nesnd_ny_model_vassals_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ny_model_vassals_conclusion
+        trigger = {
+            cu:javan = { has_discrimination_trait = tradition_sinosphere }
+            cu:malay = { has_discrimination_trait = tradition_sinosphere }
+            cu:sumatran = { has_discrimination_trait = tradition_sinosphere }
+            cu:balinese = { has_discrimination_trait = tradition_sinosphere }
+            cu:batak = { has_discrimination_trait = tradition_sinosphere }
+            cu:dayak = { has_discrimination_trait = tradition_sinosphere }
+            cu:bornean = { has_discrimination_trait = tradition_sinosphere }
+            cu:moluccan = { has_discrimination_trait = tradition_sinosphere }
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_archipelago_model_vassals }
+            every_direct_subject = {
+                limit = { nesnd_ny_archipelago_member = yes }
+                add_modifier = { name = nesnd_ny_model_vassal_subject }
+            }
+        }
+    }
+    outcome = {
+        header = nesnd_ny_archipelago_direct_rule_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ny_direct_rule_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ny_archipelago_no_subjects_tt
+                NOT = { any_direct_subject = { nesnd_ny_archipelago_member = yes } }
+            }
+            owns_entire_state_region = STATE_ACEH
+            owns_entire_state_region = STATE_NORTH_SUMATRA
+            owns_entire_state_region = STATE_SOUTH_SUMATRA
+            owns_entire_state_region = STATE_WEST_JAVA
+            owns_entire_state_region = STATE_CENTRAL_JAVA
+            owns_entire_state_region = STATE_EAST_JAVA
+            owns_entire_state_region = STATE_WEST_BORNEO
+            owns_entire_state_region = STATE_EAST_BORNEO
+            owns_entire_state_region = STATE_NORTH_BORNEO
+            owns_entire_state_region = STATE_MALAYA
+            owns_entire_state_region = STATE_MOLUCCAS
+            owns_entire_state_region = STATE_CELEBES
+            owns_entire_state_region = STATE_SUNDA_ISLANDS
+            owns_entire_state_region = STATE_WESTERN_NEW_GUINEA
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_archipelago_direct_rule }
+            every_scope_state = {
+                limit = { nesnd_ny_archipelago_state = yes }
+                add_modifier = { name = nesnd_ny_archipelago_direct_rule_state }
+            }
+        }
+    }
+    outcome = {
+        header = nesnd_ny_archipelago_lost_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ny_lost_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ny_archipelago_no_subjects_tt
+                NOT = { any_direct_subject = { nesnd_ny_archipelago_member = yes } }
+            }
+            custom_tooltip = {
+                text = nesnd_ny_archipelago_no_states_tt
+                NOT = { any_scope_state = { nesnd_ny_archipelago_state = yes } }
+            }
+        }
+        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+    }
+    # 别国成了该地区附属国的宗主，日志换到那一国。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { global_var:nesnd_ny_archipelago_holder ?= { NOT = { this = root } } }
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            # 内战换了政府，登记的旧国家已不存在：改登记本国。
+            if = {
+                limit = { NOT = { exists = global_var:nesnd_ny_archipelago_holder } }
+                set_global_variable = { name = nesnd_ny_archipelago_holder value = root }
+            }
+            if = {
+                limit = { global_var:nesnd_ny_archipelago_holder ?= root }
+                set_global_variable = { name = nesnd_ny_archipelago_tilt value = "scope:journal_entry.scripted_bar_progress(nesnd_ny_archipelago_tilt_bar)" }
+                nesnd_ny_share_tilt = { REGION = archipelago }
+            }
+        }
+    }
+
+    map_color = {
+        if = {
+            limit = { owner ?= { nesnd_ny_counted = { REGION = archipelago } } }
+            if = { limit = { owner ?= { var:nesnd_ny_route ?= 1 } } value = "nesnd_ny_color_independence" }
+            else_if = { limit = { owner ?= { var:nesnd_ny_route ?= 2 } } value = "nesnd_ny_color_model" }
+            else = { value = "nesnd_ny_color_undecided" }
+        }
+    }
+    map_tooltip = {
+        owner ?= { save_scope_as = nesnd_ny_map_owner }
+        if = {
+            limit = { owner ?= { nesnd_ny_counted = { REGION = archipelago } } }
+            if = { limit = { owner ?= { var:nesnd_ny_route ?= 1 } } custom_tooltip_no_bullet = nesnd_ny_map_independence }
+            else_if = { limit = { owner ?= { var:nesnd_ny_route ?= 2 } } custom_tooltip_no_bullet = nesnd_ny_map_model }
+            else = { custom_tooltip_no_bullet = nesnd_ny_map_undecided }
+        }
+    }
+    weight = 1000
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+nesnd_ny_archipelago_future = {
+    is_shown_in_lobby = { OR = { c:DEI ?= THIS c:BRU ?= THIS c:BLG ?= THIS c:BNJ ?= THIS c:KTI ?= THIS c:PON ?= THIS c:SMB ?= THIS c:STG ?= THIS c:LAN ?= THIS } }
+    icon = "gfx/interface/icons/event_icons/event_scales.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        nesnd_ny_counted = { REGION = archipelago }
+        NOT = { has_modifier = nesnd_ny_model_colony }
+    }
+    possible = { is_country_alive = yes }
+    immediate = { nesnd_ny_open_future = { REGION = archipelago } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { var:nesnd_ny_route ?= 1 } desc = nesnd_ny_status_independence }
+            triggered_desc = { trigger = { var:nesnd_ny_route ?= 2 } desc = nesnd_ny_status_model }
+            triggered_desc = { trigger = { var:nesnd_ny_route ?= 3 } desc = nesnd_ny_status_equality }
+            desc = nesnd_ny_status_undecided
+        }
+    }
+    scripted_button = nesnd_ny_archipelago_route_independence
+    scripted_button = nesnd_ny_archipelago_route_model
+    scripted_progress_bar = nesnd_ny_archipelago_tilt_bar
+
+    # 平衡条在汉化一侧、民族独立一侧各一个修正，满格 100 时为全额。
+    scaling_modifiers_while_active = {
+        modifier = nesnd_ny_sinicization
+        value = {
+            value = "scope:journal_entry.scripted_bar_progress(nesnd_ny_archipelago_tilt_bar)"
+            divide = 100
+            min = 0
+        }
+    }
+    scaling_modifiers_while_active = {
+        modifier = nesnd_ny_national_independence
+        value = {
+            value = 0
+            subtract = "scope:journal_entry.scripted_bar_progress(nesnd_ny_archipelago_tilt_bar)"
+            divide = 100
+            min = 0
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ny_independent_conclusion
+        trigger = { is_subject = no }
+        effect = { add_modifier = { name = nesnd_ny_newly_independent years = 20 is_decaying = yes } }
+        event_outcome_desc = { desc = nesnd_ny_independent_outcome }
+    }
+    outcome = {
+        header = nesnd_ny_model_colony_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ny_model_colony_conclusion
+        trigger = {
+            custom_tooltip = { text = nesnd_ny_route_model_chosen_tt var:nesnd_ny_route ?= 2 }
+            nesnd_ny_native_sinicized = { REGION = archipelago }
+        }
+        effect = { add_modifier = { name = nesnd_ny_model_colony } }
+    }
+    # 仍是附属国，但宗主换了。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            is_subject = yes
+            NOT = { nesnd_ny_counted = { REGION = archipelago } }
+        }
+    }
+
+    # 宗主的「……局势」已经完成时不再有人写全局的数，本国的条照四行自己推进。
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = { global_var:nesnd_ny_archipelago_holder ?= { has_journal_entry = nesnd_ny_archipelago_affairs } }
+                nesnd_ny_read_tilt = { REGION = archipelago }
+            }
+        }
+    }
+    weight = 1000
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# ======== 中南半岛 ========
+nesnd_ny_indochina_affairs = {
+    is_shown_in_lobby = { c:USM ?= THIS }
+    icon = "gfx/interface/icons/event_icons/event_map.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        nesnd_ny_can_hold = { REGION = indochina }
+        NOR = { has_modifier = nesnd_ny_indochina_model_vassals has_modifier = nesnd_ny_indochina_direct_rule }
+    }
+    possible = { is_country_alive = yes }
+    immediate = { nesnd_ny_open_affairs = { REGION = indochina } }
+    scripted_progress_bar = nesnd_ny_indochina_tilt_bar
+
+    outcome = {
+        header = nesnd_ny_model_vassals_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ny_model_vassals_conclusion
+        trigger = {
+            cu:burmese = { has_discrimination_trait = tradition_sinosphere }
+            cu:shan = { has_discrimination_trait = tradition_sinosphere }
+            cu:kachin = { has_discrimination_trait = tradition_sinosphere }
+            cu:karen = { has_discrimination_trait = tradition_sinosphere }
+            cu:mon = { has_discrimination_trait = tradition_sinosphere }
+            cu:thai = { has_discrimination_trait = tradition_sinosphere }
+            cu:lao = { has_discrimination_trait = tradition_sinosphere }
+            cu:khmer = { has_discrimination_trait = tradition_sinosphere }
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_indochina_model_vassals }
+            every_direct_subject = {
+                limit = { nesnd_ny_indochina_member = yes }
+                add_modifier = { name = nesnd_ny_model_vassal_subject }
+            }
+        }
+    }
+    outcome = {
+        header = nesnd_ny_indochina_direct_rule_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ny_direct_rule_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ny_indochina_no_subjects_tt
+                NOT = { any_direct_subject = { nesnd_ny_indochina_member = yes } }
+            }
+            owns_entire_state_region = STATE_KACHIN
+            owns_entire_state_region = STATE_SHAN_STATES
+            owns_entire_state_region = STATE_MANDALAY
+            owns_entire_state_region = STATE_PEGU
+            owns_entire_state_region = STATE_ARAKAN
+            owns_entire_state_region = STATE_BANGKOK
+            owns_entire_state_region = STATE_CHIANG_MAI
+            owns_entire_state_region = STATE_NAKHON_RATCHASIMA
+            owns_entire_state_region = STATE_LAOS
+            owns_entire_state_region = STATE_CAMBODIA
+            owns_entire_state_region = STATE_ANNAM
+            owns_entire_state_region = STATE_MEKONG
+            owns_entire_state_region = STATE_SOUTH_CENTRAL_VIETNAM
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_indochina_direct_rule }
+            every_scope_state = {
+                limit = { nesnd_ny_indochina_state = yes }
+                add_modifier = { name = nesnd_ny_indochina_direct_rule_state }
+            }
+        }
+    }
+    outcome = {
+        header = nesnd_ny_indochina_lost_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_ny_lost_conclusion
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ny_indochina_no_subjects_tt
+                NOT = { any_direct_subject = { nesnd_ny_indochina_member = yes } }
+            }
+            custom_tooltip = {
+                text = nesnd_ny_indochina_no_states_tt
+                NOT = { any_scope_state = { nesnd_ny_indochina_state = yes } }
+            }
+        }
+        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+    }
+    # 别国成了该地区附属国的宗主，日志换到那一国。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { global_var:nesnd_ny_indochina_holder ?= { NOT = { this = root } } }
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            # 内战换了政府，登记的旧国家已不存在：改登记本国。
+            if = {
+                limit = { NOT = { exists = global_var:nesnd_ny_indochina_holder } }
+                set_global_variable = { name = nesnd_ny_indochina_holder value = root }
+            }
+            if = {
+                limit = { global_var:nesnd_ny_indochina_holder ?= root }
+                set_global_variable = { name = nesnd_ny_indochina_tilt value = "scope:journal_entry.scripted_bar_progress(nesnd_ny_indochina_tilt_bar)" }
+                nesnd_ny_share_tilt = { REGION = indochina }
+            }
+        }
+    }
+
+    map_color = {
+        if = {
+            limit = { owner ?= { nesnd_ny_counted = { REGION = indochina } } }
+            if = { limit = { owner ?= { var:nesnd_ny_route ?= 1 } } value = "nesnd_ny_color_independence" }
+            else_if = { limit = { owner ?= { var:nesnd_ny_route ?= 2 } } value = "nesnd_ny_color_model" }
+            else = { value = "nesnd_ny_color_undecided" }
+        }
+    }
+    map_tooltip = {
+        owner ?= { save_scope_as = nesnd_ny_map_owner }
+        if = {
+            limit = { owner ?= { nesnd_ny_counted = { REGION = indochina } } }
+            if = { limit = { owner ?= { var:nesnd_ny_route ?= 1 } } custom_tooltip_no_bullet = nesnd_ny_map_independence }
+            else_if = { limit = { owner ?= { var:nesnd_ny_route ?= 2 } } custom_tooltip_no_bullet = nesnd_ny_map_model }
+            else = { custom_tooltip_no_bullet = nesnd_ny_map_undecided }
+        }
+    }
+    weight = 1000
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+nesnd_ny_indochina_future = {
+    is_shown_in_lobby = { OR = { c:KHN ?= THIS c:SHS ?= THIS c:TGU ?= THIS c:PGU ?= THIS c:ARK ?= THIS c:SIA ?= THIS c:DAI ?= THIS c:CAM ?= THIS c:CMI ?= THIS c:LUA ?= THIS c:CHP ?= THIS } }
+    icon = "gfx/interface/icons/event_icons/event_scales.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        nesnd_ny_counted = { REGION = indochina }
+        NOT = { has_modifier = nesnd_ny_model_colony }
+    }
+    possible = { is_country_alive = yes }
+    immediate = { nesnd_ny_open_future = { REGION = indochina } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { var:nesnd_ny_route ?= 1 } desc = nesnd_ny_status_independence }
+            triggered_desc = { trigger = { var:nesnd_ny_route ?= 2 } desc = nesnd_ny_status_model }
+            triggered_desc = { trigger = { var:nesnd_ny_route ?= 3 } desc = nesnd_ny_status_equality }
+            desc = nesnd_ny_status_undecided
+        }
+    }
+    scripted_button = nesnd_ny_indochina_route_independence
+    scripted_button = nesnd_ny_indochina_route_model
+    scripted_progress_bar = nesnd_ny_indochina_tilt_bar
+
+    # 平衡条在汉化一侧、民族独立一侧各一个修正，满格 100 时为全额。
+    scaling_modifiers_while_active = {
+        modifier = nesnd_ny_sinicization
+        value = {
+            value = "scope:journal_entry.scripted_bar_progress(nesnd_ny_indochina_tilt_bar)"
+            divide = 100
+            min = 0
+        }
+    }
+    scaling_modifiers_while_active = {
+        modifier = nesnd_ny_national_independence
+        value = {
+            value = 0
+            subtract = "scope:journal_entry.scripted_bar_progress(nesnd_ny_indochina_tilt_bar)"
+            divide = 100
+            min = 0
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ny_independent_conclusion
+        trigger = { is_subject = no }
+        effect = { add_modifier = { name = nesnd_ny_newly_independent years = 20 is_decaying = yes } }
+        event_outcome_desc = { desc = nesnd_ny_independent_outcome }
+    }
+    outcome = {
+        header = nesnd_ny_model_colony_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = nesnd_ny_model_colony_conclusion
+        trigger = {
+            custom_tooltip = { text = nesnd_ny_route_model_chosen_tt var:nesnd_ny_route ?= 2 }
+            nesnd_ny_native_sinicized = { REGION = indochina }
+        }
+        effect = { add_modifier = { name = nesnd_ny_model_colony } }
+    }
+    # 仍是附属国，但宗主换了。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            is_subject = yes
+            NOT = { nesnd_ny_counted = { REGION = indochina } }
+        }
+    }
+
+    # 宗主的「……局势」已经完成时不再有人写全局的数，本国的条照四行自己推进。
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = { global_var:nesnd_ny_indochina_holder ?= { has_journal_entry = nesnd_ny_indochina_affairs } }
+                nesnd_ny_read_tilt = { REGION = indochina }
+            }
+        }
+    }
+    weight = 1000
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}

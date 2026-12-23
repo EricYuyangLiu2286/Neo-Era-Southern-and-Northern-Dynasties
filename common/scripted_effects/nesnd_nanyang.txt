@@ -1,0 +1,42 @@
+﻿# 《南洋的战争与和平》的共用效果。REGION = luzon / archipelago / indochina。
+# 平衡条的数存在全局变量 nesnd_ny_<地区>_tilt 里，只由宗主的「……局势」每月写入。
+
+# 国家作用域：把本国「……的去向」的平衡条设为全局的数。
+nesnd_ny_read_tilt = {
+    je:nesnd_ny_$REGION$_future ?= {
+        set_bar_progress = { name = nesnd_ny_$REGION$_tilt_bar value = global_var:nesnd_ny_$REGION$_tilt }
+    }
+}
+# 宗主作用域：让该地区每个附属国的平衡条与宗主一致。
+nesnd_ny_share_tilt = {
+    every_direct_subject = {
+        limit = { has_journal_entry = nesnd_ny_$REGION$_future }
+        nesnd_ny_read_tilt = { REGION = $REGION$ }
+    }
+}
+# 「……局势」开启时：登记宗主，第一次开启时建立该地区的数，再把平衡条设为全局的数。
+nesnd_ny_open_affairs = {
+    set_global_variable = { name = nesnd_ny_$REGION$_holder value = root }
+    if = {
+        limit = { NOT = { has_global_variable = nesnd_ny_$REGION$_tilt } }
+        set_global_variable = { name = nesnd_ny_$REGION$_tilt value = 0 }
+        set_global_variable = { name = nesnd_ny_$REGION$_model_tasks value = 0 }
+        set_global_variable = { name = nesnd_ny_$REGION$_independence_tasks value = 0 }
+    }
+    scope:journal_entry ?= {
+        set_bar_progress = { name = nesnd_ny_$REGION$_tilt_bar value = global_var:nesnd_ny_$REGION$_tilt }
+    }
+}
+# 「……的去向」开启时：平衡条设为全局的数，并认定境内人口最多的本土文化。
+nesnd_ny_open_future = {
+    scope:journal_entry ?= {
+        set_bar_progress = { name = nesnd_ny_$REGION$_tilt_bar value = global_var:nesnd_ny_$REGION$_tilt }
+    }
+    ordered_scope_culture = {
+        limit = { nesnd_ny_$REGION$_native = yes }
+        order_by = "root.culture_percent_country(this)"
+        position = 0
+        check_range_bounds = no
+        save_scope_as = nesnd_ny_largest_native
+    }
+}
