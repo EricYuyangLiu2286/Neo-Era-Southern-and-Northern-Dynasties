@@ -1,13 +1,40 @@
 ﻿# Foreign intervention in the Second Jingnan War. Design: .scratch/jingnan-intervention/spec.md (§4, §6).
 
 # ------------------------------------------------------------------
-# Entry: option of nesnd_external.1 for the Western Qin and Huaxia Dongzhou.
-# Same cost as option c of nesnd_crisis.20; joins the war now or when it opens.
+# Entry, anti-Wu side: Huaxia Dongzhou, option a of nesnd_jingnan_aid.11.
+# Same cost as option c of nesnd_crisis.20.
 # ------------------------------------------------------------------
 nesnd_jingnan_intervene = {
     set_variable = nesnd_jingnan_intervener
     add_modifier = { name = nesnd_foreign_commitment months = 60 }
-    nesnd_join_opposition_play = yes
+    hidden_effect = { nesnd_join_opposition_play = yes }
+}
+
+# ------------------------------------------------------------------
+# Entry, Wu's side: Western Qin, option a of nesnd_jingnan_aid.10, and each later round (nesnd_crisis_monthly).
+# Joins the running mainland war, or backs Wu in the play before it becomes one.
+# ------------------------------------------------------------------
+nesnd_join_wu_play = {
+    if = {
+        limit = { is_subject = no exists = c:USM }
+        save_scope_as = nesnd_wu_backer
+        random_diplomatic_play = {
+            limit = { nesnd_south_mainland_play = yes }
+            if = {
+                limit = { is_war = yes exists = war }
+                war = {
+                    if = {
+                        limit = { NOT = { is_war_participant = scope:nesnd_wu_backer } }
+                        join_war = { target = scope:nesnd_wu_backer side = c:USM }
+                    }
+                }
+            }
+            else_if = {
+                limit = { NOT = { any_scope_play_involved = { this = scope:nesnd_wu_backer } } }
+                add_initiator_backers = { scope:nesnd_wu_backer }
+            }
+        }
+    }
 }
 
 # Any scope. Interveners stop rejoining once the war is settled.
@@ -17,6 +44,7 @@ nesnd_jingnan_aid_clear_flags = {
         remove_variable = nesnd_north_intervention
         remove_variable = nesnd_jingnan_intervener
     }
+    c:QE1 ?= { remove_variable = nesnd_qe1_fights_for_wu }
 }
 
 # ------------------------------------------------------------------
@@ -205,27 +233,6 @@ nesnd_jingnan_aid_pay = {
             }
         }
         else_if = {
-            limit = { c:QE1 ?= this }
-            root = { set_owes_obligation_to = { country = scope:nesnd_aid_partner setting = yes } }
-            nesnd_jingnan_aid_trade_privilege = yes
-            if = {
-                limit = {
-                    can_create_treaty = {
-                        first_country = root second_country = scope:nesnd_aid_partner is_draft = no
-                        binding_period = { years = 10 }
-                        articles_to_create = { { article = transit_rights source_country = root target_country = scope:nesnd_aid_partner } }
-                    }
-                }
-                create_treaty = {
-                    name = nesnd_jingnan_aid_treaty_name
-                    first_country = root second_country = scope:nesnd_aid_partner is_draft = no
-                    binding_period = { years = 10 }
-                    articles_to_create = { { article = transit_rights source_country = root target_country = scope:nesnd_aid_partner } }
-                }
-            }
-            set_variable = { name = nesnd_jingnan_aid_result value = 3 }
-        }
-        else_if = {
             limit = { c:HUS ?= this }
             # Treaty port, created the way vanilla does it (treaty_port article, ceded on entry into force).
             # Zhejiang first; if that fails, Fujian, Minjiang, then Yuezhong (author 2026-11-16).
@@ -271,7 +278,7 @@ nesnd_jingnan_aid_refuse = {
             set_variable = { name = nesnd_jingnan_aid_refuse_claim value = 3 }
         }
         else_if = {
-            limit = { OR = { c:CNE ?= this c:QE1 ?= this } }
+            limit = { c:CNE ?= this }
             if = {
                 limit = {
                     has_journal_entry = nesnd_uni_country
@@ -290,8 +297,7 @@ nesnd_jingnan_aid_refuse = {
                 }
                 set_variable = { name = nesnd_jingnan_aid_refuse_claim value = 1 }
             }
-            else_if = {
-                limit = { c:CNE ?= this }
+            else = {
                 if = {
                     limit = { NOT = { country_or_subject_owns_entire_state_region = STATE_JIANGSU } }
                     s:STATE_JIANGSU = { add_claim = scope:nesnd_aid_partner }
@@ -306,26 +312,6 @@ nesnd_jingnan_aid_refuse = {
                 }
                 set_variable = { name = nesnd_jingnan_aid_refuse_claim value = 2 }
             }
-            else_if = {
-                limit = { c:QE1 ?= this }
-                if = {
-                    limit = { NOT = { country_or_subject_owns_entire_state_region = STATE_SICHUAN } }
-                    s:STATE_SICHUAN = { add_claim = scope:nesnd_aid_partner }
-                }
-                if = {
-                    limit = { NOT = { country_or_subject_owns_entire_state_region = STATE_ZITONG } }
-                    s:STATE_ZITONG = { add_claim = scope:nesnd_aid_partner }
-                }
-                if = {
-                    limit = { NOT = { country_or_subject_owns_entire_state_region = STATE_CHUANNAN } }
-                    s:STATE_CHUANNAN = { add_claim = scope:nesnd_aid_partner }
-                }
-                if = {
-                    limit = { NOT = { country_or_subject_owns_entire_state_region = STATE_DALI } }
-                    s:STATE_DALI = { add_claim = scope:nesnd_aid_partner }
-                }
-                set_variable = { name = nesnd_jingnan_aid_refuse_claim value = 4 }
-            }
         }
         remove_variable = nesnd_jingnan_aid_due
         trigger_event = { id = nesnd_jingnan_aid.2 popup = yes }
@@ -335,7 +321,7 @@ nesnd_jingnan_aid_refuse = {
 
 # ------------------------------------------------------------------
 # Wu victory. usm_civilwar.8 immediate, USM scope, before the flags are cleared.
-# Claims on the Chinese Empire's Hanzhong and northern Anhui; every intervener pays
+# Claims on the Chinese Empire's Hanzhong and northern Anhui, its north-west to Western Qin if that fought for Wu; every intervener pays
 # 10% of its weekly fixed income for five years (vanilla reparations use fixed_income the same way).
 # ------------------------------------------------------------------
 nesnd_jingnan_aid_wu_victory = {
@@ -353,6 +339,15 @@ nesnd_jingnan_aid_wu_victory = {
             limit = { c:CNE ?= this }
             s:STATE_HANZHONG = { if = { limit = { any_scope_state = { owner = scope:nesnd_aid_partner } } add_claim = root } }
             s:STATE_NORTHERN_ANHUI = { if = { limit = { any_scope_state = { owner = scope:nesnd_aid_partner } } add_claim = root } }
+            # Western Qin fought for Wu: it takes the Chinese Empire's land north-west of Xi'an.
+            if = {
+                limit = { c:QE1 ?= { has_variable = nesnd_qe1_fights_for_wu } }
+                s:STATE_ALXA = { every_scope_state = { limit = { owner = scope:nesnd_aid_partner } set_state_owner = c:QE1 } }
+                s:STATE_GANSU = { every_scope_state = { limit = { owner = scope:nesnd_aid_partner } set_state_owner = c:QE1 } }
+                s:STATE_NINGXIA = { every_scope_state = { limit = { owner = scope:nesnd_aid_partner } set_state_owner = c:QE1 } }
+                s:STATE_HEXI = { every_scope_state = { limit = { owner = scope:nesnd_aid_partner } set_state_owner = c:QE1 } }
+                s:STATE_GONGCHANG = { every_scope_state = { limit = { owner = scope:nesnd_aid_partner } set_state_owner = c:QE1 } }
+            }
         }
         save_temporary_scope_value_as = {
             name = nesnd_jingnan_reparation

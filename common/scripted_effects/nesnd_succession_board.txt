@@ -13,15 +13,6 @@ nesnd_board_initialize_country = {
 		}
 	}
 	nesnd_board_enforce_allegiance = yes
-	nesnd_board_refresh_country = yes
-}
-nesnd_board_refresh_country = {
-    set_variable = { name = nesnd_board_fixed_balance value = net_fixed_income }
-    set_variable = { name = nesnd_board_army_projection value = army_power_projection }
-    set_variable = { name = nesnd_board_legitimacy value = government_legitimacy }
-    set_variable = { name = nesnd_board_bureaucracy value = bureaucracy }
-
-    nesnd_south_measure_readiness = yes
 }
 # Contextless effect. Every country expression below has an explicit country scope.
 nesnd_board_refresh_all = {
@@ -36,6 +27,11 @@ nesnd_board_refresh_all = {
     set_global_variable = { name = nesnd_board_ming_members value = 0 }
     set_global_variable = { name = nesnd_board_wu_members value = 0 }
     scope:journal_entry ?= {
+        # The four boxes of the journal, rebuilt from the involved countries on every refresh.
+        if = { limit = { has_variable_list = nesnd_board_list_undecided } clear_variable_list = nesnd_board_list_undecided }
+        if = { limit = { has_variable_list = nesnd_board_list_other } clear_variable_list = nesnd_board_list_other }
+        if = { limit = { has_variable_list = nesnd_board_list_wu } clear_variable_list = nesnd_board_list_wu }
+        if = { limit = { has_variable_list = nesnd_board_list_ming } clear_variable_list = nesnd_board_list_ming }
         every_scope_je_involved = {
             if = { limit = { is_country_alive = yes }
                 change_global_variable = { name = nesnd_board_members add = 1 }
@@ -45,6 +41,7 @@ nesnd_board_refresh_all = {
                 if = { limit = { nesnd_board_stance_value = 2 }
                     change_global_variable = { name = nesnd_board_wu_members add = 1 }
                 }
+                nesnd_board_list_country = yes
             } else = {
                 scope:journal_entry ?= { remove_involved_country = prev }
             }
@@ -54,6 +51,42 @@ nesnd_board_refresh_all = {
         set_bar_progress = { name = nesnd_board_wu_bar value = nesnd_board_wu_share_value }
         set_bar_progress = { name = nesnd_board_compact_bar value = nesnd_board_compact_value }
         set_bar_progress = { name = nesnd_board_pressure_bar value = nesnd_board_pressure_value }
+    }
+}
+
+# Country scope, with scope:journal_entry. Puts the country into one of the four boxes, by the same tests as the two bars
+# (nesnd_tilt_weight_wu / nesnd_tilt_weight_ming): Wu itself always counts for the Zheng, an enrolled subject by its zone.
+nesnd_board_list_country = {
+    if = { limit = { c:USM ?= this }
+        scope:journal_entry ?= { add_to_variable_list = { name = nesnd_board_list_wu target = prev } }
+        # A court that stands by the Ming house is shown on both sides: Wu's own troops still count for the Zheng.
+        if = { limit = { nesnd_board_stance_value = 1 }
+            scope:journal_entry ?= { add_to_variable_list = { name = nesnd_board_list_ming target = prev } }
+        }
+    }
+    # Answered at the lock (nesnd_south_tilt.100): a foreign protector (3), a break with Wu (4), aloof (5), self-rule (7).
+    else_if = { limit = { nesnd_tilt_member = yes has_variable = nesnd_fate OR = { var:nesnd_fate = 3 var:nesnd_fate = 4 var:nesnd_fate = 5 var:nesnd_fate = 7 } }
+        scope:journal_entry ?= { add_to_variable_list = { name = nesnd_board_list_other target = prev } }
+    }
+    else_if = { limit = { nesnd_tilt_member = yes nesnd_tilt_zone_wu = yes }
+        scope:journal_entry ?= { add_to_variable_list = { name = nesnd_board_list_wu target = prev } }
+    }
+    else_if = { limit = { nesnd_tilt_member = yes nesnd_tilt_zone_ming = yes }
+        scope:journal_entry ?= { add_to_variable_list = { name = nesnd_board_list_ming target = prev } }
+    }
+    # Japan is not on the bars. It answers in usm_civilwar.23, or beforehand by its own buttons (nesnd_jp_jingnan_choice).
+    else_if = { limit = { c:JAP ?= this nesnd_south_political_member = yes OR = { has_variable = ce_usm_cw_ally_with_mng AND = { has_variable = nesnd_jp_jingnan_choice var:nesnd_jp_jingnan_choice = 2 } } }
+        scope:journal_entry ?= { add_to_variable_list = { name = nesnd_board_list_wu target = prev } }
+    }
+    else_if = { limit = { c:JAP ?= this nesnd_south_political_member = yes OR = { has_variable = usm_opposition_country AND = { has_variable = nesnd_jp_jingnan_choice var:nesnd_jp_jingnan_choice = 1 } } }
+        scope:journal_entry ?= { add_to_variable_list = { name = nesnd_board_list_ming target = prev } }
+    }
+    else_if = { limit = { c:JAP ?= this nesnd_south_political_member = yes OR = { has_variable = nesnd_japan_neutral AND = { has_variable = nesnd_jp_jingnan_choice var:nesnd_jp_jingnan_choice = 3 } } }
+        scope:journal_entry ?= { add_to_variable_list = { name = nesnd_board_list_other target = prev } }
+    }
+    # Subjects between the two sides, members that have not answered, and the foreign powers that may step in.
+    else = {
+        scope:journal_entry ?= { add_to_variable_list = { name = nesnd_board_list_undecided target = prev } }
     }
 }
 

@@ -1,4 +1,4 @@
-﻿# Foreign intervention in the Second Jingnan War: settling with the foreign countries that sent troops.
+﻿# Foreign intervention in the Second Jingnan War: the calls for help, and settling with the foreign countries that sent troops.
 # Design: .scratch/jingnan-intervention/spec.md §6.
 
 namespace = nesnd_jingnan_aid
@@ -27,7 +27,6 @@ nesnd_jingnan_aid.1 = {
     trigger = { any_country = { has_variable = nesnd_jingnan_aid_due } }
     immediate = {
         c:CNE ?= { save_scope_as = nesnd_aid_cne }
-        c:QE1 ?= { save_scope_as = nesnd_aid_qe1 }
         c:HUS ?= { save_scope_as = nesnd_aid_hus }
     }
 
@@ -43,10 +42,6 @@ nesnd_jingnan_aid.1 = {
                 custom_tooltip = nesnd_jingnan_aid_cne_west_tt
             }
             else = { custom_tooltip = nesnd_jingnan_aid_cne_east_tt }
-        }
-        if = {
-            limit = { c:QE1 ?= { hidden_trigger = { has_variable = nesnd_jingnan_aid_due } } }
-            custom_tooltip = nesnd_jingnan_aid_qe1_tt
         }
         if = {
             limit = { c:HUS ?= { hidden_trigger = { has_variable = nesnd_jingnan_aid_due } } }
@@ -79,24 +74,6 @@ nesnd_jingnan_aid.1 = {
             else = { custom_tooltip = nesnd_jingnan_aid_refuse_cne_claim_tt }
         }
         if = {
-            limit = { c:QE1 ?= { hidden_trigger = { has_variable = nesnd_jingnan_aid_due } } }
-            if = {
-                limit = {
-                    c:QE1 ?= {
-                        has_journal_entry = nesnd_uni_country
-                        je:nesnd_uni_country ?= {
-                            scripted_bar_progress = {
-                                name = nesnd_uni_call_bar
-                                value >= 0
-                            }
-                        }
-                    }
-                }
-                custom_tooltip = nesnd_jingnan_aid_refuse_qe1_bar_tt
-            }
-            else = { custom_tooltip = nesnd_jingnan_aid_refuse_qe1_claim_tt }
-        }
-        if = {
             limit = { c:HUS ?= { hidden_trigger = { has_variable = nesnd_jingnan_aid_due } } }
             custom_tooltip = nesnd_jingnan_aid_refuse_hus_claim_tt
         }
@@ -106,7 +83,7 @@ nesnd_jingnan_aid.1 = {
 
 # ------------------------------------------------------------------
 # .2 The intervener hears the winner's answer. Result codes are set by nesnd_jingnan_aid_pay / _refuse:
-# 0 thanks only, 1 CNE east, 2 CNE west, 3 QE1, 4 HUS with port (state in var:nesnd_jingnan_aid_port), 5 HUS without port.
+# 0 thanks only, 1 CNE east, 2 CNE west, 4 HUS with port (state in var:nesnd_jingnan_aid_port), 5 HUS without port.
 # ------------------------------------------------------------------
 nesnd_jingnan_aid.2 = {
     type = country_event
@@ -118,7 +95,6 @@ nesnd_jingnan_aid.2 = {
             triggered_desc = { trigger = { var:nesnd_jingnan_aid_result ?= 0 } desc = nesnd_jingnan_aid.2.d0 }
             triggered_desc = { trigger = { var:nesnd_jingnan_aid_result ?= 1 } desc = nesnd_jingnan_aid.2.d1 }
             triggered_desc = { trigger = { var:nesnd_jingnan_aid_result ?= 2 } desc = nesnd_jingnan_aid.2.d2 }
-            triggered_desc = { trigger = { var:nesnd_jingnan_aid_result ?= 3 } desc = nesnd_jingnan_aid.2.d3 }
             triggered_desc = { trigger = { var:nesnd_jingnan_aid_result ?= 4 } desc = nesnd_jingnan_aid.2.d4 }
             desc = nesnd_jingnan_aid.2.d5
         }
@@ -177,10 +153,6 @@ nesnd_jingnan_aid.2 = {
                 limit = { hidden_trigger = { var:nesnd_jingnan_aid_refuse_claim ?= 3 } }
                 custom_tooltip = nesnd_jingnan_aid.2.a.tt_hus_claims
             }
-            else_if = {
-                limit = { hidden_trigger = { var:nesnd_jingnan_aid_refuse_claim ?= 4 } }
-                custom_tooltip = nesnd_jingnan_aid.2.a.tt_qe1_claims
-            }
         }
         else_if = {
             limit = { hidden_trigger = { var:nesnd_jingnan_aid_result ?= 1 } }
@@ -189,10 +161,6 @@ nesnd_jingnan_aid.2 = {
         else_if = {
             limit = { hidden_trigger = { var:nesnd_jingnan_aid_result ?= 2 } }
             custom_tooltip = nesnd_jingnan_aid.2.a.tt_d2
-        }
-        else_if = {
-            limit = { hidden_trigger = { var:nesnd_jingnan_aid_result ?= 3 } }
-            custom_tooltip = nesnd_jingnan_aid.2.a.tt_d3
         }
         else_if = {
             limit = { hidden_trigger = { var:nesnd_jingnan_aid_result ?= 4 } }
@@ -265,4 +233,121 @@ nesnd_jingnan_aid.3 = {
         }
     }
     after = { remove_variable = nesnd_jingnan_aid_result }
+}
+
+# ------------------------------------------------------------------
+# .10 Wu asks Western Qin for help. Fired by nesnd_fulfil_jingnan_call when the Chinese Empire first enters the war.
+# ------------------------------------------------------------------
+nesnd_jingnan_aid.10 = {
+    type = country_event
+    placement = root
+    duration = 3
+    title = nesnd_jingnan_aid.10.t
+    desc = nesnd_jingnan_aid.10.d
+    flavor = nesnd_jingnan_aid.10.f
+    event_image = {
+        trigger = { nesnd_uses_zhongzhou_event_art = yes }
+        video = "gfx/event_pictures/nesnd_ming_envoy.bk2"
+    }
+    event_image = {
+        trigger = { nesnd_uses_zhongzhou_event_art = no }
+        video = "unspecific_politicians_arguing"
+    }
+    on_created_soundeffect = "event:/SFX/UI/Alerts/event_appear"
+
+    # The Chinese Empire is still fighting Wu in the mainland war.
+    trigger = { c:CNE ?= { nesnd_wu_resolve_foreign_enemy = yes } }
+    cancellation_trigger = { NOT = { c:CNE ?= { nesnd_wu_resolve_foreign_enemy = yes } } }
+    immediate = {
+        c:USM ?= { save_scope_as = nesnd_aid_wu }
+        c:CNE ?= { save_scope_as = nesnd_aid_cne }
+        random_country = { limit = { has_variable = usm_opposition_country_leader_var } save_scope_as = nesnd_aid_leader }
+    }
+
+    # a. Fight for Wu
+    option = {
+        name = nesnd_jingnan_aid.10.a
+        trigger = {
+            is_subject = no
+            custom_tooltip = {
+                text = nesnd_jingnan_aid.10.a_shu_tt
+                NOT = { c:SIH ?= { var:nesnd_fate_patron ?= root } }
+            }
+            NOT = { c:CNE ?= { has_modifier = nesnd_cne_dunhuang_accord } }
+        }
+        show_as_unavailable = { always = yes }
+        ai_chance = { base = 20 }
+        custom_tooltip = nesnd_jingnan_aid.10.a_tt
+        custom_tooltip = nesnd_jingnan_aid.10.a_reward_tt
+        set_variable = nesnd_qe1_fights_for_wu
+        add_modifier = { name = nesnd_foreign_commitment months = 60 }
+        hidden_effect = {
+            nesnd_join_wu_play = yes
+            c:HUS ?= { trigger_event = { id = nesnd_jingnan_aid.11 days = 3 popup = yes } }
+        }
+    }
+    # b. Stay out
+    option = {
+        name = nesnd_jingnan_aid.10.b
+        default_option = yes
+        ai_chance = { base = 80 }
+        custom_tooltip = nesnd_jingnan_aid.10.b_tt
+        if = {
+            limit = { c:CNE ?= { has_modifier = nesnd_cne_dunhuang_accord } }
+            custom_tooltip = nesnd_jingnan_aid.10.b_accord_tt
+        }
+    }
+}
+
+# ------------------------------------------------------------------
+# .11 The Chinese Empire calls on Huaxia Dongzhou. Fired by option a of .10.
+# ------------------------------------------------------------------
+nesnd_jingnan_aid.11 = {
+    type = country_event
+    placement = root
+    duration = 3
+    title = nesnd_jingnan_aid.11.t
+    desc = nesnd_jingnan_aid.11.d
+    flavor = nesnd_jingnan_aid.11.f
+    event_image = {
+        trigger = { nesnd_uses_zhongzhou_event_art = yes }
+        video = "gfx/event_pictures/nesnd_ming_envoy.bk2"
+    }
+    event_image = {
+        trigger = { nesnd_uses_zhongzhou_event_art = no }
+        video = "unspecific_politicians_arguing"
+    }
+    on_created_soundeffect = "event:/SFX/UI/Alerts/event_appear"
+
+    # The Chinese Empire is still fighting Wu in the mainland war.
+    trigger = { c:CNE ?= { nesnd_wu_resolve_foreign_enemy = yes } }
+    cancellation_trigger = { NOT = { c:CNE ?= { nesnd_wu_resolve_foreign_enemy = yes } } }
+    immediate = {
+        c:USM ?= { save_scope_as = nesnd_aid_wu }
+        c:CNE ?= { save_scope_as = nesnd_aid_cne }
+        c:QE1 ?= { save_scope_as = nesnd_aid_qe1 }
+        random_country = { limit = { has_variable = usm_opposition_country_leader_var } save_scope_as = nesnd_aid_leader }
+    }
+
+    # a. Fight against Wu
+    option = {
+        name = nesnd_jingnan_aid.11.a
+        trigger = {
+            is_subject = no
+            bureaucracy > 0
+            is_at_war = no
+            NOT = { has_modifier = declared_bankruptcy }
+        }
+        show_as_unavailable = { always = yes }
+        ai_chance = { base = 80 }
+        custom_tooltip = nesnd_jingnan_aid.11.a_tt
+        nesnd_jingnan_intervene = yes
+    }
+    # b. Send no troops
+    option = {
+        name = nesnd_jingnan_aid.11.b
+        default_option = yes
+        ai_chance = { base = 20 }
+        custom_tooltip = nesnd_jingnan_aid.11.b_tt
+    }
 }

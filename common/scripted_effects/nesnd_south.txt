@@ -1094,10 +1094,6 @@ nesnd_south_measure_readiness = {
 			name = nesnd_ready_ships_ready
 			value = 0
 		}
-		set_variable = {
-			name = nesnd_ready_actual_crew
-			value = 0
-		}
 		every_scope_building = {
 			limit = {
 				is_building_type = building_barrack
@@ -1121,10 +1117,6 @@ nesnd_south_measure_readiness = {
 				change_variable = {
 					name = nesnd_ready_ships
 					add = 1
-				}
-				change_variable = {
-					name = nesnd_ready_actual_crew
-					add = prev.crew
 				}
 			}
 			if = {
@@ -1231,10 +1223,6 @@ nesnd_south_measure_readiness = {
 				min = 0
 				max = 100
 			}
-		}
-		set_variable = {
-			name = nesnd_ready_naval_projection
-			value = naval_power_projection
 		}
 	}
 }
@@ -1612,8 +1600,6 @@ nesnd_south_tilt_enrol_one = {
         set_variable = nesnd_tilt_enrolled
         set_variable = { name = nesnd_tilt_value value = $START$ }
         set_variable = { name = nesnd_tilt_start value = $START$ }
-        set_variable = { name = nesnd_tilt_prev value = $START$ }
-        set_variable = { name = nesnd_tilt_delta value = 0 }
         set_variable = { name = nesnd_tilt_legacy value = $LEGACY$ }
         nesnd_south_tilt_set_stance = yes
         add_journal_entry = { type = nesnd_south_allegiance }
@@ -1624,8 +1610,6 @@ nesnd_south_tilt_start = {
     if = { limit = { NOT = { has_variable = nesnd_tilt_value } }
         set_variable = nesnd_tilt_enrolled
         set_variable = { name = nesnd_tilt_value value = 0 }
-        set_variable = { name = nesnd_tilt_prev value = 0 }
-        set_variable = { name = nesnd_tilt_delta value = 0 }
         set_variable = { name = nesnd_tilt_legacy value = 0 }
     }
 }
@@ -1640,14 +1624,10 @@ nesnd_south_tilt_sync = {
             set_variable = nesnd_tilt_seeded
             je:nesnd_south_allegiance ?= { set_bar_progress = { name = nesnd_south_tilt_bar value = owner.var:nesnd_tilt_start } }
             set_variable = { name = nesnd_tilt_value value = var:nesnd_tilt_start }
-            set_variable = { name = nesnd_tilt_prev value = var:nesnd_tilt_start }
-            set_variable = { name = nesnd_tilt_delta value = 0 }
         }
         else = {
             if = { limit = { hidden_trigger = { NOT = { has_variable = nesnd_tilt_seeded } } } set_variable = nesnd_tilt_seeded }
-            set_variable = { name = nesnd_tilt_prev value = nesnd_tilt_now }
             set_variable = { name = nesnd_tilt_value value = nesnd_tilt_bar_now }
-            set_variable = { name = nesnd_tilt_delta value = { value = nesnd_tilt_now subtract = var:nesnd_tilt_prev } }
         }
         nesnd_south_tilt_set_stance = yes
         if = { limit = { nesnd_tilt_group_indo = yes nesnd_tilt_now > 16 } set_variable = nesnd_tilt_returning }
@@ -1661,9 +1641,9 @@ nesnd_south_tilt_set_stance = {
     else = { set_variable = { name = nesnd_south_stance value = 3 } }
 }
 nesnd_south_tilt_cleanup_country = {
-    remove_variable = nesnd_tilt_enrolled remove_variable = nesnd_tilt_value remove_variable = nesnd_tilt_prev
+    remove_variable = nesnd_tilt_enrolled remove_variable = nesnd_tilt_value
     remove_variable = nesnd_tilt_start remove_variable = nesnd_tilt_seeded
-    remove_variable = nesnd_tilt_delta remove_variable = nesnd_tilt_legacy remove_variable = nesnd_tilt_declared
+    remove_variable = nesnd_tilt_legacy remove_variable = nesnd_tilt_declared
     remove_variable = nesnd_tilt_declare_cooldown remove_variable = nesnd_tilt_appease remove_variable = nesnd_tilt_envoy remove_variable = nesnd_tilt_concession remove_variable = nesnd_tilt_returning
 }
 
@@ -1890,13 +1870,22 @@ nesnd_south_apply_fate = {
 }
 
 # Subject scope. The subject breaks away and the court goes to war at once. Both sides have a demand: the court takes
-# Shu, Chu or Huai back whole (annexation) and the overseas subjects back as subjects (a puppet, colony or vassal as a puppet, a
-# feudatory or military government as what it was, everyone else as a dominion); the breakaway demands the court's humiliation.
+# Shu, Chu or Huai back whole (annexation) and the overseas subjects back as subjects (a puppet, colony or vassal as a puppet; the
+# five military governments of Burma as military governments and the Indochinese and Nanyang feudatories as feudatories,
+# even if they had since become tributaries; everyone else as a dominion); the breakaway demands the court's humiliation.
 nesnd_south_secession_war = {
     save_scope_as = nesnd_fate_seceder
     if = { limit = { OR = { is_subject_type = subject_type_puppet is_subject_type = subject_type_colony is_subject_type = subject_type_vassal } } set_variable = nesnd_fate_was_puppet }
-    else_if = { limit = { is_subject_type = subject_type_nesnd_fanshu } set_variable = nesnd_fate_was_fanshu }
-    else_if = { limit = { is_subject_type = subject_type_nesnd_junta } set_variable = nesnd_fate_was_junta }
+    else_if = { limit = { OR = { is_subject_type = subject_type_nesnd_junta nesnd_burma_junta_country = yes } } set_variable = nesnd_fate_was_junta }
+    else_if = { limit = { OR = {
+            is_subject_type = subject_type_nesnd_fanshu
+            AND = {
+                OR = { nesnd_ny_indochina_member = yes nesnd_ny_archipelago_member = yes }
+                NOR = { c:DEI ?= this was_formed_from = DEI c:IDN ?= this }
+            }
+        } }
+        set_variable = nesnd_fate_was_fanshu
+    }
     make_independent = yes
     c:USM ?= {
         save_scope_as = nesnd_fate_court
