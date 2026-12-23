@@ -40,3 +40,67 @@ nesnd_ny_open_future = {
         save_scope_as = nesnd_ny_largest_native
     }
 }
+
+# ==== 普通任务 ====
+# 做完任务，记进本国所在地区的数。KIND = model / independence。
+nesnd_ny_add_region_tasks = {
+    if = {
+        limit = { has_journal_entry = nesnd_ny_luzon_future }
+        change_global_variable = { name = nesnd_ny_luzon_$KIND$_tasks add = $COUNT$ }
+    }
+    else_if = {
+        limit = { has_journal_entry = nesnd_ny_archipelago_future }
+        change_global_variable = { name = nesnd_ny_archipelago_$KIND$_tasks add = $COUNT$ }
+    }
+    else = { change_global_variable = { name = nesnd_ny_indochina_$KIND$_tasks add = $COUNT$ } }
+}
+# 模范殖民地路线计入平衡条。COUNT = 按几项算（1 或 2）。
+nesnd_ny_count_model = {
+    custom_tooltip = {
+        text = nesnd_ny_count_model_$COUNT$_tt
+        nesnd_ny_add_region_tasks = { KIND = model COUNT = $COUNT$ }
+    }
+}
+# 独立路线计入平衡条，本国独立倾向每周再 +0.1。修正先撤后加，倍数是本国已计入的项数。
+nesnd_ny_count_independence = {
+    custom_tooltip = {
+        text = nesnd_ny_count_independence_tt
+        nesnd_ny_add_region_tasks = { KIND = independence COUNT = 1 }
+        if = {
+            limit = { has_variable = nesnd_ny_independence_tasks }
+            remove_modifier = nesnd_ny_independence_tasks
+            change_variable = { name = nesnd_ny_independence_tasks add = 1 }
+        }
+        else = { set_variable = { name = nesnd_ny_independence_tasks value = 1 } }
+        add_modifier = { name = nesnd_ny_independence_tasks multiplier = var:nesnd_ny_independence_tasks }
+    }
+}
+# 按本国路线计入一项。
+nesnd_ny_count_task = {
+    if = {
+        limit = { var:nesnd_ny_route ?= 2 }
+        nesnd_ny_count_model = { COUNT = 1 }
+    }
+    else = { nesnd_ny_count_independence = yes }
+}
+# 平衡条一次增减：改宗主「……局势」和本国的条，其他附属国下个月由宗主同步。
+nesnd_ny_add_region_tilt = {
+    global_var:nesnd_ny_$REGION$_holder ?= {
+        je:nesnd_ny_$REGION$_affairs ?= { add_progress = { name = nesnd_ny_$REGION$_tilt_bar value = $VALUE$ } }
+    }
+    je:nesnd_ny_$REGION$_future ?= { add_progress = { name = nesnd_ny_$REGION$_tilt_bar value = $VALUE$ } }
+}
+nesnd_ny_add_tilt = {
+    custom_tooltip = {
+        text = nesnd_ny_add_tilt_$VALUE$_tt
+        if = {
+            limit = { has_journal_entry = nesnd_ny_luzon_future }
+            nesnd_ny_add_region_tilt = { REGION = luzon VALUE = $VALUE$ }
+        }
+        else_if = {
+            limit = { has_journal_entry = nesnd_ny_archipelago_future }
+            nesnd_ny_add_region_tilt = { REGION = archipelago VALUE = $VALUE$ }
+        }
+        else = { nesnd_ny_add_region_tilt = { REGION = indochina VALUE = $VALUE$ } }
+    }
+}
