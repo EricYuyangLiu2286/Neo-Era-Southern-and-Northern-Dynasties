@@ -152,6 +152,83 @@ nesnd_ny_sinicization_month = {
     }
 }
 
+# 宗主「……局势」每月结算：正在推行汉化时，一成概率在该地区随机一个有这种文化的州引发抗议，事件送给州的所有者。
+# 随机选州照原版 events/brazil/brazilian_slavery.txt 的 random_state。
+nesnd_ny_protest_month = {
+    if = {
+        limit = { nesnd_ny_sinicization_active = { REGION = $REGION$ } }
+        random = {
+            chance = 10
+            save_scope_as = nesnd_ny_protest_overlord
+            global_var:nesnd_ny_$REGION$_sinicizing = { save_scope_as = nesnd_ny_protest_culture }
+            random_state = {
+                limit = {
+                    nesnd_ny_$REGION$_state = yes
+                    owner ?= {
+                        OR = {
+                            this = scope:nesnd_ny_protest_overlord
+                            nesnd_ny_counted = { REGION = $REGION$ }
+                        }
+                    }
+                    any_scope_culture = { this = scope:nesnd_ny_protest_culture }
+                }
+                save_scope_as = nesnd_ny_protest_state
+                owner = { trigger_event = { id = nesnd_nanyang.23 popup = yes } }
+            }
+        }
+    }
+}
+# 州归附属国所有时，把结果抄送宗主，只作展示。CHOICE：1 派兵驱散，2 不管。只在事件 nesnd_nanyang.23 里用。
+nesnd_ny_report_protest = {
+    if = {
+        limit = { NOT = { this = scope:nesnd_ny_protest_overlord } }
+        save_scope_value_as = { name = nesnd_ny_protest_choice value = $CHOICE$ }
+        scope:nesnd_ny_protest_overlord ?= { trigger_event = { id = nesnd_nanyang.24 popup = yes } }
+    }
+}
+# 请求暂缓（事件 25）、解除暂缓（事件 26）：送给宗主。nesnd_ny_deferral_pending 在宗主答复时删除，最迟与事件一同到期。附属国作用域。
+nesnd_ny_send_deferral_event = {
+    save_scope_as = nesnd_ny_requester
+    set_variable = { name = nesnd_ny_deferral_pending months = 3 }
+    overlord ?= { trigger_event = { id = nesnd_nanyang.$EVENT$ popup = yes } }
+}
+# 本国所在地区暂缓汉化十二个月。附属国作用域。
+nesnd_ny_start_deferral = {
+    custom_tooltip = {
+        text = nesnd_ny_start_deferral_tt
+        if = {
+            limit = { nesnd_ny_counted = { REGION = luzon } }
+            set_global_variable = { name = nesnd_ny_luzon_sinicization_deferred months = 12 }
+        }
+        else_if = {
+            limit = { nesnd_ny_counted = { REGION = archipelago } }
+            set_global_variable = { name = nesnd_ny_archipelago_sinicization_deferred months = 12 }
+        }
+        else_if = {
+            limit = { nesnd_ny_counted = { REGION = indochina } }
+            set_global_variable = { name = nesnd_ny_indochina_sinicization_deferred months = 12 }
+        }
+    }
+}
+# 本国所在地区立即结束暂缓；宗主自己的暂停不动。附属国作用域。
+nesnd_ny_end_deferral = {
+    custom_tooltip = {
+        text = nesnd_ny_end_deferral_tt
+        if = {
+            limit = { nesnd_ny_counted = { REGION = luzon } }
+            remove_global_variable = nesnd_ny_luzon_sinicization_deferred
+        }
+        else_if = {
+            limit = { nesnd_ny_counted = { REGION = archipelago } }
+            remove_global_variable = nesnd_ny_archipelago_sinicization_deferred
+        }
+        else_if = {
+            limit = { nesnd_ny_counted = { REGION = indochina } }
+            remove_global_variable = nesnd_ny_indochina_sinicization_deferred
+        }
+    }
+}
+
 # ==== 下达增产指令 ====
 # 定下货物，宗主和地区内每个附属国各得一份指令日志。nesnd_ny_<地区>_directive_goods 由下一条指令覆盖，不清除。宗主作用域。
 nesnd_ny_give_directive = {
