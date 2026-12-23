@@ -1,6 +1,7 @@
 ﻿# 《南洋的战争与和平》的全部日志。三个地区各一节，每节两份常驻日志：
 #   nesnd_ny_<地区>_affairs 「……局势」，该地区附属国的宗主持有
 #   nesnd_ny_<地区>_future  「……的去向」，该宗主在地区内的每个直属附属国各一份
+#   nesnd_ny_<地区>_directive 增产指令，宗主下达，宗主和该地区每个附属国各一份
 # 最后一节是附属国的普通任务，三个地区共用。
 # 宗主的日志写在前面：附属国那份要等宗主登记（nesnd_ny_<地区>_holder）之后才能开出。
 
@@ -17,7 +18,22 @@ nesnd_ny_luzon_affairs = {
     }
     possible = { is_country_alive = yes }
     immediate = { nesnd_ny_open_affairs = { REGION = luzon } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { has_global_variable = nesnd_ny_luzon_sinicizing } desc = nesnd_ny_luzon_status_sinicizing }
+            desc = nesnd_ny_status_no_sinicizing
+        }
+        first_valid = {
+            triggered_desc = { trigger = { has_journal_entry = nesnd_ny_luzon_directive } desc = nesnd_ny_luzon_status_directive }
+            desc = nesnd_ny_status_no_directive
+        }
+    }
+    scripted_button = nesnd_ny_luzon_select_culture
+    scripted_button = nesnd_ny_luzon_issue_directive
+    scripted_button = nesnd_ny_luzon_fund_settlers
+    scripted_button = nesnd_ny_luzon_refuse_requests
     scripted_progress_bar = nesnd_ny_luzon_tilt_bar
+    scripted_progress_bar = nesnd_ny_luzon_sinicization_bar
 
     outcome = {
         header = nesnd_ny_model_vassals_header
@@ -33,6 +49,7 @@ nesnd_ny_luzon_affairs = {
             cu:lumad = { has_discrimination_trait = tradition_sinosphere }
         }
         effect = {
+            hidden_effect = { nesnd_ny_stop_funding = { REGION = luzon } }
             add_modifier = { name = nesnd_ny_luzon_model_vassals }
             every_direct_subject = {
                 limit = { nesnd_ny_luzon_member = yes }
@@ -55,6 +72,7 @@ nesnd_ny_luzon_affairs = {
             owns_entire_state_region = STATE_MINDANAO
         }
         effect = {
+            hidden_effect = { nesnd_ny_stop_funding = { REGION = luzon } }
             add_modifier = { name = nesnd_ny_luzon_direct_rule }
             every_scope_state = {
                 limit = { nesnd_ny_luzon_state = yes }
@@ -77,13 +95,17 @@ nesnd_ny_luzon_affairs = {
                 NOT = { any_scope_state = { nesnd_ny_luzon_state = yes } }
             }
         }
-        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+        effect = {
+            custom_tooltip = nesnd_journal_closures_no_effect_tt
+            hidden_effect = { nesnd_ny_stop_funding = { REGION = luzon } }
+        }
     }
     # 别国成了该地区附属国的宗主，日志换到那一国。
     outcome = {
         flags = { hidden invalid_outcome }
         conclusion_desc = je_standard_failure_conclusion_desc
         trigger = { global_var:nesnd_ny_luzon_holder ?= { NOT = { this = root } } }
+        effect = { nesnd_ny_stop_funding = { REGION = luzon } }
     }
 
     on_monthly_pulse = {
@@ -97,6 +119,7 @@ nesnd_ny_luzon_affairs = {
                 limit = { global_var:nesnd_ny_luzon_holder ?= root }
                 set_global_variable = { name = nesnd_ny_luzon_tilt value = "scope:journal_entry.scripted_bar_progress(nesnd_ny_luzon_tilt_bar)" }
                 nesnd_ny_share_tilt = { REGION = luzon }
+                nesnd_ny_sinicization_month = { REGION = luzon }
             }
         }
     }
@@ -141,13 +164,25 @@ nesnd_ny_luzon_future = {
             triggered_desc = { trigger = { var:nesnd_ny_route ?= 3 } desc = nesnd_ny_status_equality }
             desc = nesnd_ny_status_undecided
         }
+        first_valid = {
+            triggered_desc = {
+                trigger = {
+                    exists = var:nesnd_ny_settler_pop
+                    exists = var:nesnd_ny_settler_state
+                }
+                desc = nesnd_ny_settlers_status
+            }
+        }
     }
     scripted_button = nesnd_ny_luzon_route_independence
     scripted_button = nesnd_ny_luzon_route_model
     scripted_button = nesnd_ny_advance_politics
     scripted_button = nesnd_ny_advance_economy
     scripted_button = nesnd_ny_advance_culture
+    scripted_button = nesnd_ny_request_equal
+    scripted_button = nesnd_ny_luzon_request_autonomy
     scripted_progress_bar = nesnd_ny_luzon_tilt_bar
+    scripted_progress_bar = nesnd_ny_settlers_bar
 
     # 平衡条在汉化一侧、民族独立一侧各一个修正，满格 100 时为全额。
     scaling_modifiers_while_active = {
@@ -208,9 +243,56 @@ nesnd_ny_luzon_future = {
                 limit = { global_var:nesnd_ny_luzon_holder ?= { has_journal_entry = nesnd_ny_luzon_affairs } }
                 nesnd_ny_read_tilt = { REGION = luzon }
             }
+            nesnd_ny_settlers_month = yes
         }
     }
     weight = 1000
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 增产指令，做法照原版「英国指令：农业生产」（common/journal_entries/04_india_british_dictates.txt 的 je_british_dictate_plantations）。
+# 原版数属国的建筑等级，这里数宗主市场里这种货的总产量。没有 possible：只由事件选项加入。
+nesnd_ny_luzon_directive = {
+    icon = "gfx/interface/icons/event_icons/event_industry.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = no
+    transferable = no
+    activation_description = { always = yes }
+    timeout = 1825
+    current_value = { value = nesnd_ny_luzon_directive_production }
+    # 市场里原本没有产出时，至少要达到 10。
+    goal_add_value = {
+        value = nesnd_ny_luzon_directive_production
+        multiply = 0.1
+        min = 10
+    }
+    progressbar = yes
+    progress_desc = journal_entry_goal_progress_integer
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = { scope:journal_entry = { is_goal_complete = yes } }
+        effect = { nesnd_ny_directive_reward = { REGION = luzon } }
+    }
+    # 既不是宗主，也不再是该地区算数的附属国。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            NOT = { global_var:nesnd_ny_luzon_holder ?= this }
+            NOT = { nesnd_ny_counted = { REGION = luzon } }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+    }
+    weight = 950
     should_be_pinned_by_default_uninvolved_or_context = yes
 }
 
@@ -227,7 +309,22 @@ nesnd_ny_archipelago_affairs = {
     }
     possible = { is_country_alive = yes }
     immediate = { nesnd_ny_open_affairs = { REGION = archipelago } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { has_global_variable = nesnd_ny_archipelago_sinicizing } desc = nesnd_ny_archipelago_status_sinicizing }
+            desc = nesnd_ny_status_no_sinicizing
+        }
+        first_valid = {
+            triggered_desc = { trigger = { has_journal_entry = nesnd_ny_archipelago_directive } desc = nesnd_ny_archipelago_status_directive }
+            desc = nesnd_ny_status_no_directive
+        }
+    }
+    scripted_button = nesnd_ny_archipelago_select_culture
+    scripted_button = nesnd_ny_archipelago_issue_directive
+    scripted_button = nesnd_ny_archipelago_fund_settlers
+    scripted_button = nesnd_ny_archipelago_refuse_requests
     scripted_progress_bar = nesnd_ny_archipelago_tilt_bar
+    scripted_progress_bar = nesnd_ny_archipelago_sinicization_bar
 
     outcome = {
         header = nesnd_ny_model_vassals_header
@@ -245,6 +342,7 @@ nesnd_ny_archipelago_affairs = {
             cu:moluccan = { has_discrimination_trait = tradition_sinosphere }
         }
         effect = {
+            hidden_effect = { nesnd_ny_stop_funding = { REGION = archipelago } }
             add_modifier = { name = nesnd_ny_archipelago_model_vassals }
             every_direct_subject = {
                 limit = { nesnd_ny_archipelago_member = yes }
@@ -278,6 +376,7 @@ nesnd_ny_archipelago_affairs = {
             owns_entire_state_region = STATE_WESTERN_NEW_GUINEA
         }
         effect = {
+            hidden_effect = { nesnd_ny_stop_funding = { REGION = archipelago } }
             add_modifier = { name = nesnd_ny_archipelago_direct_rule }
             every_scope_state = {
                 limit = { nesnd_ny_archipelago_state = yes }
@@ -300,13 +399,17 @@ nesnd_ny_archipelago_affairs = {
                 NOT = { any_scope_state = { nesnd_ny_archipelago_state = yes } }
             }
         }
-        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+        effect = {
+            custom_tooltip = nesnd_journal_closures_no_effect_tt
+            hidden_effect = { nesnd_ny_stop_funding = { REGION = archipelago } }
+        }
     }
     # 别国成了该地区附属国的宗主，日志换到那一国。
     outcome = {
         flags = { hidden invalid_outcome }
         conclusion_desc = je_standard_failure_conclusion_desc
         trigger = { global_var:nesnd_ny_archipelago_holder ?= { NOT = { this = root } } }
+        effect = { nesnd_ny_stop_funding = { REGION = archipelago } }
     }
 
     on_monthly_pulse = {
@@ -320,6 +423,7 @@ nesnd_ny_archipelago_affairs = {
                 limit = { global_var:nesnd_ny_archipelago_holder ?= root }
                 set_global_variable = { name = nesnd_ny_archipelago_tilt value = "scope:journal_entry.scripted_bar_progress(nesnd_ny_archipelago_tilt_bar)" }
                 nesnd_ny_share_tilt = { REGION = archipelago }
+                nesnd_ny_sinicization_month = { REGION = archipelago }
             }
         }
     }
@@ -364,13 +468,25 @@ nesnd_ny_archipelago_future = {
             triggered_desc = { trigger = { var:nesnd_ny_route ?= 3 } desc = nesnd_ny_status_equality }
             desc = nesnd_ny_status_undecided
         }
+        first_valid = {
+            triggered_desc = {
+                trigger = {
+                    exists = var:nesnd_ny_settler_pop
+                    exists = var:nesnd_ny_settler_state
+                }
+                desc = nesnd_ny_settlers_status
+            }
+        }
     }
     scripted_button = nesnd_ny_archipelago_route_independence
     scripted_button = nesnd_ny_archipelago_route_model
     scripted_button = nesnd_ny_advance_politics
     scripted_button = nesnd_ny_advance_economy
     scripted_button = nesnd_ny_advance_culture
+    scripted_button = nesnd_ny_request_equal
+    scripted_button = nesnd_ny_archipelago_request_autonomy
     scripted_progress_bar = nesnd_ny_archipelago_tilt_bar
+    scripted_progress_bar = nesnd_ny_settlers_bar
 
     # 平衡条在汉化一侧、民族独立一侧各一个修正，满格 100 时为全额。
     scaling_modifiers_while_active = {
@@ -431,9 +547,56 @@ nesnd_ny_archipelago_future = {
                 limit = { global_var:nesnd_ny_archipelago_holder ?= { has_journal_entry = nesnd_ny_archipelago_affairs } }
                 nesnd_ny_read_tilt = { REGION = archipelago }
             }
+            nesnd_ny_settlers_month = yes
         }
     }
     weight = 1000
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 增产指令，做法照原版「英国指令：农业生产」（common/journal_entries/04_india_british_dictates.txt 的 je_british_dictate_plantations）。
+# 原版数属国的建筑等级，这里数宗主市场里这种货的总产量。没有 possible：只由事件选项加入。
+nesnd_ny_archipelago_directive = {
+    icon = "gfx/interface/icons/event_icons/event_industry.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = no
+    transferable = no
+    activation_description = { always = yes }
+    timeout = 1825
+    current_value = { value = nesnd_ny_archipelago_directive_production }
+    # 市场里原本没有产出时，至少要达到 10。
+    goal_add_value = {
+        value = nesnd_ny_archipelago_directive_production
+        multiply = 0.1
+        min = 10
+    }
+    progressbar = yes
+    progress_desc = journal_entry_goal_progress_integer
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = { scope:journal_entry = { is_goal_complete = yes } }
+        effect = { nesnd_ny_directive_reward = { REGION = archipelago } }
+    }
+    # 既不是宗主，也不再是该地区算数的附属国。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            NOT = { global_var:nesnd_ny_archipelago_holder ?= this }
+            NOT = { nesnd_ny_counted = { REGION = archipelago } }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+    }
+    weight = 950
     should_be_pinned_by_default_uninvolved_or_context = yes
 }
 
@@ -450,7 +613,21 @@ nesnd_ny_indochina_affairs = {
     }
     possible = { is_country_alive = yes }
     immediate = { nesnd_ny_open_affairs = { REGION = indochina } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { has_global_variable = nesnd_ny_indochina_sinicizing } desc = nesnd_ny_indochina_status_sinicizing }
+            desc = nesnd_ny_status_no_sinicizing
+        }
+        first_valid = {
+            triggered_desc = { trigger = { has_journal_entry = nesnd_ny_indochina_directive } desc = nesnd_ny_indochina_status_directive }
+            desc = nesnd_ny_status_no_directive
+        }
+    }
+    scripted_button = nesnd_ny_indochina_select_culture
+    scripted_button = nesnd_ny_indochina_issue_directive
+    scripted_button = nesnd_ny_indochina_refuse_requests
     scripted_progress_bar = nesnd_ny_indochina_tilt_bar
+    scripted_progress_bar = nesnd_ny_indochina_sinicization_bar
 
     outcome = {
         header = nesnd_ny_model_vassals_header
@@ -542,6 +719,7 @@ nesnd_ny_indochina_affairs = {
                 limit = { global_var:nesnd_ny_indochina_holder ?= root }
                 set_global_variable = { name = nesnd_ny_indochina_tilt value = "scope:journal_entry.scripted_bar_progress(nesnd_ny_indochina_tilt_bar)" }
                 nesnd_ny_share_tilt = { REGION = indochina }
+                nesnd_ny_sinicization_month = { REGION = indochina }
             }
         }
     }
@@ -592,6 +770,8 @@ nesnd_ny_indochina_future = {
     scripted_button = nesnd_ny_advance_politics
     scripted_button = nesnd_ny_advance_economy
     scripted_button = nesnd_ny_advance_culture
+    scripted_button = nesnd_ny_request_equal
+    scripted_button = nesnd_ny_indochina_request_autonomy
     scripted_progress_bar = nesnd_ny_indochina_tilt_bar
 
     # 平衡条在汉化一侧、民族独立一侧各一个修正，满格 100 时为全额。
@@ -659,9 +839,55 @@ nesnd_ny_indochina_future = {
     should_be_pinned_by_default_uninvolved_or_context = yes
 }
 
+# 增产指令，做法照原版「英国指令：农业生产」（common/journal_entries/04_india_british_dictates.txt 的 je_british_dictate_plantations）。
+# 原版数属国的建筑等级，这里数宗主市场里这种货的总产量。没有 possible：只由事件选项加入。
+nesnd_ny_indochina_directive = {
+    icon = "gfx/interface/icons/event_icons/event_industry.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = no
+    transferable = no
+    activation_description = { always = yes }
+    timeout = 1825
+    current_value = { value = nesnd_ny_indochina_directive_production }
+    # 市场里原本没有产出时，至少要达到 10。
+    goal_add_value = {
+        value = nesnd_ny_indochina_directive_production
+        multiply = 0.1
+        min = 10
+    }
+    progressbar = yes
+    progress_desc = journal_entry_goal_progress_integer
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = { scope:journal_entry = { is_goal_complete = yes } }
+        effect = { nesnd_ny_directive_reward = { REGION = indochina } }
+    }
+    # 既不是宗主，也不再是该地区算数的附属国。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            NOT = { global_var:nesnd_ny_indochina_holder ?= this }
+            NOT = { nesnd_ny_counted = { REGION = indochina } }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+    }
+    weight = 950
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
 # ======== 普通任务 ========
 # 附属国在「……的去向」上点「推进……事务」，由事件 nesnd_nanyang.1–3 抽出，接受后开出。三个地区共用。
-# 没有 possible：只由事件选项加入。编号是计划书第 5.4 节的任务编号；第 8、9、21 项和第 7 项的模范殖民地做法，要等属国的请求和「招徕移民」做好后再加。
+# 没有 possible：只由事件选项加入。编号是计划书第 5.4 节的任务编号。
 
 # 1 执法机构现代化（政治）
 nesnd_ny_police_modernization = {
@@ -720,6 +946,14 @@ nesnd_ny_end_slave_trade = {
         effect = {
             add_loyalists = { value = medium_radicals strata = lower }
             add_modifier = { name = nesnd_ny_end_slave_trade years = 10 is_decaying = yes }
+            if = {
+                limit = { var:nesnd_ny_route ?= 2 nesnd_ny_recruits_settlers = yes }
+                custom_tooltip = {
+                    text = nesnd_ny_add_settlers_25_tt
+                    je:nesnd_ny_luzon_future ?= { add_progress = { name = nesnd_ny_settlers_bar value = 25 } }
+                    je:nesnd_ny_archipelago_future ?= { add_progress = { name = nesnd_ny_settlers_bar value = 25 } }
+                }
+            }
             nesnd_ny_count_task = yes
             set_variable = nesnd_ny_end_slave_trade_done
         }
@@ -887,6 +1121,71 @@ nesnd_ny_raise_autonomy = {
             add_modifier = { name = nesnd_ny_raise_autonomy years = 10 is_decaying = yes }
             nesnd_ny_count_task = yes
             set_variable = nesnd_ny_raise_autonomy_done
+        }
+    }
+    weight = 900
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 8 减免贡赋（政治）
+nesnd_ny_less_tribute = {
+    icon = "gfx/interface/icons/event_icons/event_trade.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = no
+    transferable = no
+    activation_description = { always = yes }
+    scripted_button = nesnd_ny_petition_less_tribute
+    scripted_button = nesnd_ny_abandon_task
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_ny_task_closed = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            overlord ?= { has_diplomatic_pact = { who = root type = decrease_payments is_initiator = yes } }
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_less_tribute years = 10 is_decaying = yes }
+            if = { limit = { var:nesnd_ny_route ?= 2 } nesnd_ny_add_tilt = { VALUE = 3 } }
+            nesnd_ny_count_task = yes
+            set_variable = nesnd_ny_less_tribute_done
+        }
+    }
+    weight = 900
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 9 免除军事服务（政治）
+nesnd_ny_no_military_service = {
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = no
+    transferable = no
+    activation_description = { always = yes }
+    scripted_button = nesnd_ny_petition_no_military_service
+    scripted_button = nesnd_ny_abandon_task
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_ny_task_closed = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            overlord ?= { has_diplomatic_pact = { who = root type = exempt_from_service is_initiator = yes } }
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_no_military_service years = 10 is_decaying = yes }
+            nesnd_ny_count_task = yes
+            set_variable = nesnd_ny_no_military_service_done
         }
     }
     weight = 900
@@ -1083,6 +1382,8 @@ nesnd_ny_expand_ports = {
         effect = {
             add_modifier = { name = nesnd_ny_expand_ports years = 15 is_decaying = yes }
             if = { limit = { var:nesnd_ny_route ?= 1 } nesnd_ny_count_independence = yes }
+            # 每月 +1 由「招徕移民」进度条读下面的变量给出。
+            if = { limit = { var:nesnd_ny_route ?= 2 nesnd_ny_recruits_settlers = yes } custom_tooltip = nesnd_ny_settlers_monthly_1_tt }
             set_variable = nesnd_ny_expand_ports_done
         }
     }
@@ -1263,6 +1564,50 @@ nesnd_ny_spread_mandarin = {
             add_modifier = { name = nesnd_ny_spread_mandarin years = 15 is_decaying = yes }
             nesnd_ny_count_model = { COUNT = 2 }
             set_variable = nesnd_ny_spread_mandarin_done
+        }
+    }
+    weight = 900
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 21 招募更多屯垦者（文化）
+nesnd_ny_recruit_settlers = {
+    icon = "gfx/interface/icons/invention_icons/colonization.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = no
+    transferable = no
+    activation_description = { always = yes }
+    immediate = {
+        # 数汉人各文化，不数中华文化圈：本地文化汉化完时比例不会跳高。
+        scope:journal_entry = {
+            set_variable = { name = nesnd_ny_han_share_target value = { value = root.nesnd_cne_pol_han_share_value add = 0.02 } }
+        }
+    }
+    scripted_button = nesnd_ny_abandon_task
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_ny_task_closed = yes }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ny_recruit_settlers_tt
+                nesnd_cne_pol_han_share_value >= scope:journal_entry.var:nesnd_ny_han_share_target
+            }
+        }
+        effect = {
+            custom_tooltip = {
+                text = nesnd_ny_settlers_now_tt
+                nesnd_ny_settlers_batch = yes
+            }
+            # 每月 +1 由「招徕移民」进度条读下面的变量给出。
+            custom_tooltip = nesnd_ny_settlers_monthly_1_tt
+            set_variable = nesnd_ny_recruit_settlers_done
         }
     }
     weight = 900

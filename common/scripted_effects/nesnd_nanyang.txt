@@ -26,6 +26,13 @@ nesnd_ny_open_affairs = {
     scope:journal_entry ?= {
         set_bar_progress = { name = nesnd_ny_$REGION$_tilt_bar value = global_var:nesnd_ny_$REGION$_tilt }
     }
+    # 宗主换人时，选定的文化和进度接着算。
+    if = {
+        limit = { has_global_variable = nesnd_ny_$REGION$_sinicization }
+        scope:journal_entry ?= {
+            set_bar_progress = { name = nesnd_ny_$REGION$_sinicization_bar value = global_var:nesnd_ny_$REGION$_sinicization }
+        }
+    }
 }
 # 「……的去向」开启时：平衡条设为全局的数，并认定境内人口最多的本土文化。
 nesnd_ny_open_future = {
@@ -38,6 +45,10 @@ nesnd_ny_open_future = {
         position = 0
         check_range_bounds = no
         save_scope_as = nesnd_ny_largest_native
+    }
+    if = {
+        limit = { nesnd_ny_recruits_settlers = yes }
+        nesnd_ny_plan_settlers = yes
     }
 }
 
@@ -102,5 +113,189 @@ nesnd_ny_add_tilt = {
             nesnd_ny_add_region_tilt = { REGION = archipelago VALUE = $VALUE$ }
         }
         else = { nesnd_ny_add_region_tilt = { REGION = indochina VALUE = $VALUE$ } }
+    }
+}
+
+# ==== 选定汉化文化 ====
+# nesnd_ny_<地区>_sinicizing：选定的文化；nesnd_ny_<地区>_sinicization：进度，只供宗主换人时接续。没有目标时两个都不在。
+# 选定（或改选）一种文化，进度从 0 起。宗主作用域。
+nesnd_ny_start_sinicization = {
+    custom_tooltip = {
+        text = nesnd_ny_start_sinicization_tt
+        set_global_variable = { name = nesnd_ny_$REGION$_sinicizing value = cu:$CULTURE$ }
+        set_global_variable = { name = nesnd_ny_$REGION$_sinicization value = 0 }
+        je:nesnd_ny_$REGION$_affairs ?= { set_bar_progress = { name = nesnd_ny_$REGION$_sinicization_bar value = 0 } }
+    }
+}
+# 宗主「……局势」每月结算：读满就给该文化「中华文化圈」，宗主威望再加一份。修正先撤后加，倍数是已汉化的种数。
+nesnd_ny_sinicization_month = {
+    if = {
+        limit = {
+            has_global_variable = nesnd_ny_$REGION$_sinicizing
+            scope:journal_entry = { scripted_bar_progress = { name = nesnd_ny_$REGION$_sinicization_bar value >= 100 } }
+        }
+        global_var:nesnd_ny_$REGION$_sinicizing = { add_tradition_trait = tradition_sinosphere }
+        if = {
+            limit = { has_variable = nesnd_ny_sinicized_cultures }
+            remove_modifier = nesnd_ny_sinicized_cultures
+            change_variable = { name = nesnd_ny_sinicized_cultures add = 1 }
+        }
+        else = { set_variable = { name = nesnd_ny_sinicized_cultures value = 1 } }
+        add_modifier = { name = nesnd_ny_sinicized_cultures multiplier = var:nesnd_ny_sinicized_cultures }
+        remove_global_variable = nesnd_ny_$REGION$_sinicizing
+        remove_global_variable = nesnd_ny_$REGION$_sinicization
+        scope:journal_entry = { set_bar_progress = { name = nesnd_ny_$REGION$_sinicization_bar value = 0 } }
+    }
+    else_if = {
+        limit = { has_global_variable = nesnd_ny_$REGION$_sinicizing }
+        set_global_variable = { name = nesnd_ny_$REGION$_sinicization value = "scope:journal_entry.scripted_bar_progress(nesnd_ny_$REGION$_sinicization_bar)" }
+    }
+}
+
+# ==== 下达增产指令 ====
+# 定下货物，宗主和地区内每个附属国各得一份指令日志。nesnd_ny_<地区>_directive_goods 由下一条指令覆盖，不清除。宗主作用域。
+nesnd_ny_give_directive = {
+    custom_tooltip = {
+        text = nesnd_ny_give_directive_tt
+        set_global_variable = { name = nesnd_ny_$REGION$_directive_goods value = g:$GOODS$ }
+        add_journal_entry = { type = nesnd_ny_$REGION$_directive }
+        every_direct_subject = {
+            limit = { nesnd_ny_$REGION$_member = yes }
+            add_journal_entry = { type = nesnd_ny_$REGION$_directive }
+        }
+    }
+}
+# 十年修正；同名的还在就先撤掉，重新计时。
+nesnd_ny_add_directive_modifier = {
+    hidden_effect = {
+        if = {
+            limit = { has_modifier = $MODIFIER$ }
+            remove_modifier = $MODIFIER$
+        }
+    }
+    add_modifier = { name = $MODIFIER$ years = 10 is_decaying = yes }
+}
+# 指令完成：宗主和附属国各拿自己的一份，货物所属产业的吞吐量两边都加；平衡条的 +5 由宗主那一份日志加。
+nesnd_ny_directive_reward = {
+    if = {
+        limit = { global_var:nesnd_ny_$REGION$_holder ?= this }
+        nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_overlord }
+        custom_tooltip = {
+            text = nesnd_ny_add_tilt_5_tt
+            nesnd_ny_add_region_tilt = { REGION = $REGION$ VALUE = 5 }
+        }
+    }
+    else = { nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_subject } }
+    if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:sugar } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_sugar } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:tobacco } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_tobacco } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:dye } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_dye } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:fabric } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_fabric } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:coffee } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_coffee } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:tea } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_tea } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:wood } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_wood } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:iron } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_iron } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:copper } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_copper } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:rubber } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_rubber } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:oil } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_oil } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:coal } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_coal } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:sulfur } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_sulfur } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:silk } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_silk } }
+    else_if = { limit = { global_var:nesnd_ny_$REGION$_directive_goods = g:lead } nesnd_ny_add_directive_modifier = { MODIFIER = nesnd_ny_directive_lead } }
+}
+
+# ==== 属国的请求 ====
+# 附属国作用域。KIND：1 谋求对等外交，2 请求提高自治地位，3 减免贡赋，4 免除军事服务；EVENT 是送给宗主的事件编号。
+# 宗主打开了「默认拒绝附属国请求」，就直接收到拒绝的回信。
+nesnd_ny_send_request = {
+    save_scope_as = nesnd_ny_requester
+    save_scope_value_as = { name = nesnd_ny_request value = $KIND$ }
+    overlord ?= { save_scope_as = nesnd_ny_answerer }
+    if = {
+        limit = {
+            OR = {
+                nesnd_ny_refused_by_default = { REGION = luzon }
+                nesnd_ny_refused_by_default = { REGION = archipelago }
+                nesnd_ny_refused_by_default = { REGION = indochina }
+            }
+        }
+        trigger_event = { id = nesnd_nanyang.14 popup = yes }
+    }
+    else = { overlord ?= { trigger_event = { id = nesnd_nanyang.$EVENT$ popup = yes } } }
+}
+
+# ==== 招徕移民 ====
+# 选好下一批：宗主本土随机一个有汉人的州里最大的一群汉人，迁往本国随机一个已整合的州。日志的状态行照此预告。附属国作用域。
+nesnd_ny_plan_settlers = {
+    remove_variable = nesnd_ny_settler_pop
+    remove_variable = nesnd_ny_settler_state
+    overlord ?= {
+        random_scope_state = {
+            limit = {
+                is_incorporated = yes
+                nesnd_ny_luzon_state = no
+                nesnd_ny_archipelago_state = no
+                nesnd_ny_indochina_state = no
+                any_scope_pop = {
+                    culture = { has_discrimination_trait = heritage_han }
+                    total_size >= 10000
+                }
+            }
+            ordered_scope_pop = {
+                limit = { culture = { has_discrimination_trait = heritage_han } }
+                order_by = total_size
+                position = 0
+                save_temporary_scope_as = nesnd_ny_settler_pop
+            }
+        }
+    }
+    random_scope_state = {
+        limit = { is_incorporated = yes }
+        save_temporary_scope_as = nesnd_ny_settler_state
+    }
+    if = {
+        limit = {
+            exists = scope:nesnd_ny_settler_pop
+            exists = scope:nesnd_ny_settler_state
+        }
+        set_variable = { name = nesnd_ny_settler_pop value = scope:nesnd_ny_settler_pop }
+        set_variable = { name = nesnd_ny_settler_state value = scope:nesnd_ny_settler_state }
+    }
+}
+# 迁来一批，再选下一批。
+nesnd_ny_settlers_batch = {
+    if = {
+        limit = { nesnd_ny_settlers_plan_valid = no }
+        nesnd_ny_plan_settlers = yes
+    }
+    if = {
+        limit = { nesnd_ny_settlers_plan_valid = yes }
+        set_local_variable = { name = nesnd_ny_settlers value = nesnd_ny_settlers_amount }
+        var:nesnd_ny_settler_state = { save_temporary_scope_as = nesnd_ny_settler_destination }
+        var:nesnd_ny_settler_pop = {
+            move_partial_pop = { state = scope:nesnd_ny_settler_destination population = local_var:nesnd_ny_settlers }
+        }
+    }
+    nesnd_ny_plan_settlers = yes
+}
+# 「……的去向」每月结算。
+nesnd_ny_settlers_month = {
+    if = {
+        limit = { nesnd_ny_recruits_settlers = yes }
+        if = {
+            limit = { scope:journal_entry = { scripted_bar_progress = { name = nesnd_ny_settlers_bar value >= 100 } } }
+            nesnd_ny_settlers_batch = yes
+            scope:journal_entry = { set_bar_progress = { name = nesnd_ny_settlers_bar value = 0 } }
+        }
+        else_if = {
+            limit = { nesnd_ny_settlers_plan_valid = no }
+            nesnd_ny_plan_settlers = yes
+        }
+    }
+}
+# 「……局势」结束时停止「资助移民」。宗主作用域。
+nesnd_ny_stop_funding = {
+    if = {
+        limit = { has_modifier = nesnd_ny_$REGION$_fund_settlers }
+        remove_modifier = nesnd_ny_$REGION$_fund_settlers
     }
 }

@@ -236,6 +236,8 @@ nesnd_ny_politics_task_open = {
         has_journal_entry = nesnd_ny_registration
         has_journal_entry = nesnd_ny_open_ports
         has_journal_entry = nesnd_ny_raise_autonomy
+        has_journal_entry = nesnd_ny_less_tribute
+        has_journal_entry = nesnd_ny_no_military_service
         has_journal_entry = nesnd_ny_overlord_learning
         has_journal_entry = nesnd_ny_officers_in_politics
         has_journal_entry = nesnd_ny_scholars_in_politics
@@ -255,6 +257,7 @@ nesnd_ny_economy_task_open = {
 nesnd_ny_culture_task_open = {
     OR = {
         has_journal_entry = nesnd_ny_spread_mandarin
+        has_journal_entry = nesnd_ny_recruit_settlers
         has_journal_entry = nesnd_ny_found_schools
         has_journal_entry = nesnd_ny_recognize_natives
         has_journal_entry = nesnd_ny_end_total_separation
@@ -308,9 +311,20 @@ nesnd_ny_can_take_open_ports = {
 # 7 提高自治地位
 nesnd_ny_can_take_raise_autonomy = {
     NOT = { has_variable = nesnd_ny_raise_autonomy_done }
-    # 模范殖民地靠「请求提高自治地位」，那枚按钮做好以前只发给独立路线。
-    var:nesnd_ny_route ?= 1
     can_increase_autonomy = yes
+}
+# 8 减免贡赋。吕宋由「吕宋驻屯经费」请求同样的待遇，不发；保护国不缴贡金。
+nesnd_ny_can_take_less_tribute = {
+    NOT = { has_variable = nesnd_ny_less_tribute_done }
+    nesnd_ny_luzon_member = no
+    nesnd_ny_can_ask_less_tribute = yes
+}
+# 9 免除军事服务。吕宋不发，理由同上。
+nesnd_ny_can_take_no_military_service = {
+    NOT = { has_variable = nesnd_ny_no_military_service_done }
+    nesnd_ny_luzon_member = no
+    NOT = { has_law_or_variant = law_type:law_peasant_levies }
+    nesnd_ny_can_ask_no_military_service = yes
 }
 # 10 引入宗主国学术
 nesnd_ny_can_take_overlord_learning = {
@@ -396,6 +410,12 @@ nesnd_ny_can_take_spread_mandarin = {
     any_scope_state = { is_incorporated = yes count >= 2 }
     NOT = { any_scope_state = { has_decree = decree_promote_national_values count >= 2 } }
 }
+# 21 招募更多屯垦者
+nesnd_ny_can_take_recruit_settlers = {
+    NOT = { has_variable = nesnd_ny_recruit_settlers_done }
+    var:nesnd_ny_route ?= 2
+    nesnd_ny_recruits_settlers = yes
+}
 # 22 兴办学校
 nesnd_ny_can_take_found_schools = {
     NOT = { has_variable = nesnd_ny_found_schools_done }
@@ -413,4 +433,126 @@ nesnd_ny_can_take_end_total_separation = {
     NOT = { has_variable = nesnd_ny_end_total_separation_done }
     var:nesnd_ny_route ?= 2
     nesnd_ny_would_drop_law = { LAW = law_total_separation }
+}
+
+# ==== 选定汉化文化 ====
+# 地区内以汉化目标为主流文化的附属国。国家作用域。
+nesnd_ny_sinicizing_home = {
+    nesnd_ny_$REGION$_member = yes
+    country_has_primary_culture = global_var:nesnd_ny_$REGION$_sinicizing
+}
+# 该文化还能选为汉化目标：没有「中华文化圈」，也不是当前目标。文化作用域。
+nesnd_ny_can_sinicize = {
+    NOT = { has_discrimination_trait = tradition_sinosphere }
+    NOT = { global_var:nesnd_ny_$REGION$_sinicizing ?= this }
+}
+# 地区内已有一种本土文化进入中华文化圈。不限作用域。
+nesnd_ny_luzon_any_sinicized = {
+    OR = {
+        cu:filipino = { has_discrimination_trait = tradition_sinosphere }
+        cu:tagalog = { has_discrimination_trait = tradition_sinosphere }
+        cu:ilocano = { has_discrimination_trait = tradition_sinosphere }
+        cu:visayan = { has_discrimination_trait = tradition_sinosphere }
+        cu:moro = { has_discrimination_trait = tradition_sinosphere }
+        cu:lumad = { has_discrimination_trait = tradition_sinosphere }
+    }
+}
+nesnd_ny_archipelago_any_sinicized = {
+    OR = {
+        cu:javan = { has_discrimination_trait = tradition_sinosphere }
+        cu:malay = { has_discrimination_trait = tradition_sinosphere }
+        cu:sumatran = { has_discrimination_trait = tradition_sinosphere }
+        cu:balinese = { has_discrimination_trait = tradition_sinosphere }
+        cu:batak = { has_discrimination_trait = tradition_sinosphere }
+        cu:dayak = { has_discrimination_trait = tradition_sinosphere }
+        cu:bornean = { has_discrimination_trait = tradition_sinosphere }
+        cu:moluccan = { has_discrimination_trait = tradition_sinosphere }
+    }
+}
+nesnd_ny_indochina_any_sinicized = {
+    OR = {
+        cu:burmese = { has_discrimination_trait = tradition_sinosphere }
+        cu:shan = { has_discrimination_trait = tradition_sinosphere }
+        cu:kachin = { has_discrimination_trait = tradition_sinosphere }
+        cu:karen = { has_discrimination_trait = tradition_sinosphere }
+        cu:mon = { has_discrimination_trait = tradition_sinosphere }
+        cu:thai = { has_discrimination_trait = tradition_sinosphere }
+        cu:lao = { has_discrimination_trait = tradition_sinosphere }
+        cu:khmer = { has_discrimination_trait = tradition_sinosphere }
+    }
+}
+
+# ==== 下达增产指令 ====
+# 地区内现在就能出产这种货：宗主在该地区的州或该地区附属国的州，有这种建筑或可以新建。宗主作用域。
+nesnd_ny_can_produce = {
+    OR = {
+        any_direct_subject = {
+            nesnd_ny_$REGION$_member = yes
+            any_scope_state = { OR = { has_building = $BUILDING$ can_construct_building = $BUILDING$ } }
+        }
+        any_scope_state = {
+            nesnd_ny_$REGION$_state = yes
+            OR = { has_building = $BUILDING$ can_construct_building = $BUILDING$ }
+        }
+    }
+}
+
+# ==== 属国的请求 ====
+# 宗主打开了本国所在地区的「默认拒绝附属国请求」。附属国作用域。
+nesnd_ny_refused_by_default = {
+    nesnd_ny_$REGION$_member = yes
+    overlord ?= {
+        has_variable = nesnd_ny_$REGION$_refuse_requests
+        has_journal_entry = nesnd_ny_$REGION$_affairs
+    }
+}
+# 宗主现在可以给本国减免贡赋、免除军事服务。附属国作用域。
+nesnd_ny_can_ask_less_tribute = {
+    NOT = { is_subject_type = subject_type_protectorate }
+    overlord ?= { can_create_diplomatic_pact = { target = root type = decrease_payments } }
+}
+nesnd_ny_can_ask_no_military_service = {
+    is_forced_to_join_plays = overlord
+    overlord ?= { can_create_diplomatic_pact = { target = root type = exempt_from_service } }
+}
+# 宗主现在可以答应送来的陈情。宗主作用域，只在事件 nesnd_nanyang.12 里用。
+nesnd_ny_can_grant_petition = {
+    scope:nesnd_ny_requester ?= { is_subject_of = root }
+    trigger_if = {
+        limit = { scope:nesnd_ny_request = 3 }
+        can_create_diplomatic_pact = { target = scope:nesnd_ny_requester type = decrease_payments }
+    }
+    trigger_else = { can_create_diplomatic_pact = { target = scope:nesnd_ny_requester type = exempt_from_service } }
+}
+
+# ==== 招徕移民 ====
+# 有「招徕移民」的国家：吕宋、南洋宣慰司、兰芳（成立别国后仍算）。国家作用域。
+nesnd_ny_recruits_settlers = {
+    OR = {
+        nesnd_ny_luzon_member = yes
+        c:DEI ?= this
+        was_formed_from = DEI
+        c:LAN ?= this
+        was_formed_from = LAN
+    }
+}
+# 宗主正在本国所在地区「资助移民」。附属国作用域。
+nesnd_ny_settlers_funded = {
+    OR = {
+        AND = {
+            nesnd_ny_luzon_member = yes
+            overlord ?= { has_modifier = nesnd_ny_luzon_fund_settlers }
+        }
+        AND = {
+            nesnd_ny_archipelago_member = yes
+            overlord ?= { has_modifier = nesnd_ny_archipelago_fund_settlers }
+        }
+    }
+}
+# 选好的下一批仍可迁：人还在宗主境内，目的州还归本国。root = 本国。
+nesnd_ny_settlers_plan_valid = {
+    exists = var:nesnd_ny_settler_pop
+    exists = var:nesnd_ny_settler_state
+    var:nesnd_ny_settler_pop ?= { state = { owner ?= { root = { is_subject_of = prev } } } }
+    var:nesnd_ny_settler_state ?= { owner ?= root }
 }
