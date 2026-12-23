@@ -299,3 +299,73 @@ nesnd_ny_stop_funding = {
         remove_modifier = nesnd_ny_$REGION$_fund_settlers
     }
 }
+
+# ==== 开局事件与阶段任务 ====
+# 本国没有整州占有的，取得宣称。国家作用域。
+nesnd_ny_claim_unowned = {
+    if = {
+        limit = { NOT = { owns_entire_state_region = $STATE$ } }
+        s:$STATE$ = { add_claim = root }
+    }
+}
+# 「宣称[州名]」：在第三阶段任务的日志上花 25 点扩张热情。只在按钮里用。
+nesnd_ny_claim_with_zeal = {
+    custom_tooltip = {
+        text = nesnd_ny_spend_zeal_tt
+        scope:journal_entry ?= { add_progress = { name = nesnd_ny_zeal_bar value = -25 } }
+        set_variable = { name = nesnd_ny_claim_cooldown months = 1 }
+    }
+    s:$STATE$ = { add_claim = root }
+}
+# 「成为模范殖民地」：主流文化里没有本土文化的，把已进入中华文化圈的那种（日志开启时境内人口最多的）加为主流。只在「……的去向」里用。
+nesnd_ny_adopt_sinicized_native = {
+    if = {
+        limit = {
+            exists = scope:nesnd_ny_largest_native
+            hidden_trigger = { NOT = { any_primary_culture = { nesnd_ny_$REGION$_native = yes } } }
+        }
+        add_primary_culture = scope:nesnd_ny_largest_native
+    }
+}
+# 走模范殖民地路线的附属国成立了新国家：主流文化去掉还没进入中华文化圈的本土文化，附属类型改为自治领。
+# 汉人各文化不在本土文化名单里，自然留下。一种都留不下时不去。去掉的写法照原版 common/diplomatic_actions/53_subjects_change_culture.txt。
+nesnd_ny_settle_model_nation = {
+    if = {
+        limit = { hidden_trigger = { any_primary_culture = { nesnd_ny_unsinicized_native = no } } }
+        every_primary_culture = {
+            limit = { nesnd_ny_unsinicized_native = yes }
+            prev = { remove_primary_culture = prev }
+        }
+    }
+    if = {
+        limit = { NOT = { is_subject_type = subject_type_dominion } }
+        change_subject_type = subject_type_dominion
+    }
+}
+
+# ==== 缅甸五国的军事政变 ====
+# 选定带头的本族将领；没有就新出一名。
+nesnd_ny_find_native_general = {
+    random_scope_character = {
+        limit = {
+            culture = cu:$CULTURE$
+            has_role_of_type = general
+            NOT = { has_role_of_type = ruler }
+        }
+        save_scope_as = nesnd_ny_native_general
+    }
+    if = {
+        limit = { NOT = { exists = scope:nesnd_ny_native_general } }
+        create_character = {
+            culture = cu:$CULTURE$
+            interest_group = ig_armed_forces
+            is_general = yes
+            save_scope_as = nesnd_ny_native_general
+        }
+    }
+}
+# 本族文化成为主流文化，该族一成人口成为效忠派。
+nesnd_ny_restore_native_culture = {
+    add_primary_culture = cu:$CULTURE$
+    add_loyalists = { culture = cu:$CULTURE$ value = large_radicals }
+}

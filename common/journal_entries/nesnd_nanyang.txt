@@ -2,7 +2,7 @@
 #   nesnd_ny_<地区>_affairs 「……局势」，该地区附属国的宗主持有
 #   nesnd_ny_<地区>_future  「……的去向」，该宗主在地区内的每个直属附属国各一份
 #   nesnd_ny_<地区>_directive 增产指令，宗主下达，宗主和该地区每个附属国各一份
-# 最后一节是附属国的普通任务，三个地区共用。
+# 再后面一节是附属国的普通任务，三个地区共用；最后一节是阶段任务。
 # 宗主的日志写在前面：附属国那份要等宗主登记（nesnd_ny_<地区>_holder）之后才能开出。
 
 # ======== 吕宋 ========
@@ -224,7 +224,10 @@ nesnd_ny_luzon_future = {
             custom_tooltip = { text = nesnd_ny_route_model_chosen_tt var:nesnd_ny_route ?= 2 }
             nesnd_ny_native_sinicized = { REGION = luzon }
         }
-        effect = { add_modifier = { name = nesnd_ny_model_colony } }
+        effect = {
+            add_modifier = { name = nesnd_ny_model_colony }
+            nesnd_ny_adopt_sinicized_native = { REGION = luzon }
+        }
     }
     # 仍是附属国，但宗主换了。
     outcome = {
@@ -528,7 +531,10 @@ nesnd_ny_archipelago_future = {
             custom_tooltip = { text = nesnd_ny_route_model_chosen_tt var:nesnd_ny_route ?= 2 }
             nesnd_ny_native_sinicized = { REGION = archipelago }
         }
-        effect = { add_modifier = { name = nesnd_ny_model_colony } }
+        effect = {
+            add_modifier = { name = nesnd_ny_model_colony }
+            nesnd_ny_adopt_sinicized_native = { REGION = archipelago }
+        }
     }
     # 仍是附属国，但宗主换了。
     outcome = {
@@ -772,6 +778,7 @@ nesnd_ny_indochina_future = {
     scripted_button = nesnd_ny_advance_culture
     scripted_button = nesnd_ny_request_equal
     scripted_button = nesnd_ny_indochina_request_autonomy
+    scripted_button = nesnd_ny_junta_coup
     scripted_progress_bar = nesnd_ny_indochina_tilt_bar
 
     # 平衡条在汉化一侧、民族独立一侧各一个修正，满格 100 时为全额。
@@ -814,7 +821,10 @@ nesnd_ny_indochina_future = {
             custom_tooltip = { text = nesnd_ny_route_model_chosen_tt var:nesnd_ny_route ?= 2 }
             nesnd_ny_native_sinicized = { REGION = indochina }
         }
-        effect = { add_modifier = { name = nesnd_ny_model_colony } }
+        effect = {
+            add_modifier = { name = nesnd_ny_model_colony }
+            nesnd_ny_adopt_sinicized_native = { REGION = indochina }
+        }
     }
     # 仍是附属国，但宗主换了。
     outcome = {
@@ -1719,5 +1729,460 @@ nesnd_ny_end_total_separation = {
         }
     }
     weight = 900
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# ======== 阶段任务 ========
+# 第二阶段：吕宋、南洋宣慰司各自整合本地区，婆罗洲八国争婆罗洲，缅甸五国争缅甸。第三阶段：「成立中南联邦」，最后「成立南洋联邦」。
+# 条件满足就出现，不抽，也不随「……的去向」结束。成立国家用原版的「成立国家」界面（common/country_formation）。
+# 成立国家之后日志仍在，由新的国家接着持有。
+
+# 二 吕宋群岛的统一
+nesnd_ny_unify_luzon = {
+    icon = "gfx/interface/icons/event_icons/event_map.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        nesnd_ny_luzon_member = yes
+        nesnd_ny_autonomy_raised = yes
+        NOT = { has_variable = nesnd_ny_unify_luzon_done }
+    }
+    possible = { is_country_alive = yes }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            # 条件在开出时可能已经满足，先让日志显示几天再结算。
+            hidden_trigger = { scope:journal_entry = { journal_entry_age >= 7 } }
+            owns_entire_state_region = STATE_LUZON
+            owns_entire_state_region = STATE_VISAYAS
+            owns_entire_state_region = STATE_MINDANAO
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_unify_luzon years = 20 is_decaying = yes }
+            set_variable = nesnd_ny_unify_luzon_done
+            add_journal_entry = { type = nesnd_ny_luzon_colonization }
+        }
+    }
+    weight = 950
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 二 吕宋拓殖运动：没有 possible，只由上一项加入
+nesnd_ny_luzon_colonization = {
+    icon = "gfx/interface/icons/invention_icons/colonization.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            # 条件在开出时可能已经满足，先让日志显示几天再结算。
+            hidden_trigger = { scope:journal_entry = { journal_entry_age >= 7 } }
+            calc_true_if = {
+                amount >= 3
+                owns_entire_state_region = STATE_CELEBES
+                owns_entire_state_region = STATE_WESTERN_NEW_GUINEA
+                owns_entire_state_region = STATE_EASTERN_NEW_GUINEA
+                owns_entire_state_region = STATE_WEST_MICRONESIA
+                owns_entire_state_region = STATE_EAST_MICRONESIA
+                owns_entire_state_region = STATE_SOLOMON_ISLANDS
+                owns_entire_state_region = STATE_BOUGAINVILLE
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_luzon_colonization years = 20 is_decaying = yes }
+            set_variable = nesnd_ny_luzon_colonization_done
+        }
+    }
+    weight = 950
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 二 南洋改土归流：九个附属国的主要领地所在的六个州。亚齐、锡亚克在亚齐和北苏门答腊，占碑在北苏门答腊，梭罗、日惹在中爪哇，
+# 巴厘在巽他群岛，蒂多雷在摩鹿加，雪兰莪、霹雳在马来亚；六州归齐，九国就都已并入
+nesnd_ny_gaitu_guiliu = {
+    icon = "gfx/interface/icons/invention_icons/bureaucracy.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        nesnd_ny_commission = yes
+        nesnd_ny_autonomy_raised = yes
+        NOT = { has_variable = nesnd_ny_gaitu_guiliu_done }
+    }
+    possible = { is_country_alive = yes }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            # 条件在开出时可能已经满足，先让日志显示几天再结算。
+            hidden_trigger = { scope:journal_entry = { journal_entry_age >= 7 } }
+            owns_entire_state_region = STATE_ACEH
+            owns_entire_state_region = STATE_NORTH_SUMATRA
+            owns_entire_state_region = STATE_CENTRAL_JAVA
+            owns_entire_state_region = STATE_SUNDA_ISLANDS
+            owns_entire_state_region = STATE_MOLUCCAS
+            owns_entire_state_region = STATE_MALAYA
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_gaitu_guiliu years = 20 is_decaying = yes }
+            set_variable = nesnd_ny_gaitu_guiliu_done
+        }
+    }
+    weight = 950
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 二 婆罗洲远征
+nesnd_ny_borneo_expedition = {
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        nesnd_ny_commission = yes
+        nesnd_ny_autonomy_raised = yes
+        NOT = { has_variable = nesnd_ny_borneo_expedition_done }
+    }
+    possible = { is_country_alive = yes }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            # 条件在开出时可能已经满足，先让日志显示几天再结算。
+            hidden_trigger = { scope:journal_entry = { journal_entry_age >= 7 } }
+            country_or_subject_owns_entire_state_region = STATE_WEST_BORNEO
+            country_or_subject_owns_entire_state_region = STATE_EAST_BORNEO
+            country_or_subject_owns_entire_state_region = STATE_NORTH_BORNEO
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_borneo_expedition years = 20 is_decaying = yes }
+            set_variable = nesnd_ny_borneo_expedition_done
+        }
+    }
+    weight = 950
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 二 成立印度尼西亚
+nesnd_ny_form_indonesia = {
+    icon = "gfx/interface/icons/invention_icons/nationalism.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        c:DEI ?= this
+        nesnd_ny_autonomy_raised = yes
+        has_technology_researched = nationalism
+        # 引擎只让与印度尼西亚有共同主流文化的国家成立它。
+        any_primary_culture = { nesnd_ny_archipelago_native = yes }
+        NOT = { exists = c:IDN }
+    }
+    possible = { is_country_alive = yes }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            # 条件在开出时可能已经满足，先让日志显示几天再结算。
+            hidden_trigger = { scope:journal_entry = { journal_entry_age >= 7 } }
+            nesnd_ny_has_formed = { TAG = IDN }
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_form_indonesia years = 20 is_decaying = yes }
+        }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_ny_formed_by_other = { TAG = IDN } }
+        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+    }
+    # 越过这一步，直接成立了等级更高的国家。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_ny_skipped = { TAG = IDN } }
+    }
+    weight = 950
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 二 婆罗洲的主导权
+nesnd_ny_borneo_leadership = {
+    icon = "gfx/interface/icons/event_icons/event_raiding.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        OR = {
+            c:BRU ?= this
+            c:BLG ?= this
+            c:BNJ ?= this
+            c:KTI ?= this
+            c:PON ?= this
+            c:SMB ?= this
+            c:STG ?= this
+            c:LAN ?= this
+        }
+        NOT = { exists = c:KLT }
+    }
+    possible = { is_country_alive = yes }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            # 条件在开出时可能已经满足，先让日志显示几天再结算。
+            hidden_trigger = { scope:journal_entry = { journal_entry_age >= 7 } }
+            nesnd_ny_has_formed = { TAG = KLT }
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_borneo_leadership years = 20 is_decaying = yes }
+        }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_ny_formed_by_other = { TAG = KLT } }
+        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+    }
+    # 越过这一步，直接成立了等级更高的国家。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_ny_skipped = { TAG = KLT } }
+    }
+    weight = 950
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 二 自治领的主导权
+nesnd_ny_junta_leadership = {
+    icon = "gfx/interface/icons/event_icons/event_raiding.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        OR = {
+            c:KHN ?= this
+            c:SHS ?= this
+            c:TGU ?= this
+            c:PGU ?= this
+            c:ARK ?= this
+        }
+        NOT = { exists = c:BUR }
+    }
+    possible = { is_country_alive = yes }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            # 条件在开出时可能已经满足，先让日志显示几天再结算。
+            hidden_trigger = { scope:journal_entry = { journal_entry_age >= 7 } }
+            nesnd_ny_has_formed = { TAG = BUR }
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_junta_leadership years = 20 is_decaying = yes }
+            # 没有政变、也没有选过路线的汉人军政府，统一后默认走模范殖民地路线。
+            if = {
+                limit = {
+                    is_subject = yes
+                    country_has_primary_culture = cu:ce_xinan
+                    NOT = { has_variable = nesnd_ny_route }
+                }
+                custom_tooltip = {
+                    text = nesnd_ny_route_model_tt
+                    set_variable = { name = nesnd_ny_route value = 2 }
+                }
+                nesnd_ny_settle_model_nation = yes
+            }
+        }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_ny_formed_by_other = { TAG = BUR } }
+        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+    }
+    # 越过这一步，直接成立了等级更高的国家。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_ny_skipped = { TAG = BUR } }
+    }
+    weight = 950
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 三 成立中南联邦：缅甸在「自治领的主导权」完成之后，暹罗、大南在提高自治地位或独立之后
+nesnd_ny_form_zhongnan = {
+    icon = "gfx/interface/icons/invention_icons/multilateral_alliances.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        OR = {
+            AND = {
+                OR = { c:SIA ?= this c:DAI ?= this }
+                nesnd_ny_autonomy_raised = yes
+            }
+            AND = {
+                c:BUR ?= this
+                NOT = { has_journal_entry = nesnd_ny_junta_leadership }
+            }
+        }
+        NOT = { exists = c:ICF }
+    }
+    possible = { is_country_alive = yes }
+    scripted_button = nesnd_ny_claim_kachin
+    scripted_button = nesnd_ny_claim_shan_states
+    scripted_button = nesnd_ny_claim_mandalay
+    scripted_button = nesnd_ny_claim_pegu
+    scripted_button = nesnd_ny_claim_arakan
+    scripted_button = nesnd_ny_claim_bangkok
+    scripted_button = nesnd_ny_claim_chiang_mai
+    scripted_button = nesnd_ny_claim_nakhon_ratchasima
+    scripted_button = nesnd_ny_claim_laos
+    scripted_button = nesnd_ny_claim_cambodia
+    scripted_button = nesnd_ny_claim_annam
+    scripted_button = nesnd_ny_claim_mekong
+    scripted_button = nesnd_ny_claim_south_central_vietnam
+    scripted_progress_bar = nesnd_ny_zeal_bar
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            # 条件在开出时可能已经满足，先让日志显示几天再结算。
+            hidden_trigger = { scope:journal_entry = { journal_entry_age >= 7 } }
+            nesnd_ny_has_formed = { TAG = ICF }
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_form_zhongnan years = 20 is_decaying = yes }
+        }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_ny_formed_by_other = { TAG = ICF } }
+        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+    }
+    # 越过这一步，直接成立了等级更高的国家。
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_ny_skipped = { TAG = ICF } }
+    }
+    weight = 950
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+# 三 成立南洋联邦：做完本地区最后一项阶段任务的国家
+nesnd_ny_form_nanyang = {
+    icon = "gfx/interface/icons/event_icons/waving_flag.dds"
+    group = je_group_nesnd_nanyang
+    can_revolution_inherit = yes
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        OR = {
+            AND = {
+                nesnd_ny_luzon_member = yes
+                has_variable = nesnd_ny_luzon_colonization_done
+            }
+            AND = {
+                c:IDN ?= this
+                NOT = { has_journal_entry = nesnd_ny_form_indonesia }
+            }
+            AND = {
+                c:KLT ?= this
+                NOT = { has_journal_entry = nesnd_ny_borneo_leadership }
+            }
+            AND = {
+                c:ICF ?= this
+                NOT = { has_journal_entry = nesnd_ny_form_zhongnan }
+            }
+        }
+        NOT = { exists = c:NYF }
+    }
+    possible = { is_country_alive = yes }
+    scripted_button = nesnd_ny_claim_luzon
+    scripted_button = nesnd_ny_claim_visayas
+    scripted_button = nesnd_ny_claim_mindanao
+    scripted_button = nesnd_ny_claim_aceh
+    scripted_button = nesnd_ny_claim_north_sumatra
+    scripted_button = nesnd_ny_claim_south_sumatra
+    scripted_button = nesnd_ny_claim_west_java
+    scripted_button = nesnd_ny_claim_central_java
+    scripted_button = nesnd_ny_claim_east_java
+    scripted_button = nesnd_ny_claim_west_borneo
+    scripted_button = nesnd_ny_claim_east_borneo
+    scripted_button = nesnd_ny_claim_north_borneo
+    scripted_button = nesnd_ny_claim_malaya
+    scripted_button = nesnd_ny_claim_moluccas
+    scripted_button = nesnd_ny_claim_celebes
+    scripted_button = nesnd_ny_claim_sunda_islands
+    scripted_button = nesnd_ny_claim_western_new_guinea
+    scripted_button = nesnd_ny_claim_kachin
+    scripted_button = nesnd_ny_claim_shan_states
+    scripted_button = nesnd_ny_claim_mandalay
+    scripted_button = nesnd_ny_claim_pegu
+    scripted_button = nesnd_ny_claim_arakan
+    scripted_button = nesnd_ny_claim_bangkok
+    scripted_button = nesnd_ny_claim_chiang_mai
+    scripted_button = nesnd_ny_claim_nakhon_ratchasima
+    scripted_button = nesnd_ny_claim_laos
+    scripted_button = nesnd_ny_claim_cambodia
+    scripted_button = nesnd_ny_claim_annam
+    scripted_button = nesnd_ny_claim_mekong
+    scripted_button = nesnd_ny_claim_south_central_vietnam
+    scripted_progress_bar = nesnd_ny_zeal_bar
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            # 条件在开出时可能已经满足，先让日志显示几天再结算。
+            hidden_trigger = { scope:journal_entry = { journal_entry_age >= 7 } }
+            nesnd_ny_has_formed = { TAG = NYF }
+        }
+        effect = {
+            add_modifier = { name = nesnd_ny_form_nanyang }
+        }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_ny_formed_by_other = { TAG = NYF } }
+        effect = { custom_tooltip = nesnd_journal_closures_no_effect_tt }
+    }
+    weight = 950
     should_be_pinned_by_default_uninvolved_or_context = yes
 }

@@ -93,11 +93,14 @@ nesnd_small_civil_war_won = {
 on_country_formed = { on_actions = { nesnd_nanyang_formed_cultures } }
 nesnd_nanyang_formed_cultures = {
     effect = {
-        # 独立的缅甸只用本族文化；仍是附属国的保留西南汉人
+        # 独立的、或由政变后的军政府成立的缅甸只用本族文化；其余仍是附属国的保留西南汉人
         if = {
             limit = {
                 c:BUR ?= this
-                is_subject = no
+                OR = {
+                    is_subject = no
+                    has_variable = nesnd_ny_junta_overthrown
+                }
                 country_has_primary_culture = cu:ce_xinan
             }
             remove_primary_culture = cu:ce_xinan
@@ -110,6 +113,21 @@ nesnd_nanyang_formed_cultures = {
                 country_has_primary_culture = cu:hakka
             }
             remove_primary_culture = cu:hakka
+        }
+        # 走模范殖民地路线、仍是附属国的。「自治领的主导权」完成时才自动选路线的，在那份日志里做同样的处理。
+        if = {
+            limit = {
+                OR = {
+                    c:BUR ?= this
+                    c:KLT ?= this
+                    c:IDN ?= this
+                    c:ICF ?= this
+                    c:NYF ?= this
+                }
+                is_subject = yes
+                var:nesnd_ny_route ?= 2
+            }
+            nesnd_ny_settle_model_nation = yes
         }
     }
 }
@@ -142,7 +160,7 @@ nesnd_nanyang_released_cultures = {
 # 南洋宣慰司独立后选政体。原版 on_become_independent（common/on_actions/00_code_on_actions.txt）把 DEI 排除在外，
 # 留给 dei_breakup.1 去触发；该事件已停用，在这里照原版对其他国家的写法补上。
 # 只认 c:DEI：由它变来的国家不在原版的排除名单里，原版自己会触发，再写就会弹两次。
-on_become_independent = { on_actions = { nesnd_nanyang_dei_independent } }
+on_become_independent = { on_actions = { nesnd_nanyang_dei_independent nesnd_nanyang_phi_independent } }
 nesnd_nanyang_dei_independent = {
     trigger = {
         c:DEI ?= this
@@ -151,4 +169,14 @@ nesnd_nanyang_dei_independent = {
     effect = {
         trigger_event = { id = independence.2 days = 1 popup = yes }
     }
+}
+# 吕宋独立时，原版 on_become_independent 把菲律宾梅斯蒂索（filipino_mestizo）加为主流文化；本 MOD 的吕宋不加，次日去掉。
+# 追加的入口与原版 effect 不分先后，所以延后一天。只动主流文化，不动人口。
+nesnd_nanyang_phi_independent = {
+    trigger = { c:PHI ?= this }
+    effect = { trigger_event = { on_action = nesnd_nanyang_phi_drop_mestizo days = 1 } }
+}
+nesnd_nanyang_phi_drop_mestizo = {
+    trigger = { country_has_primary_culture = cu:filipino_mestizo }
+    effect = { remove_primary_culture = cu:filipino_mestizo }
 }
