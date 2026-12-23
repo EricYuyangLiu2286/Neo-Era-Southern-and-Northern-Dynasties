@@ -7,3 +7,76 @@ REPLACE:violate_sovereignty_war_check_rule = {
     }
     trigger_else = { violate_sovereignty_war_check = yes }
 }
+
+# ==== 世界宣慰司 ====
+# 原版 common/scripted_rules/00_scripted_rules.txt 同名规则的单条覆盖：只在末尾加一段，其余照抄。所有外交博弈发起时都查这条规则。
+REPLACE:can_start_diplomatic_plays_against = {
+	# Not allowed to attack subjects of play participants
+	# Exception: a direct subject is always allowed to backstab their overlord (subject-targeting and occupation checks are handled in C++)
+	trigger_if = {
+		limit = { NOT = { is_direct_subject_of = scope:target_country } }
+		NOT = {
+			scope:target_country.top_overlord ?= {
+				is_diplomatic_play_participant_with = root
+			}
+		}
+	}
+	# Might be disallowed by power bloc
+	NOT = {
+		custom_tooltip = {
+			text = "power_bloc_disallow_war_bool"
+			is_in_same_power_bloc = scope:target_country
+			power_bloc ?= {
+				modifier:power_bloc_disallow_war_bool = yes
+			}
+			# Conflicts between Overlord and (their own) Subject are always permitted despite Power Bloc special conditions
+			NOR = {
+				is_direct_subject_of = scope:target_country
+				scope:target_country = {
+					is_direct_subject_of = root
+				}
+			}
+		}
+	}
+	NOT = {
+		# Disallow plays targeting your indirect subjects
+		scope:target_country = {
+			is_indirect_subject_of = root
+		}
+	}
+
+	OR = {
+		has_strategic_region_interest_tier = {
+			strategic_region = scope:region
+			value >= interest_tier_effect_can_start_diplomatic_plays_min_tier
+		}
+		is_direct_subject_of = scope:target_country
+		scope:target_country = { is_direct_subject_of = root }
+	}
+
+	NOR = {
+		has_journal_entry = je_the_first_carlist_war
+		scope:target_country = {
+			has_journal_entry = je_the_first_carlist_war
+		}
+	}
+	# 本 MOD 加的一段：同一个宗主之下的大东洲宣慰司之间不能发起外交博弈
+	trigger_if = {
+		limit = {
+			is_subject = yes
+			nesnd_wc_dongzhou_commission = yes
+			OR = {
+				scope:target_country = {
+					nesnd_wc_dongzhou_sibling_of = { COUNTRY = root }
+				}
+				scope:stakeholder ?= {
+					nesnd_wc_dongzhou_sibling_of = { COUNTRY = root }
+				}
+			}
+		}
+		custom_tooltip = {
+			text = nesnd_wc_dongzhou_no_play_tt
+			always = no
+		}
+	}
+}

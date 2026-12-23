@@ -2199,3 +2199,160 @@ nesnd_yuanshan_transfer_states = {
         }
     }
 }
+
+# ==== 世界宣慰司 ====
+# 日志完成的奖励，国家作用域：国家与它领导的国家集团各得一个同名修正。分两个修正照原版 ip4_lusosphere_events.txt 的 modifier_portugal_fifth_empire 与 _pb。
+nesnd_wc_reward = {
+	add_modifier = {
+		name = nesnd_wc_$ID$_reward
+		years = 15
+	}
+	if = {
+		limit = { is_power_bloc_leader = yes }
+		power_bloc ?= {
+			add_modifier = {
+				name = nesnd_wc_$ID$_reward_pb
+				years = 15
+			}
+		}
+	}
+}
+
+# 设立宣慰司第一步，国家作用域：以范围内本国人口最多的州建国，只交这一个州，并立为附属国。步骤照本文件的 nesnd_establish_yuanshan_commission。
+nesnd_wc_create = {
+	set_variable = {
+		name = nesnd_wc_$ID$_cooldown
+		months = 12
+	}
+	ordered_scope_state = {
+		limit = { is_in_geographic_region = geographic_region_nesnd_wc_$ID$ }
+		order_by = state_population
+		position = 0
+		save_scope_as = nesnd_wc_seat
+	}
+	if = {
+		limit = { exists = scope:nesnd_wc_seat }
+		create_country = {
+			tag = $TAG$
+			origin = root
+			state = scope:nesnd_wc_seat
+			on_created = {
+				set_country_type = colonial
+				nesnd_commission_inherit_technology = yes
+				copy_laws = root
+				activate_law = law_type:law_presidential_republic
+				activate_law = law_type:law_autocracy
+				set_social_hierarchy = default_social_hierarchy
+				add_modifier = {
+					name = colonial_administration
+					months = 360
+				}
+			}
+		}
+	}
+	if = {
+		limit = { exists = c:$TAG$ }
+		create_diplomatic_pact = {
+			country = c:$TAG$
+			type = $PACT$
+		}
+		# 宗属没有建成时交还首府，照远山宣慰司。
+		if = {
+			limit = {
+				NOT = {
+					c:$TAG$ = { is_subject_of = root }
+				}
+			}
+			c:$TAG$ = {
+				every_scope_state = { set_state_owner = root }
+			}
+		}
+	}
+}
+
+# 设立宣慰司第二步，国家作用域：宣称范围内其余地区，并转化首府的人口。
+nesnd_wc_settle = {
+	if = {
+		limit = {
+			c:$TAG$ ?= { is_subject_of = root }
+		}
+		every_state_region = {
+			limit = {
+				is_in_geographic_region = geographic_region_nesnd_wc_$ID$
+				NOT = {
+					any_scope_state = { owner = c:$TAG$ }
+				}
+			}
+			add_claim = c:$TAG$
+		}
+		c:$TAG$ = {
+			every_scope_state = {
+				nesnd_wc_convert_pops = { TAG = $TAG$ NEW = $NEW$ LOCAL = $LOCAL$ CONVERT_RELIGION = $CONVERT_RELIGION$ }
+			}
+		}
+	}
+}
+
+# 移交直辖地区，国家作用域：先转化人口再移交，因为移交时同一地区的州可能合并。移交照本文件的 nesnd_yuanshan_transfer_states。
+nesnd_wc_transfer = {
+	if = {
+		limit = { exists = c:$TAG$ }
+		every_scope_state = {
+			limit = { is_in_geographic_region = geographic_region_nesnd_wc_$ID$ }
+			nesnd_wc_convert_pops = { TAG = $TAG$ NEW = $NEW$ LOCAL = $LOCAL$ CONVERT_RELIGION = $CONVERT_RELIGION$ }
+			set_state_owner = c:$TAG$
+		}
+	}
+}
+
+# 州作用域：不属于宣慰司主流文化的人口，先（设定国教的）改宗，再一半改为 $NEW$，其余改为 $LOCAL$。分几遍遍历照 nesnd_qe1.txt 的改宗写法。
+nesnd_wc_convert_pops = {
+	if = {
+		limit = { always = $CONVERT_RELIGION$ }
+		every_scope_pop = {
+			limit = {
+				NOT = {
+					culture = { is_primary_culture_of = c:$TAG$ }
+				}
+			}
+			change_pop_religion = {
+				target = c:$TAG$.religion
+				value = 1
+			}
+		}
+	}
+	every_scope_pop = {
+		limit = {
+			NOT = {
+				culture = { is_primary_culture_of = c:$TAG$ }
+			}
+		}
+		change_pop_culture = {
+			target = cu:$NEW$
+			value = 0.5
+		}
+	}
+	every_scope_pop = {
+		limit = {
+			NOT = {
+				culture = { is_primary_culture_of = c:$TAG$ }
+			}
+		}
+		change_pop_culture = {
+			target = cu:$LOCAL$
+			value = 1
+		}
+	}
+}
+
+# 大日志完成的奖励，国家作用域：记下完成标记（新原则的 possible 读它），本国领导的国家集团得 1 点授权。
+nesnd_wc_continent_reward = {
+	custom_tooltip = {
+		text = nesnd_wc_continent_$ID$_reward_tt
+		set_variable = nesnd_wc_continent_$ID$_done
+	}
+	if = {
+		limit = { is_power_bloc_leader = yes }
+		power_bloc ?= { add_power_bloc_mandate = 1 }
+	}
+}
