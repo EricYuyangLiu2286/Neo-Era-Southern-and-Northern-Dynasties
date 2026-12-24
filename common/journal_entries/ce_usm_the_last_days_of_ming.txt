@@ -606,3 +606,144 @@ ce_usm_cw_japanese_interest = { #
     possible = { c:JAP ?= this custom_tooltip = { text = nesnd_ui_not_japan_civilwar_interest_resolved_tt NOT = { has_variable = nesnd_japan_civilwar_interest_resolved } } }
 
 }
+
+nesnd_usm_western_provinces = {
+    icon = "gfx/interface/icons/event_icons/nesnd_south_boundary.dds"
+    group = je_group_nesnd_society_people
+    activation_description = { always = yes }
+    can_revolution_inherit = no
+    is_shown_when_inactive = { nesnd_usm_western_eligible = yes }
+    possible = { nesnd_usm_western_eligible = yes }
+    immediate = { set_variable = nesnd_usm_western_opened }
+    outcome = {
+    	header = je_standard_completion_header
+    	effect_header = je_standard_on_completion_header
+    	color = "gold_positive"
+    	conclusion_desc = je_standard_completion_conclusion_desc
+    	trigger = { nesnd_usm_western_integrated = yes }
+    	effect = {
+            custom_tooltip = nesnd_usm_mandate_west_tt
+    	    hidden_effect = {
+                if = { limit = { nesnd_usm_western_country = yes NOT = { has_variable = nesnd_usm_western_finished } nesnd_usm_western_integrated = yes }
+        	        set_variable = nesnd_usm_western_finished
+        	        set_variable = nesnd_usm_western_succeeded
+        	        if = {
+        	            limit = { nesnd_usm_agenda_any = yes }
+        	            je:nesnd_c2_usm_agenda ?= {
+        	                nesnd_usm_mandate_initialize = yes
+        	                nesnd_usm_mandate_credit_west = yes
+        	            }
+        	            je:nesnd_c2_usm_agenda_zheng ?= {
+        	                nesnd_usm_mandate_initialize = yes
+        	                nesnd_usm_mandate_credit_west = yes
+        	            }
+        	            je:nesnd_c2_usm_agenda_ming ?= {
+        	                nesnd_usm_mandate_initialize = yes
+        	                nesnd_usm_mandate_credit_west = yes
+        	            }
+        	        }
+        	    }
+            }
+    	}
+    }
+    timeout = 5475
+    outcome = {
+    	header = je_standard_failure_header
+    	effect_header = je_standard_on_failure_header
+    	color = "blue_negative"
+    	flags = { timeout }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	effect = { custom_tooltip = nesnd_usm_western_failure_tt hidden_effect = { nesnd_usm_western_fail = yes } }
+    }
+    # One invalid outcome (the engine accepts only one).
+    # The south is no longer settled, or one of the three regions left Wu's hands: close without finishing, so the journal can open again.
+    # No longer the western country, or already finished: close for good.
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = {
+    	    OR = {
+    	        NOT = { nesnd_usm_western_country = yes }
+    	        custom_tooltip = { text = nesnd_ui_usm_western_finished_tt has_variable = nesnd_usm_western_finished }
+    	        NOT = { nesnd_south_postwar_open = yes }
+    	        NOT = { nesnd_usm_western_held = { R = STATE_SICHUAN } }
+    	        NOT = { nesnd_usm_western_held = { R = STATE_XIANGYANG } }
+    	        NOT = { nesnd_usm_western_held = { R = STATE_GUILIN } }
+    	    }
+    	}
+    	effect = {
+    	    if = {
+    	        limit = { NOT = { nesnd_usm_western_country = yes } }
+    	        set_variable = nesnd_usm_western_finished
+    	    }
+    	}
+    }
+    modifiers_while_active = { nesnd_usm_ming_resistance }
+    on_monthly_pulse = { effect = { nesnd_usm_western_monthly_living_standard = yes } }
+    status_desc = { desc = nesnd_usm_western_provinces_status }
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    weight = 1000
+}
+
+nesnd_south_holdout_campaign = {
+    icon = "gfx/interface/icons/event_icons/nesnd_south_drum.dds"
+    group = je_group_nesnd_north_south
+    activation_description = { always = yes } can_revolution_inherit = no
+    is_shown_when_inactive = {
+        c:USM ?= this
+        has_global_variable = usm_civilwar_occured
+        NOR = { has_global_variable = nesnd_south_settled has_variable = usm_rebel_winner_of_the_civil_war }
+        OR = {
+            AND = { has_variable = nesnd_ming_waiting_flight nesnd_ming_can_retry_flight = yes }
+            AND = { has_variable = nesnd_south_deadlock_started nesnd_south_deadlock_context = yes }
+        }
+    }
+    possible = {
+        c:USM ?= this
+        custom_tooltip = { text = nesnd_ui_usm_civilwar_occured_tt has_global_variable = usm_civilwar_occured }
+        NOR = { custom_tooltip = { text = nesnd_ui_south_settled_tt has_global_variable = nesnd_south_settled } custom_tooltip = { text = nesnd_ui_usm_rebel_winner_of_the_civil_war_tt has_variable = usm_rebel_winner_of_the_civil_war } }
+        OR = {
+            AND = { nesnd_south_wu_survives = yes nesnd_south_unresolved_holdouts = yes }
+            AND = { custom_tooltip = { text = nesnd_ui_ming_waiting_flight_tt has_variable = nesnd_ming_waiting_flight } nesnd_ming_can_retry_flight = yes }
+            AND = { custom_tooltip = { text = nesnd_ui_south_deadlock_started_tt has_variable = nesnd_south_deadlock_started } nesnd_south_deadlock_context = yes }
+        }
+    }
+    scripted_button = nesnd_ming_seek_refuge
+    scripted_button = nesnd_south_inconclusive_order
+    outcome = {
+    	header = je_standard_completion_header
+    	effect_header = je_standard_on_completion_header
+    	color = "gold_positive"
+    	conclusion_desc = je_standard_completion_conclusion_desc
+    	trigger = { custom_tooltip = { text = nesnd_south_holdouts_settled_tt has_global_variable = nesnd_south_settled nesnd_south_wu_survives = yes } }
+    }
+    outcome = {
+    	flags = { hidden invalid_outcome }
+    	conclusion_desc = je_standard_failure_conclusion_desc
+    	trigger = {
+            OR = {
+                custom_tooltip = { text = nesnd_ui_usm_rebel_winner_of_the_civil_war_tt has_variable = usm_rebel_winner_of_the_civil_war }
+                NOR = {
+                    nesnd_south_wu_survives = yes
+                    AND = { custom_tooltip = { text = nesnd_ui_ming_waiting_flight_tt has_variable = nesnd_ming_waiting_flight } nesnd_ming_can_retry_flight = yes }
+                    AND = { custom_tooltip = { text = nesnd_ui_south_deadlock_started_tt has_variable = nesnd_south_deadlock_started } nesnd_south_deadlock_context = yes }
+                }
+            }
+        }
+    }
+    on_weekly_pulse = { effect = { nesnd_check_war_collapses = yes } }
+    status_desc = {
+        triggered_desc = { trigger = { always = yes } desc = nesnd_rebel_table }
+        first_valid = {
+            triggered_desc = { trigger = { has_variable = nesnd_ming_waiting_flight nesnd_ming_can_retry_flight = yes } desc = nesnd_south_holdout_refuge_status }
+            triggered_desc = { trigger = { OR = { any_diplomatic_play = { nesnd_south_mainland_play = yes } nesnd_any_campaign_country = { CONDITION = nesnd_holdout_active_defender } } } desc = nesnd_south_holdout_front_status }
+            triggered_desc = { trigger = { nesnd_any_campaign_country = { CONDITION = nesnd_holdout_awaiting_petition } } desc = nesnd_south_holdout_petition_status }
+            triggered_desc = { trigger = { nesnd_any_campaign_country = { CONDITION = nesnd_holdout_on_truce } } desc = nesnd_south_holdout_truce_status }
+            triggered_desc = { trigger = { NOT = { nesnd_south_free_but_japan = yes } } desc = nesnd_south_holdout_wu_busy_status }
+            triggered_desc = { trigger = { nesnd_any_campaign_country = { CONDITION = nesnd_holdout_resistance_waiting } } desc = nesnd_south_holdout_resistance_status }
+            triggered_desc = { trigger = { nesnd_south_unresolved_holdouts = yes } desc = nesnd_south_holdout_decision_status }
+            desc = nesnd_south_holdout_campaign_status
+        }
+    }
+    should_be_pinned_by_default_uninvolved_or_context = yes weight = 950
+}
