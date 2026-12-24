@@ -1172,6 +1172,27 @@ nesnd_per_west_launch = {
 nesnd_per_tension_init = {
     if = { limit = { NOT = { has_variable = nesnd_per_tension } } set_variable = { name = nesnd_per_tension value = 20 } }
     if = { limit = { NOT = { has_variable = nesnd_per_tension_months } } set_variable = { name = nesnd_per_tension_months value = 0 } }
+    nesnd_per_tension_measure_states = yes
+}
+# 「波斯之忧」月结：扫一遍伊朗诸州，同时累加州数、动荡、效忠派，存成两个平均数给进度条读（作者 2026-12-24）。
+# 动荡、效忠派不到 10% 的州只计州数。故土会随脚本增减，所以按本国各州判定，不写死州地区名单。
+nesnd_per_tension_measure_states = {
+    set_local_variable = { name = nesnd_per_iran_states value = 0 }
+    set_local_variable = { name = nesnd_per_iran_turmoil_sum value = 0 }
+    set_local_variable = { name = nesnd_per_iran_loyalists_sum value = 0 }
+    every_scope_state = {
+        limit = { nesnd_per_iranian_state = yes }
+        change_local_variable = { name = nesnd_per_iran_states add = 1 }
+        if = { limit = { turmoil >= 0.1 } change_local_variable = { name = nesnd_per_iran_turmoil_sum add = this.turmoil } }
+        if = { limit = { loyalists >= 0.1 } change_local_variable = { name = nesnd_per_iran_loyalists_sum add = this.loyalists } }
+    }
+    if = {
+        limit = { local_var:nesnd_per_iran_states > 0 }
+        change_local_variable = { name = nesnd_per_iran_turmoil_sum divide = local_var:nesnd_per_iran_states }
+        change_local_variable = { name = nesnd_per_iran_loyalists_sum divide = local_var:nesnd_per_iran_states }
+    }
+    set_variable = { name = nesnd_per_iran_turmoil value = local_var:nesnd_per_iran_turmoil_sum }
+    set_variable = { name = nesnd_per_iran_loyalists value = local_var:nesnd_per_iran_loyalists_sum }
 }
 # 唐人统治的开局设置：唐人等级制与唐律成文。
 nesnd_per_tang_setup = {
@@ -1226,4 +1247,6 @@ nesnd_per_tension_clear = {
     remove_variable = nesnd_per_tension_once_settle
     remove_variable = nesnd_per_tension_once_purge
     remove_variable = nesnd_per_tension_once_claim
+    remove_variable = nesnd_per_iran_turmoil
+    remove_variable = nesnd_per_iran_loyalists
 }

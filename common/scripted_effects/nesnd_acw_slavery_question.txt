@@ -15,7 +15,50 @@ nesnd_acw_cleanup = {
     remove_variable = nesnd_acw_crisis_side
     remove_variable = nesnd_acw_push_wait
     remove_variable = nesnd_acw_compromise_uses
+    remove_variable = nesnd_acw_senate_gap
+    remove_variable = nesnd_acw_south_turmoil
+    remove_variable = nesnd_acw_south_loyalists
     clear_variable_list = nesnd_acw_start_regions
+}
+
+# COUNTRY scope (USA)。危机条要的州数一遍数完：参议院差额（蓄奴州 +1、自由州 −1，只算已并入的州），
+# 南方各州的平均动荡、平均效忠派（不到 10% 的州只计州数）。日志开始时和每月各跑一次（作者 2026-12-24）。
+# 南方州在废奴前是蓄奴州，会增减，所以不能写死州地区名单。
+nesnd_acw_measure_states = {
+    set_local_variable = { name = nesnd_acw_gap value = 0 }
+    set_local_variable = { name = nesnd_acw_south_states value = 0 }
+    set_local_variable = { name = nesnd_acw_turmoil_sum value = 0 }
+    set_local_variable = { name = nesnd_acw_loyalists_sum value = 0 }
+    every_scope_state = {
+        if = {
+            limit = { is_incorporated = yes }
+            if = {
+                limit = { is_slave_state = yes }
+                change_local_variable = { name = nesnd_acw_gap add = 1 }
+            }
+            else = { change_local_variable = { name = nesnd_acw_gap subtract = 1 } }
+        }
+        if = {
+            limit = { nesnd_acw_southern_state = yes }
+            change_local_variable = { name = nesnd_acw_south_states add = 1 }
+            if = {
+                limit = { turmoil >= 0.10 }
+                change_local_variable = { name = nesnd_acw_turmoil_sum add = this.turmoil }
+            }
+            if = {
+                limit = { loyalists >= 0.10 }
+                change_local_variable = { name = nesnd_acw_loyalists_sum add = this.loyalists }
+            }
+        }
+    }
+    if = {
+        limit = { local_var:nesnd_acw_south_states > 0 }
+        change_local_variable = { name = nesnd_acw_turmoil_sum divide = local_var:nesnd_acw_south_states }
+        change_local_variable = { name = nesnd_acw_loyalists_sum divide = local_var:nesnd_acw_south_states }
+    }
+    set_variable = { name = nesnd_acw_senate_gap value = local_var:nesnd_acw_gap }
+    set_variable = { name = nesnd_acw_south_turmoil value = local_var:nesnd_acw_turmoil_sum }
+    set_variable = { name = nesnd_acw_south_loyalists value = local_var:nesnd_acw_loyalists_sum }
 }
 
 # COUNTRY scope (USA), during the secession crisis. Gives the seceding movement's
@@ -72,6 +115,11 @@ nesnd_hus_west_cleanup = {
         clear_variable_list = nesnd_hus_west_land
         clear_variable_list = nesnd_hus_west_awarded_land
         clear_variable_list = nesnd_hus_west_award_plays
+        remove_variable = nesnd_hus_west_recheck
+        every_scope_state = {
+            remove_variable = nesnd_hus_west_seen_provinces
+            remove_variable = nesnd_hus_west_seen_american
+        }
     }
     every_in_global_list = {
         variable = nesnd_hus_west_land_holders
@@ -126,6 +174,21 @@ nesnd_hus_west_observe_owner = {
     }
 }
 
+# STATE_REGION scope（已宣称的地区）。逐省份看一遍归属，再在各州记下省份数、是否属美国一方，
+# 供 nesnd_hus_west_region_changed 判断下个月要不要再看；nesnd_hus_west_cleanup 清掉（作者 2026-12-24）。
+nesnd_hus_west_observe_region = {
+    every_in_list = { variable = nesnd_hus_west_land nesnd_hus_west_observe_owner = yes }
+    remove_variable = nesnd_hus_west_recheck
+    every_scope_state = {
+        set_variable = { name = nesnd_hus_west_seen_provinces value = num_provinces }
+        if = {
+            limit = { owner = { nesnd_hus_west_american_side = yes } }
+            set_variable = nesnd_hus_west_seen_american
+        }
+        else = { remove_variable = nesnd_hus_west_seen_american }
+    }
+}
+
 # Called only by the native return_state and conquer_state on_enforced effects.
 nesnd_hus_west_territorial_award = {
     if = {
@@ -139,6 +202,8 @@ nesnd_hus_west_territorial_award = {
         scope:diplomatic_play ?= { set_variable = nesnd_hus_west_has_award }
         scope:target_state.state_region = {
             save_temporary_scope_as = nesnd_hus_west_award_region
+            # 判过领土的地区，下次月结一定重看一遍，没有真正移交的省份从名单里去掉。
+            set_variable = nesnd_hus_west_recheck
             every_in_list = {
                 variable = nesnd_hus_west_land
                 limit = {

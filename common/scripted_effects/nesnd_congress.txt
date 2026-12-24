@@ -97,10 +97,9 @@ nesnd_congress_request_peace = {
 
 # Countries that may sit in the congress: those that start in Europe large enough for a great power,
 # what they can form, and the registered participants of the Polish Problem. Entries stay after a
-# change of tag; dead ones are dropped here every month, and the list is cleared when the Polish
-# chapter ends (je_nesnd_congress). Readers check nesnd_congress_member.
+# change of tag; dead ones are dropped every month by nesnd_congress_count_members, and the list is
+# cleared when the Polish chapter ends (je_nesnd_congress). Readers check nesnd_congress_member.
 nesnd_congress_gather_candidates = {
-	nesnd_drop_dead_from_list = { LIST = nesnd_congress_candidates }
 	nesnd_congress_add_candidate = { TAG = FRA }
 	nesnd_congress_add_candidate = { TAG = GBR }
 	nesnd_congress_add_candidate = { TAG = PRU }
@@ -149,6 +148,34 @@ nesnd_congress_record_candidate = {
 			NOT = { is_target_in_global_variable_list = { name = nesnd_congress_candidates target = this } }
 		}
 		add_to_global_variable_list = { name = nesnd_congress_candidates target = this }
+	}
+}
+
+# 月结，要用 scope:journal_entry。候选国名单每月只扫这一遍：拔掉已灭亡的，累加与会国的积怨，
+# 让还没加入日志的与会国加入（作者 2026-12-24）。积怨供 nesnd_congress_order_value 读取。
+nesnd_congress_count_members = {
+	set_local_variable = { name = nesnd_congress_grievance_sum value = 0 }
+	every_in_global_list = {
+		variable = nesnd_congress_candidates
+		if = {
+			limit = { is_country_alive = no }
+			add_to_temporary_list = nesnd_congress_candidates_gone
+		}
+		else_if = {
+			limit = { nesnd_congress_member = yes }
+			if = {
+				limit = { has_variable = nesnd_congress_grievances }
+				change_local_variable = { name = nesnd_congress_grievance_sum add = var:nesnd_congress_grievances }
+			}
+			if = {
+				limit = { NOT = { is_involved_in_journal_entry = je_nesnd_congress } }
+				scope:journal_entry = { add_involved_country = prev }
+			}
+		}
+	}
+	every_in_list = {
+		list = nesnd_congress_candidates_gone
+		remove_list_global_variable = { name = nesnd_congress_candidates target = this }
 	}
 }
 

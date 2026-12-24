@@ -148,24 +148,11 @@ nesnd_triangle_ai_hold = {
 	}
 }
 
-# 月结：须停的 AI 一律暂停（北洋：制定废奴法律、内战、革命、1871 年起）。
-nesnd_triangle_ai_force_pause = {
-	every_in_global_list = {
-		variable = nesnd_$KEY$_trade_members
-		limit = {
-			is_ai = yes
-			OR = {
-				has_variable = nesnd_$KEY$_trade_buying
-				has_variable = nesnd_$KEY$_trade_selling
-			}
-			nesnd_$KEY$_triangle_ai_must_pause = yes
-		}
-		nesnd_triangle_clear_mode = { KEY = $KEY$ }
-	}
-}
-
 # ---------- 月结：资格、失效 ----------
 
+# 只由 nesnd_triangle_month 调用（要用 scope:journal_entry）。国家表各扫一遍：清旧标记；
+# 记成员、参与国并让参与国加入日志；清不合格的买卖模式。须停的 AI（北洋：制定废奴法律、
+# 内战、革命、1871 年起）在最后一遍一并暂停（作者 2026-12-24）。
 nesnd_triangle_mark = {
 	nesnd_$KEY$_gather_trade_owners = yes
 	clear_global_variable_list = nesnd_$KEY$_trade_old_modes
@@ -236,16 +223,15 @@ nesnd_triangle_mark = {
 					target = this
 				}
 			}
-		}
-	}
-	every_in_global_list = {
-		variable = nesnd_$KEY$_trade_members
-		limit = {
-			nesnd_triangle_can_participate = {
-				KEY = $KEY$
+			if = {
+				limit = { nesnd_triangle_can_participate = { KEY = $KEY$ } }
+				set_variable = nesnd_$KEY$_trade_participant
+				if = {
+					limit = { NOT = { is_involved_in_journal_entry = nesnd_$KEY$_triangle_trade } }
+					scope:journal_entry = { add_involved_country = prev }
+				}
 			}
 		}
-		set_variable = nesnd_$KEY$_trade_participant
 	}
 	every_in_global_list = {
 		variable = nesnd_$KEY$_trade_old_modes
@@ -265,6 +251,10 @@ nesnd_triangle_mark = {
 				AND = {
 					has_variable = nesnd_$KEY$_trade_selling
 					nesnd_$KEY$_triangle_can_sell = no
+				}
+				AND = {
+					is_ai = yes
+					nesnd_$KEY$_triangle_ai_must_pause = yes
 				}
 			}
 		}
@@ -554,7 +544,7 @@ nesnd_triangle_pick_slot = {
 				if = {
 					limit = {
 						any_in_global_list = {
-							variable = nesnd_$KEY$_trade_buyers
+							variable = nesnd_$KEY$_trade_owners
 							nesnd_triangle_buyer = {
 								KEY = $KEY$
 								SELLER = scope:nesnd_tp_seller
@@ -565,7 +555,7 @@ nesnd_triangle_pick_slot = {
 					}
 					save_temporary_scope_as = nesnd_tp_pop
 					random_in_global_list = {
-						variable = nesnd_$KEY$_trade_buyers
+						variable = nesnd_$KEY$_trade_owners
 						limit = {
 							nesnd_triangle_buyer = {
 								KEY = $KEY$
@@ -626,6 +616,7 @@ nesnd_triangle_pick_slot = {
 }
 
 # 为空着的槽位排单。参与国里同时有买方和卖方时才列人口，否则不遍历。
+# 用州主表 nesnd_<KEY>_trade_owners 的现状：月结里 nesnd_triangle_mark 刚更新过，周结在调用前更新。
 nesnd_triangle_fill_slots = {
 	if = {
 		limit = {
@@ -652,28 +643,6 @@ nesnd_triangle_fill_slots = {
 				variable = nesnd_$KEY$_trade_flags
 				has_variable = nesnd_$KEY$_trade_participant
 				has_variable = nesnd_$KEY$_trade_selling
-			}
-		}
-		nesnd_$KEY$_gather_trade_owners = yes
-		clear_global_variable_list = nesnd_$KEY$_trade_buyers
-		every_in_global_list = {
-			variable = nesnd_$KEY$_trade_owners
-			limit = {
-				has_variable = nesnd_$KEY$_trade_buying
-			}
-			if = {
-				limit = {
-					NOT = {
-						is_target_in_global_variable_list = {
-							name = nesnd_$KEY$_trade_buyers
-							target = this
-						}
-					}
-				}
-				add_to_global_variable_list = {
-					name = nesnd_$KEY$_trade_buyers
-					target = this
-				}
 			}
 		}
 		nesnd_triangle_build_offers = {
@@ -712,7 +681,6 @@ nesnd_triangle_fill_slots = {
 				SLOT = 3
 			}
 		}
-		clear_global_variable_list = nesnd_$KEY$_trade_buyers
 	}
 }
 
@@ -1094,22 +1062,9 @@ nesnd_triangle_settle = {
 
 nesnd_triangle_month = {
 	nesnd_triangle_mark = { KEY = $KEY$ }
-	nesnd_triangle_ai_force_pause = { KEY = $KEY$ }
 	every_scope_je_involved = {
 		limit = { NOT = { has_variable = nesnd_$KEY$_trade_participant } }
 		scope:journal_entry = { remove_involved_country = prev }
-	}
-	every_in_global_list = {
-		variable = nesnd_$KEY$_trade_members
-		limit = {
-			has_variable = nesnd_$KEY$_trade_participant
-			NOT = {
-				is_involved_in_journal_entry = nesnd_$KEY$_triangle_trade
-			}
-		}
-		scope:journal_entry = {
-			add_involved_country = prev
-		}
 	}
 	if = {
 		limit = { NOT = { has_global_variable = nesnd_$KEY$_trade_ended } }

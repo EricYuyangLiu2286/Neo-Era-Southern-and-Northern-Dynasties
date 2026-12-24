@@ -14,6 +14,7 @@ REPLACE:je_acw_countdown = {
         every_scope_state = {
             root = { add_to_variable_list = { name = nesnd_acw_start_regions target = prev.state_region } }
         }
+        nesnd_acw_measure_states = yes
     }
 
     scripted_progress_bar = nesnd_acw_crisis_bar
@@ -138,6 +139,8 @@ REPLACE:je_acw_countdown = {
             remove_variable = nesnd_acw_once_ruler
             remove_variable = nesnd_acw_once_kansas
             remove_variable = nesnd_acw_once_compromise
+            # 分离危机开始后危机条不再读这些数。
+            if = { limit = { NOT = { has_variable = nesnd_acw_crisis } } nesnd_acw_measure_states = yes }
             if = {
                 limit = { has_variable = nesnd_acw_escape_heat }
                 change_variable = { name = nesnd_acw_escape_heat multiply = 0.96 }
@@ -332,7 +335,9 @@ nesnd_hus_west_lever = {
             remove_variable = nesnd_hus_west_once_batches
             every_in_list = {
                 variable = nesnd_hus_west_claims
-                every_in_list = { variable = nesnd_hus_west_land nesnd_hus_west_observe_owner = yes }
+                # 州一级的归属没有变动，就不逐省份再看（作者 2026-12-24）。
+                limit = { nesnd_hus_west_region_changed = yes }
+                nesnd_hus_west_observe_region = yes
             }
             if = {
                 limit = { has_variable = nesnd_hus_west_auto_press nesnd_hus_west_can_press = yes }
@@ -358,17 +363,28 @@ nesnd_hus_west_lever = {
                 c:USA ?= {
                     if = {
                         limit = { NOT = { has_war_with = c:HUS } any_scope_state = { nesnd_hus_west_departure = yes } }
-                        set_local_variable = { name = nesnd_hus_west_size value = nesnd_hus_west_batch_size }
+                        # 边境各州一遍：累加逃奴数，同时记下逃奴最多的州作出发州（作者 2026-12-24）。
+                        # 一批的人数是总数的 0.5%，不少于 5,000、不多于 20,000。
+                        set_local_variable = { name = nesnd_hus_west_total value = 0 }
+                        set_local_variable = { name = nesnd_hus_west_most value = 0 }
+                        every_scope_state = {
+                            limit = { nesnd_hus_west_departure = yes }
+                            set_local_variable = { name = nesnd_hus_west_here value = nesnd_hus_west_state_escapees }
+                            change_local_variable = { name = nesnd_hus_west_total add = local_var:nesnd_hus_west_here }
+                            if = {
+                                limit = { local_var:nesnd_hus_west_here > local_var:nesnd_hus_west_most }
+                                set_local_variable = { name = nesnd_hus_west_most value = local_var:nesnd_hus_west_here }
+                                save_scope_as = nesnd_hus_west_from
+                            }
+                        }
+                        set_local_variable = {
+                            name = nesnd_hus_west_size
+                            value = { value = local_var:nesnd_hus_west_total multiply = 0.005 min = 5000 max = 20000 }
+                        }
                         # Pursuit of fugitives halves each batch.
                         if = {
                             limit = { has_variable = nesnd_acw_hunt_active }
                             change_local_variable = { name = nesnd_hus_west_size multiply = 0.5 }
-                        }
-                        ordered_scope_state = {
-                            limit = { nesnd_hus_west_departure = yes }
-                            order_by = nesnd_hus_west_state_escapees
-                            max = 1
-                            save_scope_as = nesnd_hus_west_from
                         }
                     }
                 }

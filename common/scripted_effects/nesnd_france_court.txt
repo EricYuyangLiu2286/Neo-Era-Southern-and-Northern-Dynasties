@@ -4,6 +4,25 @@
     }
 }
 
+# 月结：扫州时累加的都市等级合计直接用来写进度条，不再为合计另扫一遍各州（作者 2026-12-24）。
+nesnd_court_monthly = {
+    nesnd_court_refresh_states = yes
+    scope:journal_entry ?= {
+        set_bar_progress = {
+            name = nesnd_court_share_bar
+            value = {
+                value = 0
+                if = {
+                    limit = { local_var:nesnd_court_total > 0 }
+                    value = owner.nesnd_court_paris_levels
+                    multiply = 100
+                    divide = local_var:nesnd_court_total
+                }
+            }
+        }
+    }
+}
+
 # State scope, also called when a state passes to a foreign owner.
 nesnd_court_clear_works = {
     if = { limit = { has_modifier = nesnd_court_paris_works } remove_modifier = nesnd_court_paris_works }
@@ -16,9 +35,12 @@ nesnd_court_drop_sample = {
     remove_variable = nesnd_court_start_provinces
 }
 
+# 顺带把本土各州的都市中心等级加进局部变量 nesnd_court_total，供 nesnd_court_monthly 用。
 nesnd_court_refresh_states = {
+    set_local_variable = { name = nesnd_court_total value = 0 }
     every_scope_state = {
         limit = { nesnd_court_metropolitan = yes }
+        change_local_variable = { name = nesnd_court_total add = nesnd_court_urban_levels }
         if = {
             limit = { has_variable = nesnd_court_start_provinces }
             if = { limit = { num_provinces != var:nesnd_court_start_provinces } nesnd_court_drop_sample = yes }
