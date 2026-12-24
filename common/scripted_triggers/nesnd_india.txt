@@ -1240,6 +1240,7 @@ nesnd_mug_can_ask_mughal = {
         }
         scope:mug_famine_mughal = {
             nesnd_india_target_not_busy = yes
+            nesnd_india_princes_receiving = yes
         }
         trigger_if = {
             limit = {
@@ -1285,6 +1286,7 @@ nesnd_mug_can_ask_overlord = {
         }
         overlord = {
             nesnd_india_target_not_busy = yes
+            nesnd_india_princes_receiving = yes
         }
     }
 }
@@ -1934,6 +1936,49 @@ nesnd_india_diplomacy_live = {
     }
 }
 
+# ---- Refusing princely requests by default (common/decisions/nesnd_india.txt) ----
+# Country scope. The variable is set and removed by the two decisions.
+nesnd_india_princes_refusing = {
+    has_variable = nesnd_default_refusal_to_hindu_lord_messages
+}
+
+# Scope of the one government a request would go to; carries the text shown on the greyed button or option.
+nesnd_india_princes_receiving = {
+    custom_tooltip = {
+        text = nesnd_india_princes_target_receiving_tt
+        nesnd_india_princes_refusing = no
+    }
+}
+
+# Country scope. We can be sent a princely request: another Indian government or the Mughal court (kinds 8, 9, 12),
+# the overlord of one (9, 12), or a great power with an interest in India (9, nesnd_india_project_foreign_financier).
+nesnd_india_princes_receiver = {
+    OR = {
+        nesnd_india_diplomacy_live = yes
+        has_variable = nesnd_india_mughal_court
+        any_direct_subject = {
+            nesnd_india_diplomacy_live = yes
+        }
+        AND = {
+            country_rank >= rank_value:great_power
+            OR = {
+                has_interest_marker_in_region = sr:region_north_india
+                has_interest_marker_in_region = sr:region_south_india
+            }
+        }
+    }
+}
+
+# Answering scope in nesnd_india_diplomacy.1. The request is one the decisions cover: a prince asks to join (8),
+# for project funds (9) or for famine aid (12). Requests for more autonomy (4) always reach the overlord (author 2026-12-24).
+nesnd_india_incoming_princely_request = {
+    OR = {
+        nesnd_india_incoming_kind = 8
+        nesnd_india_incoming_kind = 9
+        nesnd_india_incoming_kind = 12
+    }
+}
+
 nesnd_india_request_country = {
     custom_tooltip = {
         text = nesnd_india_request_country_tt
@@ -2532,6 +2577,19 @@ nesnd_india_project_can_start = {
         is_active_in_diplomatic_play = no
     }
     in_default = no
+    trigger_if = {
+        limit = {
+            nesnd_india_project_has_candidate = {
+                REFUSING = yes
+            }
+        }
+        custom_tooltip = {
+            text = nesnd_india_princes_all_refused_tt
+            nesnd_india_project_has_candidate = {
+                REFUSING = no
+            }
+        }
+    }
 }
 
 # State scope.
@@ -2791,7 +2849,7 @@ nesnd_india_project_consent_needed = {
 # Governments that may be asked (candidate scope, OWNER is the prince)
 # ---------------------------------------------------------------------------------------------
 # A puppet cannot sign for itself. Money is only asked of a government that has it.
-nesnd_india_project_funder_ok = {
+nesnd_india_project_funder_free = {
     is_country_alive = yes
     NOT = {
         this = $OWNER$
@@ -2807,6 +2865,12 @@ nesnd_india_project_funder_ok = {
         NOT = {
             is_subject_type = subject_type_puppet
         }
+    }
+}
+
+nesnd_india_project_funder_ok = {
+    nesnd_india_project_funder_free = {
+        OWNER = $OWNER$
     }
     trigger_if = {
         limit = {
@@ -2837,6 +2901,45 @@ nesnd_india_project_foreigner = {
     }
     nesnd_india_project_funder_ok = {
         OWNER = $OWNER$
+    }
+}
+
+# Prince scope. Among the governments nesnd_india_project_open_funding chooses from (money aside: a survey
+# asks for none), there is one that refuses princely requests by default (REFUSING = yes) or does not (no).
+nesnd_india_project_has_candidate = {
+    save_temporary_scope_as = india_project_asker
+    OR = {
+        any_country_in_india = {
+            nesnd_india_princes_refusing = $REFUSING$
+            nesnd_india_diplomacy_live = yes
+            nesnd_india_project_funder_free = {
+                OWNER = scope:india_project_asker
+            }
+        }
+        AND = {
+            is_subject = yes
+            overlord ?= {
+                nesnd_india_princes_refusing = $REFUSING$
+                nesnd_india_diplomacy_live = no
+                nesnd_india_project_funder_free = {
+                    OWNER = scope:india_project_asker
+                }
+            }
+        }
+        AND = {
+            is_subject = no
+            any_in_global_list = {
+                variable = great_power_country_list
+                nesnd_india_princes_refusing = $REFUSING$
+                nesnd_india_diplomacy_live = no
+                nesnd_india_project_foreign_financier = {
+                    SENDER = scope:india_project_asker
+                }
+                nesnd_india_project_funder_free = {
+                    OWNER = scope:india_project_asker
+                }
+            }
+        }
     }
 }
 
@@ -3078,6 +3181,7 @@ nesnd_india_can_ask_union = {
         var:nesnd_india_union_host = {
             nesnd_india_union_host = yes
             nesnd_india_target_not_busy = yes
+            nesnd_india_princes_receiving = yes
         }
         NOT = {
             has_war_with = var:nesnd_india_union_host

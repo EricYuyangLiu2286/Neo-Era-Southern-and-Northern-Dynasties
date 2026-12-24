@@ -1,5 +1,5 @@
 ﻿# 来源：nesnd_india_contest.txt
-# One global scheduler refreshes caches before the engine re-evaluates involvement.
+# One global scheduler refreshes the caches; nesnd_india_contest_count then adds and removes the involved countries.
 nesnd_india_contest_refresh = {
     nesnd_india_contest_count = yes
 }
@@ -401,6 +401,24 @@ nesnd_india_contest_count = {
     every_in_global_list = {
         variable = nesnd_india_contest_seen_countries
         nesnd_india_contest_account_participant = yes
+    }
+    # The engine reads should_be_involved only when the journal activates (vanilla journal_entries.md). Countries that
+    # come to hold land on the subcontinent afterwards are added here every month, and those that have left are taken off.
+    global_var:nesnd_india_contest_journal ?= {
+        save_scope_as = india_contest_je
+        every_in_global_list = {
+            variable = nesnd_india_contest_seen_countries
+            limit = {
+                is_country_alive = yes
+                nesnd_india_contest_current_participant = yes
+                NOT = { is_involved_in_journal_entry = nesnd_india_contest }
+            }
+            scope:india_contest_je = { add_involved_country = prev }
+        }
+        every_scope_je_involved = {
+            limit = { nesnd_india_contest_current_participant = no }
+            scope:india_contest_je = { remove_involved_country = prev }
+        }
     }
     every_in_global_list = {
         variable = nesnd_india_contest_scoring_heads
@@ -11046,10 +11064,21 @@ nesnd_india_dispatch_request = {
                         value = scope:india_sender
                         days = 35
                     }
-                    trigger_event = {
-                        id = nesnd_india_diplomacy.1
-                        days = 1
-                        popup = yes
+                    # Refusing princely requests by default (common/decisions/nesnd_india.txt): no event, and the
+                    # effect of its refusal option (nesnd_india_diplomacy.1.b) at once.
+                    if = {
+                        limit = {
+                            nesnd_india_princes_refusing = yes
+                            nesnd_india_incoming_princely_request = yes
+                        }
+                        nesnd_india_refuse_request = yes
+                    }
+                    else = {
+                        trigger_event = {
+                            id = nesnd_india_diplomacy.1
+                            days = 1
+                            popup = yes
+                        }
                     }
                 }
             }
@@ -13635,6 +13664,8 @@ nesnd_india_indep_showdown_monthly = {
     if = {
         limit = {
             is_ai = yes
+            # The AI asks only when it is close to breaking away; the player may ask from 75 (author, 2026-12-24).
+            liberty_desire >= 90
             nesnd_india_indep_autonomy_ready = yes
         }
         nesnd_india_indep_request_autonomy = yes
