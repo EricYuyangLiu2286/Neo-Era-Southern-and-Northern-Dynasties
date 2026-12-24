@@ -19,6 +19,7 @@
 	scripted_button = nesnd_congress_sanctions_btn
 	immediate = {
 		set_global_variable = { name = nesnd_congress_serial value = 0 }
+		nesnd_congress_gather_candidates = yes
 		nesnd_congress_choose_chair = yes
 	}
 	on_weekly_pulse = {
@@ -48,14 +49,25 @@
 					limit = { has_global_variable = nesnd_congress_voting }
 					nesnd_congress_resolve = yes
 				}
-				every_country = {
-					limit = { has_variable = nesnd_congress_pending }
-					remove_variable = nesnd_congress_pending
-					remove_variable = nesnd_congress_petitioner
-					set_variable = { name = nesnd_congress_result value = 3 }
+				global_var:nesnd_congress_proposer_1 ?= {
+					if = {
+						limit = { has_variable = nesnd_congress_pending }
+						remove_variable = nesnd_congress_pending
+						remove_variable = nesnd_congress_petitioner
+						set_variable = { name = nesnd_congress_result value = 3 }
+					}
+				}
+				global_var:nesnd_congress_proposer_2 ?= {
+					if = {
+						limit = { has_variable = nesnd_congress_pending }
+						remove_variable = nesnd_congress_pending
+						remove_variable = nesnd_congress_petitioner
+						set_variable = { name = nesnd_congress_result value = 3 }
+					}
 				}
 				nesnd_congress_clear_slot = { SLOT = 1 }
 				nesnd_congress_clear_slot = { SLOT = 2 }
+				clear_global_variable_list = nesnd_congress_candidates
 				remove_global_variable = nesnd_congress_round
 				remove_global_variable = nesnd_congress_requested
 				remove_global_variable = nesnd_poland_peace_target
@@ -97,38 +109,46 @@
 	}
 	on_monthly_pulse = {
 		effect = {
-			every_country = {
-				limit = {
-					has_variable = nesnd_congress_guarantee_pledge
-					nesnd_poland_guarantees_krakow = no
-				}
-				remove_variable = nesnd_congress_guarantee_pledge
-			}
+			# Once the Polish chapter has ended the candidate list is gone and the congress stands as it was.
 			if = {
-				limit = {
-					OR = {
-						NOT = { has_global_variable = nesnd_congress_round }
-						NOT = { exists = global_var:nesnd_congress_chair }
+				limit = { NOT = { has_global_variable = nesnd_congress_polish_chapter_ended } }
+				nesnd_congress_gather_candidates = yes
+				c:FRA ?= {
+					if = {
+						limit = {
+							has_variable = nesnd_congress_guarantee_pledge
+							nesnd_poland_guarantees_krakow = no
+						}
+						remove_variable = nesnd_congress_guarantee_pledge
 					}
 				}
-				nesnd_congress_choose_chair = yes
-			}
-			set_global_variable = {
-				name = nesnd_congress_order
-				value = nesnd_congress_order_value
-			}
-			scope:journal_entry = {
-				set_bar_progress = {
-					name = nesnd_congress_order_bar
-					value = global_var:nesnd_congress_order
+				if = {
+					limit = {
+						OR = {
+							NOT = { has_global_variable = nesnd_congress_round }
+							NOT = { exists = global_var:nesnd_congress_chair }
+						}
+					}
+					nesnd_congress_choose_chair = yes
 				}
-			}
-			every_country = {
-				limit = {
-					nesnd_congress_member = yes
-					NOT = { is_involved_in_journal_entry = je_nesnd_congress }
+				set_global_variable = {
+					name = nesnd_congress_order
+					value = nesnd_congress_order_value
 				}
-				scope:journal_entry = { add_involved_country = prev }
+				scope:journal_entry = {
+					set_bar_progress = {
+						name = nesnd_congress_order_bar
+						value = global_var:nesnd_congress_order
+					}
+				}
+				every_in_global_list = {
+					variable = nesnd_congress_candidates
+					limit = {
+						nesnd_congress_member = yes
+						NOT = { is_involved_in_journal_entry = je_nesnd_congress }
+					}
+					scope:journal_entry = { add_involved_country = prev }
+				}
 			}
 			scope:journal_entry = {
 				every_scope_je_involved = {
@@ -182,6 +202,31 @@
 						trigger_event = { id = nesnd_congress.3 popup = yes }
 					}
 				}
+			}
+		}
+	}
+	# The venue exists for the Polish Question. Once that chapter is over and nothing is still being voted on, it closes.
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			custom_tooltip = {
+				text = nesnd_congress_closes_tt
+				has_global_variable = nesnd_congress_polish_chapter_ended
+				NOT = { has_global_variable = nesnd_congress_voting }
+			}
+		}
+		effect = {
+			hidden_effect = {
+				remove_global_variable = nesnd_congress_chair
+				remove_global_variable = nesnd_congress_serial
+				remove_global_variable = nesnd_congress_yes
+				remove_global_variable = nesnd_congress_no
+				remove_global_variable = nesnd_congress_passed
+				remove_global_variable = nesnd_congress_decisions
+				remove_global_variable = nesnd_congress_last_rate
 			}
 		}
 	}

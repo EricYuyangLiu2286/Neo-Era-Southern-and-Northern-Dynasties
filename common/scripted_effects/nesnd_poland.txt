@@ -75,6 +75,10 @@ nesnd_poland_civil_enforced = {
 					if = { limit = { var:nesnd_poland_civil_choice = flag:rebels }
 						scope:actor = {
 							set_variable = nesnd_poland_union_candidate
+							if = {
+								limit = { NOT = { is_target_in_global_variable_list = { name = nesnd_poland_union_candidates target = this } } }
+								add_to_global_variable_list = { name = nesnd_poland_union_candidates target = this }
+							}
 						}
 					}
 				} else = {
@@ -110,9 +114,31 @@ nesnd_poland_supply_rebels = {
 # Call once from root JE monthly effect (not a second autonomous monthly writer).
 nesnd_poland_civil_month = {
 	if = { limit = { exists = c:KRA NOT = { has_global_variable = ce_poland_problem_end } }
-		every_country = {
+		every_in_global_list = {
+			variable = nesnd_poland_union_candidates
+			limit = { OR = { is_country_alive = no NOT = { has_variable = nesnd_poland_union_candidate } } }
+			add_to_temporary_list = nesnd_poland_union_done
+		}
+		every_in_list = {
+			list = nesnd_poland_union_done
+			remove_list_global_variable = { name = nesnd_poland_union_candidates target = this }
+		}
+		c:POL ?= {
+			if = {
+				limit = {
+					is_country_alive = yes
+					is_subject = no is_at_war = no is_secessionist = no is_revolutionary = no
+					NOT = { has_variable = nesnd_poland_union_asked }
+				}
+				trigger_event = { id = nesnd_poland_civil.4 popup = yes }
+			}
+		}
+		every_in_global_list = {
+			variable = nesnd_poland_union_candidates
 			limit = {
-				OR = { c:POL ?= this has_variable = nesnd_poland_union_candidate }
+				is_country_alive = yes
+				NOT = { c:POL ?= this }
+				has_variable = nesnd_poland_union_candidate
 				is_subject = no is_at_war = no is_secessionist = no is_revolutionary = no
 				NOT = { has_variable = nesnd_poland_union_asked }
 			}
@@ -123,7 +149,22 @@ nesnd_poland_civil_month = {
 # Annual pulse, with one 20% roll for each network, not monthly 20% rolls.
 nesnd_poland_conspiracy_year = {
 	if = { limit = { exists = c:KRA NOT = { has_global_variable = ce_poland_problem_end } }
-		every_country = { limit = { has_variable = nesnd_poland_covert_network }
+		nesnd_poland_conspiracy_roll = { TAG = RUS }
+		nesnd_poland_conspiracy_roll = { TAG = PRU }
+		nesnd_poland_conspiracy_roll = { TAG = AUS }
+		nesnd_poland_conspiracy_roll = { TAG = FRA }
+		nesnd_poland_conspiracy_roll = { TAG = NGF }
+		nesnd_poland_conspiracy_roll = { TAG = GER }
+		nesnd_poland_conspiracy_roll = { TAG = HRE }
+		nesnd_poland_conspiracy_roll = { TAG = RHN }
+		nesnd_poland_conspiracy_roll = { TAG = KUK }
+		nesnd_poland_conspiracy_roll = { TAG = SGF }
+	}
+}
+# Networks exist only in Russia, Prussia, Austria and France, or in what Prussia and Austria became.
+nesnd_poland_conspiracy_roll = {
+	c:$TAG$ ?= {
+		if = { limit = { has_variable = nesnd_poland_covert_network }
 			random = { chance = 20
 				save_scope_as = nesnd_poland_conspiracy_target
 				set_variable = nesnd_poland_sanctions_claim
@@ -136,10 +177,32 @@ nesnd_poland_conspiracy_year = {
 
 # Arms modifiers expire naturally; outstanding events guard the root end flag.
 nesnd_poland_civil_cleanup = {
-	every_country = {
-		limit = { OR = { custom_tooltip = { text = nesnd_ui_poland_covert_network_tt has_variable = nesnd_poland_covert_network } custom_tooltip = { text = nesnd_ui_poland_civil_ultimatum_target_tt has_variable = nesnd_poland_civil_ultimatum_target } } }
-		remove_variable = nesnd_poland_covert_network
-		remove_variable = nesnd_poland_civil_ultimatum_target
+	# The two side lists of the Polish Problem are rebuilt on every recount; nothing reads them once it is over.
+	if = { limit = { has_global_variable_list = ce_temp_pro_pol_tag } clear_global_variable_list = ce_temp_pro_pol_tag }
+	if = { limit = { has_global_variable_list = ce_temp_anti_pol_tag } clear_global_variable_list = ce_temp_anti_pol_tag }
+	nesnd_poland_civil_cleanup_country = { TAG = RUS }
+	nesnd_poland_civil_cleanup_country = { TAG = PRU }
+	nesnd_poland_civil_cleanup_country = { TAG = AUS }
+	nesnd_poland_civil_cleanup_country = { TAG = FRA }
+	nesnd_poland_civil_cleanup_country = { TAG = NGF }
+	nesnd_poland_civil_cleanup_country = { TAG = GER }
+	nesnd_poland_civil_cleanup_country = { TAG = HRE }
+	nesnd_poland_civil_cleanup_country = { TAG = RHN }
+	nesnd_poland_civil_cleanup_country = { TAG = KUK }
+	nesnd_poland_civil_cleanup_country = { TAG = SGF }
+	every_in_global_list = {
+		variable = nesnd_poland_union_candidates
+		remove_variable = nesnd_poland_union_candidate
+	}
+	clear_global_variable_list = nesnd_poland_union_candidates
+}
+nesnd_poland_civil_cleanup_country = {
+	c:$TAG$ ?= {
+		if = {
+			limit = { OR = { custom_tooltip = { text = nesnd_ui_poland_covert_network_tt has_variable = nesnd_poland_covert_network } custom_tooltip = { text = nesnd_ui_poland_civil_ultimatum_target_tt has_variable = nesnd_poland_civil_ultimatum_target } } }
+			remove_variable = nesnd_poland_covert_network
+			remove_variable = nesnd_poland_civil_ultimatum_target
+		}
 	}
 }
 
@@ -356,7 +419,21 @@ nesnd_poland_record_current = {
 		}
 	}
 }
+# Drops dead countries from a global list. They are collected first, so the list is not changed while it is read.
+nesnd_drop_dead_from_list = {
+	every_in_global_list = {
+		variable = $LIST$
+		limit = { is_country_alive = no }
+		add_to_temporary_list = nesnd_dead_in_$LIST$
+	}
+	every_in_list = {
+		list = nesnd_dead_in_$LIST$
+		remove_list_global_variable = { name = $LIST$ target = this }
+	}
+}
+# nesnd_poland_recorded_countries is cleared by nesnd_poland_world_registration once the Polish Problem has ended.
 nesnd_poland_discover_current = {
+	nesnd_drop_dead_from_list = { LIST = nesnd_poland_recorded_countries }
 	c:KRA ?= {
 		if = {
 			limit = {
@@ -517,6 +594,12 @@ nesnd_poland_snapshot_war_sides = {
 				}
 				if = {
 					limit = {
+						NOT = { is_target_in_global_variable_list = { name = nesnd_poland_war_recorded target = this } }
+					}
+					add_to_global_variable_list = { name = nesnd_poland_war_recorded target = this }
+				}
+				if = {
+					limit = {
 						scope:nesnd_poland_snapshot_war = {
 							is_on_defending_side = scope:nesnd_poland_snapshot_member
 						}
@@ -538,13 +621,15 @@ nesnd_poland_snapshot_war_sides = {
 }
 
 nesnd_poland_clear_war_sides = {
-	every_country = {
+	every_in_global_list = {
+		variable = nesnd_poland_war_recorded
 		limit = {
 			custom_tooltip = { text = nesnd_ui_poland_recorded_play_tt has_variable = nesnd_poland_recorded_play }
 		}
 		remove_variable = nesnd_poland_recorded_play
 		remove_variable = nesnd_poland_recorded_side
 	}
+	clear_global_variable_list = nesnd_poland_war_recorded
 	remove_global_variable = nesnd_poland_war_unclassified_goal
 }
 
@@ -802,22 +887,49 @@ nesnd_poland_open_war_window = {
 			popup = yes
 		}
 	}
-	every_country = {
-		limit = {
-			OR = {
-				c:RUS ?= this
-				c:PRU ?= this
-				c:AUS ?= this
+	c:RUS ?= {
+		if = {
+			limit = {
+				NOT = {
+					this = global_var:nesnd_poland_window_enemy
+				}
+				is_subject = no
+				is_at_war = no
 			}
-			NOT = {
-				this = global_var:nesnd_poland_window_enemy
+			trigger_event = {
+				id = nesnd_polish_windows.3
+				popup = yes
 			}
-			is_subject = no
-			is_at_war = no
 		}
-		trigger_event = {
-			id = nesnd_polish_windows.3
-			popup = yes
+	}
+	c:PRU ?= {
+		if = {
+			limit = {
+				NOT = {
+					this = global_var:nesnd_poland_window_enemy
+				}
+				is_subject = no
+				is_at_war = no
+			}
+			trigger_event = {
+				id = nesnd_polish_windows.3
+				popup = yes
+			}
+		}
+	}
+	c:AUS ?= {
+		if = {
+			limit = {
+				NOT = {
+					this = global_var:nesnd_poland_window_enemy
+				}
+				is_subject = no
+				is_at_war = no
+			}
+			trigger_event = {
+				id = nesnd_polish_windows.3
+				popup = yes
+			}
 		}
 	}
 }

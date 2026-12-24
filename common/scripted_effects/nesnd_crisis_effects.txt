@@ -275,7 +275,13 @@ nesnd_open_southern_war = {
             scope:nesnd_opposition_leader = {
                 set_variable = usm_opposition_country_leader_var
             }
-            every_country = {
+            # Only these four can carry usm_opposition_country (see nesnd_any_southern_rebel).
+            c:SIH ?= { add_to_temporary_list = nesnd_opening_rebels }
+            c:HNA ?= { add_to_temporary_list = nesnd_opening_rebels }
+            c:GNG ?= { add_to_temporary_list = nesnd_opening_rebels }
+            c:JAP ?= { add_to_temporary_list = nesnd_opening_rebels }
+            every_in_list = {
+                list = nesnd_opening_rebels
                 limit = {
                     has_variable = usm_opposition_country
                     is_subject_of = root
@@ -303,12 +309,13 @@ nesnd_open_southern_war = {
                 remove_variable = nesnd_south_play_failed
                 # Everyone who has declared joins at once, before anything else happens. The engine does not allow
                 # an `if` inside the block that creates the play, so the backers are added to the play itself.
-                every_country = {
+                every_in_list = {
+                    list = nesnd_opening_rebels
                     limit = { is_country_alive = yes has_variable = usm_opposition_country NOT = { this = scope:nesnd_opposition_leader } NOT = { c:JAP ?= this } }
                     save_scope_as = nesnd_play_backer
                     scope:nesnd_south_opening_play = { add_target_backers = { scope:nesnd_play_backer } }
                 }
-                every_country = {
+                every_subject_or_below = {
                     limit = { is_country_alive = yes has_variable = nesnd_south_loyal_pending is_subject_of = root }
                     save_scope_as = nesnd_play_backer
                     scope:nesnd_south_opening_play = { add_initiator_backers = { scope:nesnd_play_backer } }
@@ -326,25 +333,30 @@ nesnd_open_southern_war = {
                     name = nesnd_war_opening_grace
                     months = 6
                 }
-                every_country = {
+                every_in_list = {
+                    list = nesnd_opening_rebels
                     limit = { has_variable = usm_opposition_country }
                     if = { limit = { exists = overlord NOT = { is_subject_of = c:USM } }
                         overlord = { nesnd_call_jingnan_participant = { PLAY = scope:nesnd_south_opening_play } }
                     }
                     nesnd_call_jingnan_participant = { PLAY = scope:nesnd_south_opening_play }
                 }
-                every_country = {
+                every_subject_or_below = {
                     limit = {
                         NOT = { has_variable = usm_opposition_country }
-                        OR = { is_subject_of = root c:JAP ?= this }
+                        is_subject_of = root
+                        NOT = { c:JAP ?= this }
                     }
                     trigger_event = { id = usm_civilwar.2 days = 1 popup = yes }
                 }
-                # Foreign interveners: the Chinese Empire (nesnd_crisis.20) and Huaxia Dongzhou (nesnd_jingnan_aid.11).
-                every_country = {
-                    limit = { nesnd_jingnan_is_intervener = yes }
-                    nesnd_join_opposition_play = yes
+                c:JAP ?= {
+                    if = { limit = { NOT = { has_variable = usm_opposition_country } }
+                        trigger_event = { id = usm_civilwar.2 days = 1 popup = yes }
+                    }
                 }
+                # Foreign interveners: the Chinese Empire (nesnd_crisis.20) and Huaxia Dongzhou (nesnd_jingnan_aid.11).
+                c:CNE ?= { if = { limit = { nesnd_jingnan_is_intervener = yes } nesnd_join_opposition_play = yes } }
+                c:HUS ?= { if = { limit = { nesnd_jingnan_is_intervener = yes } nesnd_join_opposition_play = yes } }
                 scope:nesnd_south_opening_play = { nesnd_start_jingnan_war = yes }
                 clear_saved_scope = nesnd_south_opening_play
             }
@@ -457,7 +469,7 @@ nesnd_open_japan_jingnan_war = {
                 }
                 clear_saved_scope = nesnd_japan_kyushu_claim
                 scope:nesnd_japan_separate_play = { set_variable = nesnd_jingnan_japan_play }
-                c:JAP = { set_variable = { name = nesnd_jingnan_call value = scope:nesnd_japan_separate_play } }
+                c:JAP = { set_variable = { name = nesnd_jingnan_call value = scope:nesnd_japan_separate_play } nesnd_jingnan_list_caller = yes }
                 scope:nesnd_japan_separate_play = { set_war = yes nesnd_muster_jingnan_war = yes }
             }
             clear_saved_scope = nesnd_japan_separate_play
@@ -472,6 +484,7 @@ nesnd_open_japan_jingnan_war = {
 }
 nesnd_call_jingnan_participant_inner = {
     set_variable = { name = nesnd_jingnan_call value = $PLAY$ }
+    nesnd_jingnan_list_caller = yes
     save_scope_as = nesnd_jingnan_recruit
     $PLAY$ = {
         if = { limit = { is_war = no NOT = { target_is = scope:nesnd_jingnan_recruit } }
@@ -579,11 +592,20 @@ nesnd_fulfil_jingnan_call = {
     }
 }
 
+# Country scope, right after nesnd_jingnan_call is set. The list only narrows down whom nesnd_muster_jingnan_war looks at:
+# the variable itself decides. nesnd_jingnan_aid_clear_flags empties the list when the round is settled.
+nesnd_jingnan_list_caller = {
+    if = { limit = { NOT = { is_target_in_global_variable_list = { name = nesnd_jingnan_callers target = this } } }
+        add_to_global_variable_list = { name = nesnd_jingnan_callers target = this }
+    }
+}
+
 # The callback and the return from set_war can see the war object at different times.
 nesnd_muster_jingnan_war = {
     if = { limit = { exists = war }
         save_scope_as = nesnd_jingnan_starting_play
-        every_country = {
+        every_in_global_list = {
+            variable = nesnd_jingnan_callers
             limit = { hidden_trigger = { var:nesnd_jingnan_call ?= scope:nesnd_jingnan_starting_play } }
             nesnd_fulfil_jingnan_call = yes
         }

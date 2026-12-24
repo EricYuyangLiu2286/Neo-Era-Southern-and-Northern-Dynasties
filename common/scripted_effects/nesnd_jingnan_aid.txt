@@ -39,12 +39,12 @@ nesnd_join_wu_play = {
 
 # Any scope. Interveners stop rejoining once the war is settled.
 nesnd_jingnan_aid_clear_flags = {
-    every_country = {
-        limit = { nesnd_jingnan_is_intervener = yes }
-        remove_variable = nesnd_north_intervention
-        remove_variable = nesnd_jingnan_intervener
-    }
+    # Only these two can become interveners (nesnd_crisis.20, nesnd_jingnan_aid.11).
+    c:CNE ?= { if = { limit = { nesnd_jingnan_is_intervener = yes } remove_variable = nesnd_north_intervention remove_variable = nesnd_jingnan_intervener } }
+    c:HUS ?= { if = { limit = { nesnd_jingnan_is_intervener = yes } remove_variable = nesnd_north_intervention remove_variable = nesnd_jingnan_intervener } }
     c:QE1 ?= { remove_variable = nesnd_qe1_fights_for_wu }
+    # The round is over: nobody is left to muster. A later round lists its own callers.
+    clear_global_variable_list = nesnd_jingnan_callers
 }
 
 # ------------------------------------------------------------------
@@ -61,7 +61,8 @@ nesnd_wu_resolve_refresh = {
     c:CNE ?= { save_scope_as = nesnd_label_cne }
     nesnd_wu_resolve_remove_modifiers = yes
     # Two monthly bonuses per new foreign enemy: count down the old ones before marking new ones.
-    every_country = {
+    every_in_global_list = {
+        variable = nesnd_wu_resolve_enemies
         limit = { has_variable = nesnd_wu_resolve_fresh }
         change_variable = { name = nesnd_wu_resolve_fresh add = -1 }
         if = { limit = { var:nesnd_wu_resolve_fresh <= 0 } remove_variable = nesnd_wu_resolve_fresh }
@@ -73,12 +74,13 @@ nesnd_wu_resolve_refresh = {
             change_variable = { name = nesnd_wu_resolve_months add = 1 }
         }
         else = { set_variable = { name = nesnd_wu_resolve_months value = 1 } }
-        every_country = {
+        every_enemy_in_war = {
             limit = {
                 nesnd_wu_resolve_foreign_enemy = yes
                 NOT = { has_variable = nesnd_wu_resolve_counted }
             }
             set_variable = nesnd_wu_resolve_counted
+            add_to_global_variable_list = { name = nesnd_wu_resolve_enemies target = this }
             set_variable = { name = nesnd_wu_resolve_fresh value = 2 }
         }
         # The modifier reads the bar itself; no copy is kept.
@@ -101,11 +103,13 @@ nesnd_wu_resolve_refresh = {
 nesnd_wu_resolve_cleanup = {
     nesnd_wu_resolve_remove_modifiers = yes
     remove_variable = nesnd_wu_resolve_months
-    every_country = {
+    every_in_global_list = {
+        variable = nesnd_wu_resolve_enemies
         limit = { OR = { hidden_trigger = { has_variable = nesnd_wu_resolve_counted } hidden_trigger = { has_variable = nesnd_wu_resolve_fresh } } }
         remove_variable = nesnd_wu_resolve_counted
         remove_variable = nesnd_wu_resolve_fresh
     }
+    clear_global_variable_list = nesnd_wu_resolve_enemies
 }
 
 # ------------------------------------------------------------------
@@ -114,7 +118,10 @@ nesnd_wu_resolve_cleanup = {
 # ------------------------------------------------------------------
 nesnd_jingnan_aid_mark_due = {
     if = { limit = { c:SIH ?= this } set_variable = nesnd_jingnan_aid_west }
-    every_country = {
+    c:CNE ?= { add_to_temporary_list = nesnd_aid_mark_list }
+    c:HUS ?= { add_to_temporary_list = nesnd_aid_mark_list }
+    every_in_list = {
+        list = nesnd_aid_mark_list
         limit = {
             nesnd_jingnan_aid_eligible = yes
             NOT = { this = root }
@@ -127,7 +134,7 @@ nesnd_jingnan_aid_mark_due = {
 # Winner scope. Called at the end of nesnd_commit_rebel_settlement.
 nesnd_jingnan_aid_offer = {
     if = {
-        limit = { any_country = { hidden_trigger = { has_variable = nesnd_jingnan_aid_due } } }
+        limit = { OR = { c:CNE ?= { hidden_trigger = { has_variable = nesnd_jingnan_aid_due } } c:HUS ?= { hidden_trigger = { has_variable = nesnd_jingnan_aid_due } } } }
         trigger_event = { id = nesnd_jingnan_aid.1 popup = yes }
     }
     else = { remove_variable = nesnd_jingnan_aid_west }
@@ -187,7 +194,10 @@ nesnd_jingnan_aid_trade_privilege = {
 }
 
 nesnd_jingnan_aid_pay = {
-    every_country = {
+    c:CNE ?= { add_to_temporary_list = nesnd_aid_pay_list }
+    c:HUS ?= { add_to_temporary_list = nesnd_aid_pay_list }
+    every_in_list = {
+        list = nesnd_aid_pay_list
         limit = { has_variable = nesnd_jingnan_aid_due }
         save_scope_as = nesnd_aid_partner
         set_variable = { name = nesnd_jingnan_aid_patron value = root }
@@ -251,7 +261,10 @@ nesnd_jingnan_aid_pay = {
 
 # Winner scope: thanks only.
 nesnd_jingnan_aid_refuse = {
-    every_country = {
+    c:CNE ?= { add_to_temporary_list = nesnd_aid_refuse_list }
+    c:HUS ?= { add_to_temporary_list = nesnd_aid_refuse_list }
+    every_in_list = {
+        list = nesnd_aid_refuse_list
         limit = { has_variable = nesnd_jingnan_aid_due }
         save_scope_as = nesnd_aid_partner
         set_variable = { name = nesnd_jingnan_aid_patron value = root }
@@ -325,7 +338,10 @@ nesnd_jingnan_aid_refuse = {
 # 10% of its weekly fixed income for five years (vanilla reparations use fixed_income the same way).
 # ------------------------------------------------------------------
 nesnd_jingnan_aid_wu_victory = {
-    every_country = {
+    c:CNE ?= { add_to_temporary_list = nesnd_aid_victory_list }
+    c:HUS ?= { add_to_temporary_list = nesnd_aid_victory_list }
+    every_in_list = {
+        list = nesnd_aid_victory_list
         # Only interveners carry nesnd_joined_south_play; the flags may already be gone once the war is settled.
         limit = {
             is_country_alive = yes

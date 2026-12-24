@@ -619,12 +619,14 @@ nesnd_cne_stop_all_camps = {
 }
 nesnd_cne_programs_cleanup = {
 	nesnd_cne_stop_all_programs = yes
-	every_country = {
-
-		every_scope_state = {
+	# States funded by nesnd_cne_funding.1 / .2 are recorded there.
+	if = { limit = { has_global_variable_list = nesnd_cne_funded_states }
+		every_in_global_list = {
+			variable = nesnd_cne_funded_states
 			if = { limit = { has_modifier = nesnd_reform_public_workshops } remove_modifier = nesnd_reform_public_workshops }
 			if = { limit = { has_modifier = nesnd_reform_transitional_relief } remove_modifier = nesnd_reform_transitional_relief }
 		}
+		clear_global_variable_list = nesnd_cne_funded_states
 	}
 	remove_variable = nesnd_cne_programs_running
 	remove_variable = nesnd_cne_funding_pending
@@ -1763,17 +1765,19 @@ nesnd_cne_b_send_ultimatum = {
         # 每个区域只能发一次（作者 2026-12-20）：按钮 visible 读这个变量，按过就隐藏。
         set_variable = nesnd_cne_b_ultimatum_$REGION$
         save_scope_as = nesnd_cne_b_sender
-        sr:$REGION$ = { save_scope_as = nesnd_cne_b_region }
-        every_country = {
-            limit = {
-                nesnd_cne_b_target = yes
-                any_scope_state = {
-                    region = sr:$REGION$
-                    state_region = { nesnd_uni_scope_region = no }
+        sr:$REGION$ = {
+            save_scope_as = nesnd_cne_b_region
+            every_scope_country = {
+                limit = {
+                    nesnd_cne_b_target = yes
+                    any_scope_state = {
+                        region = sr:$REGION$
+                        state_region = { nesnd_uni_scope_region = no }
+                    }
                 }
+                set_variable = nesnd_cne_b_ultimatum
+                trigger_event = { id = nesnd_cne_b.2 popup = yes }
             }
-            set_variable = nesnd_cne_b_ultimatum
-            trigger_event = { id = nesnd_cne_b.2 popup = yes }
         }
     }
 }
@@ -3715,5 +3719,50 @@ nesnd_cne_ra_lose = {
             max = 100
             min = 0
         }
+    }
+}
+
+# 国家作用域：日志「牧仲棠的全球大国」开启时和每月各跑一次。记下本国投资过的国家，完成条件只看这张表（全局表 nesnd_cne_invested_countries）。
+# 进表：附属国、同一国家集团的成员、以条约给本国投资权的国家，以及开局就有本国产业的吴国；其中确有产值归本国的才记。
+# 出表：已经灭亡的，或者已经没有产值归本国的。关系结束而产业还在的国家留在表里。
+nesnd_cne_refresh_invested_countries = {
+    save_scope_as = nesnd_cne_investor
+    every_subject_or_below = { nesnd_cne_note_invested_country = yes }
+    if = {
+        limit = { is_in_power_bloc = yes }
+        power_bloc = { every_power_bloc_member = { nesnd_cne_note_invested_country = yes } }
+    }
+    every_scope_treaty = {
+        every_scope_article = {
+            limit = { has_type = foreign_investment_rights }
+            source_country = { nesnd_cne_note_invested_country = yes }
+        }
+    }
+    c:USM ?= { nesnd_cne_note_invested_country = yes }
+    every_in_global_list = {
+        variable = nesnd_cne_invested_countries
+        limit = {
+            OR = {
+                is_country_alive = no
+                NOT = { gdp_owned_by = { target = scope:nesnd_cne_investor value > 0 } }
+            }
+        }
+        add_to_temporary_list = nesnd_cne_invested_gone
+    }
+    every_in_list = {
+        list = nesnd_cne_invested_gone
+        save_scope_as = nesnd_cne_invested_leaver
+        remove_list_global_variable = { name = nesnd_cne_invested_countries target = scope:nesnd_cne_invested_leaver }
+    }
+}
+# 国家作用域，scope:nesnd_cne_investor 是投资国。
+nesnd_cne_note_invested_country = {
+    if = {
+        limit = {
+            NOT = { this = scope:nesnd_cne_investor }
+            gdp_owned_by = { target = scope:nesnd_cne_investor value > 0 }
+            NOT = { is_target_in_global_variable_list = { name = nesnd_cne_invested_countries target = this } }
+        }
+        add_to_global_variable_list = { name = nesnd_cne_invested_countries target = this }
     }
 }

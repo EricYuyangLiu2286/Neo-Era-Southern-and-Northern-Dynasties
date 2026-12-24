@@ -16,7 +16,7 @@ nesnd_mu_muzi_set_immortality = {
     }
 }
 
-# Any scope, yearly. The first country to pulse each year does the whole world.
+# Any scope, yearly. The first country to pulse each year renews her immortality.
 nesnd_mu_muzi_yearly = {
     if = {
         limit = {
@@ -24,16 +24,15 @@ nesnd_mu_muzi_yearly = {
             NOT = { has_global_variable = nesnd_mu_muzi_checked }
         }
         set_global_variable = { name = nesnd_mu_muzi_checked days = 300 }
-        every_country = {
-            limit = { any_scope_character = { nesnd_is_mu_muzi = yes } }
-            every_scope_character = {
-                limit = { nesnd_is_mu_muzi = yes }
-                nesnd_mu_muzi_set_immortality = yes
+        # She is stored in global_var:nesnd_mu_muzi_person when created (template on_created, and the stand-in below).
+        if = {
+            limit = { global_var:nesnd_mu_muzi_person ?= { is_character_alive = yes } }
+            global_var:nesnd_mu_muzi_person = {
+                if = {
+                    limit = { is_in_void = no }
+                    nesnd_mu_muzi_set_immortality = yes
+                }
             }
-        }
-        every_character_in_exile_pool = {
-            limit = { nesnd_is_mu_muzi = yes }
-            nesnd_mu_muzi_set_immortality = yes
         }
     }
 }
@@ -48,17 +47,14 @@ nesnd_mu_muzi_monthly = {
             NOT = { has_global_variable = bm_the_book_has_written }
             NOT = { has_global_variable = nesnd_mu_muzi_recalled }
             nesnd_mu_book_home = yes
-            NOT = { any_country = { any_scope_character = { nesnd_is_mu_muzi = yes } } }
-            NOT = { any_character_in_void = { nesnd_is_mu_muzi = yes } }
+            # In a country or in the void: nothing to do.
+            NOT = { global_var:nesnd_mu_muzi_person ?= { is_character_alive = yes is_in_exile_pool = no } }
         }
         set_global_variable = { name = nesnd_mu_muzi_recalled days = 60 }
         save_scope_as = mu_book_home
         if = {
-            limit = { any_character_in_exile_pool = { nesnd_is_mu_muzi = yes } }
-            random_character_in_exile_pool = {
-                limit = { nesnd_is_mu_muzi = yes }
-                transfer_character = scope:mu_book_home
-            }
+            limit = { global_var:nesnd_mu_muzi_person ?= { is_character_alive = yes } }
+            global_var:nesnd_mu_muzi_person = { transfer_character = scope:mu_book_home }
         }
         else = {
             create_character = {
@@ -74,7 +70,10 @@ nesnd_mu_muzi_monthly = {
                     basic_political_operator
                     inspirational_orator
                 }
-                on_created = { set_variable = nesnd_mu_muzi_stand_in }
+                on_created = {
+                    set_variable = nesnd_mu_muzi_stand_in
+                    set_global_variable = { name = nesnd_mu_muzi_person value = this }
+                }
             }
         }
     }

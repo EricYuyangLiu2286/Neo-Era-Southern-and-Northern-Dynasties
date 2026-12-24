@@ -143,23 +143,29 @@ nesnd_ottoman_recovery.4 = {
         if = {
             limit = {
                 exists = scope:nesnd_thrace_taker
-                any_country = {
-                    NOT = { this = root }
-                    has_diplomatic_pact = {
-                        who = scope:nesnd_thrace_taker
-                        type = rivalry
+                scope:nesnd_thrace_taker = {
+                    OR = {
+                        any_rival_country = { NOT = { this = root } }
+                        any_rivaling_country = { NOT = { this = root } }
                     }
                 }
             }
-            every_country = {
-                limit = {
-                    NOT = { this = root }
-                    has_diplomatic_pact = {
-                        who = scope:nesnd_thrace_taker
-                        type = rivalry
-                    }
+            scope:nesnd_thrace_taker = {
+                every_rival_country = {
+                    limit = { NOT = { this = root } }
+                    change_relations = { country = root value = 30 }
                 }
-                change_relations = { country = root value = 30 }
+                # 互为宿敌的已在上面算过。
+                every_rivaling_country = {
+                    limit = {
+                        NOT = { this = root }
+                        save_temporary_scope_as = nesnd_thrace_rivaling_country
+                        scope:nesnd_thrace_taker = {
+                            NOT = { any_rival_country = { this = scope:nesnd_thrace_rivaling_country } }
+                        }
+                    }
+                    change_relations = { country = root value = 30 }
+                }
             }
         }
         else = { custom_tooltip = nesnd_ottoman_recovery.4.no_rival_tt }
@@ -1253,23 +1259,31 @@ nesnd_ottoman_recovery.19 = {
         name = nesnd_ottoman_recovery.19.b
         if = {
             limit = {
-                any_state_region = {
+                sr:region_balkans = {
                     any_scope_state = {
-                        region = sr:region_balkans
                         nesnd_ottoman_state_outside_ottoman_hands = yes
+                        state_region = {
+                            root = { has_claim = prev }
+                        }
                     }
-                    root = { has_claim = prev }
                 }
             }
-            every_state_region = {
-                limit = {
-                    any_scope_state = {
-                        region = sr:region_balkans
+            sr:region_balkans = {
+                every_scope_state = {
+                    limit = {
                         nesnd_ottoman_state_outside_ottoman_hands = yes
+                        state_region = {
+                            root = { has_claim = prev }
+                        }
                     }
-                    root = { has_claim = prev }
+                    owner = {
+                        if = {
+                            limit = { is_subject = yes }
+                            top_overlord ?= { nesnd_ottoman_receive_conquer_goal = yes }
+                        }
+                        else = { nesnd_ottoman_receive_conquer_goal = yes }
+                    }
                 }
-                nesnd_ottoman_conquer_goal_on_holders = yes
             }
         }
         add_modifier = { name = nesnd_ottoman_revenge_west years = 30 is_decaying = yes }
@@ -1294,13 +1308,16 @@ nesnd_ottoman_recovery.20 = {
     }
     immediate = {
         set_variable = nesnd_ottoman_straits_asked
+        nesnd_north_collect_foe_pool = { LIST = nesnd_north_ally_pool }
         if = {
             limit = {
-                any_country = {
+                any_in_list = {
+                    list = nesnd_north_ally_pool
                     nesnd_north_foe_allied_candidate = yes
                 }
             }
-            ordered_country = {
+            ordered_in_list = {
+                list = nesnd_north_ally_pool
                 limit = { nesnd_north_foe_allied_candidate = yes }
                 order_by = nesnd_north_foe_score
                 position = 0
@@ -1315,31 +1332,23 @@ nesnd_ottoman_recovery.20 = {
         if = {
             limit = {
                 exists = scope:nesnd_north_ally_scope
-                any_country = {
-                    is_country_alive = yes
-                    NOT = { this = root }
-                    NOT = { this = scope:nesnd_north_ally_scope }
-                    country_rank >= rank_value:major_power
-                    has_diplomatic_pact = {
-                        who = scope:nesnd_north_ally_scope
-                        type = rivalry
-                        is_initiator = yes
+                scope:nesnd_north_ally_scope = {
+                    any_rivaling_country = {
+                        is_country_alive = yes
+                        NOT = { this = root }
+                        country_rank >= rank_value:major_power
                     }
                 }
             }
-            every_country = {
-                limit = {
-                    is_country_alive = yes
-                    NOT = { this = root }
-                    NOT = { this = scope:nesnd_north_ally_scope }
-                    country_rank >= rank_value:major_power
-                    has_diplomatic_pact = {
-                        who = scope:nesnd_north_ally_scope
-                        type = rivalry
-                        is_initiator = yes
+            scope:nesnd_north_ally_scope = {
+                every_rivaling_country = {
+                    limit = {
+                        is_country_alive = yes
+                        NOT = { this = root }
+                        country_rank >= rank_value:major_power
                     }
+                    change_relations = { country = root value = -30 }
                 }
-                change_relations = { country = root value = -30 }
             }
         }
         else = {

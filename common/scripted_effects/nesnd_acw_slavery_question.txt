@@ -73,10 +73,12 @@ nesnd_hus_west_cleanup = {
         clear_variable_list = nesnd_hus_west_awarded_land
         clear_variable_list = nesnd_hus_west_award_plays
     }
-    every_country = {
+    every_in_global_list = {
+        variable = nesnd_hus_west_land_holders
         limit = { has_variable_list = nesnd_hus_west_held_land }
         clear_variable_list = nesnd_hus_west_held_land
     }
+    clear_global_variable_list = nesnd_hus_west_land_holders
     remove_variable = nesnd_hus_west_auto_claim
     remove_variable = nesnd_hus_west_auto_press
     clear_variable_list = nesnd_hus_west_claims
@@ -98,14 +100,22 @@ nesnd_hus_west_observe_owner = {
             }
         }
         save_temporary_scope_as = nesnd_hus_west_seen_land
-        every_country = {
+        every_in_global_list = {
+            variable = nesnd_hus_west_land_holders
             limit = {
                 nesnd_hus_west_american_side = yes
                 has_variable_list = nesnd_hus_west_held_land is_target_in_variable_list = { name = nesnd_hus_west_held_land target = scope:nesnd_hus_west_seen_land }
             }
             remove_list_variable = { name = nesnd_hus_west_held_land target = scope:nesnd_hus_west_seen_land }
         }
-        owner = { add_to_variable_list = { name = nesnd_hus_west_held_land target = prev } }
+        owner = {
+            add_to_variable_list = { name = nesnd_hus_west_held_land target = prev }
+            # 名单持有国的全局表，nesnd_hus_west_cleanup 清空。
+            if = {
+                limit = { NAND = { has_global_variable_list = nesnd_hus_west_land_holders is_target_in_global_variable_list = { name = nesnd_hus_west_land_holders target = this } } }
+                add_to_global_variable_list = { name = nesnd_hus_west_land_holders target = this }
+            }
+        }
     }
     if = {
         limit = {
@@ -155,7 +165,7 @@ nesnd_hus_west_territorial_award = {
 }
 
 nesnd_hus_west_make_claim = {
-    ordered_state = {
+    ordered_state_in_americas = {
         limit = { nesnd_hus_west_claim_candidate = yes }
         order_by = state_population
         max = 1
@@ -204,8 +214,18 @@ nesnd_hus_west_claim_state = {
 }
 
 nesnd_hus_west_push_east = {
-    ordered_state = {
-        limit = { nesnd_hus_west_press_candidate = yes }
+    # 目标只在东洲国已提出西部宣称的地区里（nesnd_hus_west_press_candidate 的最后一条）。
+    c:HUS = {
+        every_in_list = {
+            variable = nesnd_hus_west_claims
+            every_scope_state = {
+                limit = { nesnd_hus_west_press_candidate = yes }
+                add_to_temporary_list = nesnd_hus_west_press_states
+            }
+        }
+    }
+    ordered_in_list = {
+        list = nesnd_hus_west_press_states
         order_by = state_population
         max = 1
         save_scope_as = nesnd_hus_west_target

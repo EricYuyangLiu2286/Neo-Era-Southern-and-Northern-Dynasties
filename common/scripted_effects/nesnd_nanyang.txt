@@ -194,7 +194,7 @@ nesnd_ny_sinicization_month = {
 }
 
 # 宗主「……局势」每月结算：正在推行汉化时，一成概率在该地区随机一个有这种文化的州引发抗议，事件送给州的所有者。
-# 随机选州照原版 events/brazil/brazilian_slavery.txt 的 random_state。
+# 抗议的州：先选国再选州。
 nesnd_ny_protest_month = {
     if = {
         limit = { nesnd_ny_sinicization_active = { REGION = $REGION$ } }
@@ -202,19 +202,26 @@ nesnd_ny_protest_month = {
             chance = 10
             save_scope_as = nesnd_ny_protest_overlord
             global_var:nesnd_ny_$REGION$_sinicizing = { save_scope_as = nesnd_ny_protest_culture }
-            random_state = {
+            # 先在符合条件的国家里随机选一国（宗主自己，或该地区内它的附属国），再在这一国的州里选，不遍历全世界的州（作者 2026-12-24）。
+            random_country = {
                 limit = {
-                    nesnd_ny_$REGION$_state = yes
-                    owner ?= {
-                        OR = {
-                            this = scope:nesnd_ny_protest_overlord
-                            nesnd_ny_counted = { REGION = $REGION$ }
-                        }
+                    OR = {
+                        this = scope:nesnd_ny_protest_overlord
+                        nesnd_ny_counted = { REGION = $REGION$ }
                     }
-                    any_scope_culture = { this = scope:nesnd_ny_protest_culture }
+                    any_scope_state = {
+                        nesnd_ny_$REGION$_state = yes
+                        any_scope_culture = { this = scope:nesnd_ny_protest_culture }
+                    }
                 }
-                save_scope_as = nesnd_ny_protest_state
-                owner = { trigger_event = { id = nesnd_nanyang.23 popup = yes } }
+                random_scope_state = {
+                    limit = {
+                        nesnd_ny_$REGION$_state = yes
+                        any_scope_culture = { this = scope:nesnd_ny_protest_culture }
+                    }
+                    save_scope_as = nesnd_ny_protest_state
+                }
+                trigger_event = { id = nesnd_nanyang.23 popup = yes }
             }
         }
     }
@@ -223,8 +230,11 @@ nesnd_ny_protest_month = {
 nesnd_ny_report_protest = {
     if = {
         limit = { NOT = { this = scope:nesnd_ny_protest_overlord } }
-        save_scope_value_as = { name = nesnd_ny_protest_choice value = $CHOICE$ }
-        scope:nesnd_ny_protest_overlord ?= { trigger_event = { id = nesnd_nanyang.24 popup = yes } }
+        # 选择存成宗主的变量，事件 24 读它；save_scope_value_as 存的数值在事件里读不到。
+        scope:nesnd_ny_protest_overlord ?= {
+            set_variable = { name = nesnd_ny_protest_choice value = $CHOICE$ }
+            trigger_event = { id = nesnd_nanyang.24 popup = yes }
+        }
     }
 }
 # 请求暂缓（事件 25）、解除暂缓（事件 26）：送给宗主。nesnd_ny_deferral_pending 在宗主答复时删除，最迟与事件一同到期。附属国作用域。

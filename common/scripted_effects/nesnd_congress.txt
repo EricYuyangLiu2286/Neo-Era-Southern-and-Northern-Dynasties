@@ -95,6 +95,63 @@ nesnd_congress_request_peace = {
 	}
 }
 
+# Countries that may sit in the congress: those that start in Europe large enough for a great power,
+# what they can form, and the registered participants of the Polish Problem. Entries stay after a
+# change of tag; dead ones are dropped here every month, and the list is cleared when the Polish
+# chapter ends (je_nesnd_congress). Readers check nesnd_congress_member.
+nesnd_congress_gather_candidates = {
+	nesnd_drop_dead_from_list = { LIST = nesnd_congress_candidates }
+	nesnd_congress_add_candidate = { TAG = FRA }
+	nesnd_congress_add_candidate = { TAG = GBR }
+	nesnd_congress_add_candidate = { TAG = PRU }
+	nesnd_congress_add_candidate = { TAG = RUS }
+	nesnd_congress_add_candidate = { TAG = SPA }
+	nesnd_congress_add_candidate = { TAG = SPC }
+	nesnd_congress_add_candidate = { TAG = SWE }
+	nesnd_congress_add_candidate = { TAG = AUS }
+	nesnd_congress_add_candidate = { TAG = KRA }
+	nesnd_congress_add_candidate = { TAG = TUR }
+	nesnd_congress_add_candidate = { TAG = HUN }
+	nesnd_congress_add_candidate = { TAG = LOM }
+	nesnd_congress_add_candidate = { TAG = SIC }
+	nesnd_congress_add_candidate = { TAG = POR }
+	nesnd_congress_add_candidate = { TAG = BAV }
+	nesnd_congress_add_candidate = { TAG = NET }
+	nesnd_congress_add_candidate = { TAG = DEN }
+	nesnd_congress_add_candidate = { TAG = FRM }
+	nesnd_congress_add_candidate = { TAG = GER }
+	nesnd_congress_add_candidate = { TAG = NGF }
+	nesnd_congress_add_candidate = { TAG = SGF }
+	nesnd_congress_add_candidate = { TAG = HRE }
+	nesnd_congress_add_candidate = { TAG = RHN }
+	nesnd_congress_add_candidate = { TAG = KUK }
+	nesnd_congress_add_candidate = { TAG = ITA }
+	nesnd_congress_add_candidate = { TAG = IBE }
+	nesnd_congress_add_candidate = { TAG = SCA }
+	nesnd_congress_add_candidate = { TAG = UNL }
+	nesnd_congress_add_candidate = { TAG = POL }
+	nesnd_congress_add_candidate = { TAG = PLC }
+	nesnd_congress_add_candidate = { TAG = YUG }
+	nesnd_congress_add_candidate = { TAG = BYZ }
+	nesnd_congress_add_candidate = { TAG = ENG }
+	every_in_global_list = {
+		variable = nesnd_poland_recorded_countries
+		nesnd_congress_record_candidate = yes
+	}
+}
+nesnd_congress_add_candidate = {
+	c:$TAG$ ?= { nesnd_congress_record_candidate = yes }
+}
+nesnd_congress_record_candidate = {
+	if = {
+		limit = {
+			is_country_alive = yes
+			NOT = { is_target_in_global_variable_list = { name = nesnd_congress_candidates target = this } }
+		}
+		add_to_global_variable_list = { name = nesnd_congress_candidates target = this }
+	}
+}
+
 nesnd_congress_choose_chair = {
 	remove_global_variable = nesnd_congress_chair
 	if = {
@@ -108,7 +165,8 @@ nesnd_congress_choose_chair = {
 		set_global_variable = { name = nesnd_congress_chair value = c:FRA }
 	}
 	else = {
-		ordered_country = {
+		ordered_in_global_list = {
+			variable = nesnd_congress_candidates
 			limit = { nesnd_congress_member = yes }
 			order_by = { value = global_country_ranking multiply = -1 }
 			max = 1
@@ -151,7 +209,8 @@ nesnd_congress_begin_agenda = {
 		set_global_variable = { name = nesnd_congress_deadline value = yes days = 60 }
 		if = {
 			limit = { nesnd_congress_agenda_valid = yes }
-			every_country = {
+			every_in_global_list = {
+				variable = nesnd_congress_candidates
 				limit = {
 					OR = { nesnd_congress_member = yes global_var:nesnd_congress_target ?= this }
 				}
@@ -222,7 +281,8 @@ nesnd_congress_resolve = {
 	# leave a ghost vote, and rebellion cleanup prevents inherited duplicate ballots.
 	set_global_variable = { name = nesnd_congress_yes value = 0 }
 	set_global_variable = { name = nesnd_congress_no value = 0 }
-	every_country = {
+	every_in_global_list = {
+		variable = nesnd_congress_candidates
 		limit = {
 			nesnd_congress_member = yes
 			var:nesnd_congress_ballot ?= global_var:nesnd_congress_serial
@@ -382,9 +442,10 @@ nesnd_congress_enact = {
 }
 
 # Country-independent once-per-resolution effect. The contextless JE is looked up
-# through an involved country, so it can be mutated exactly once without FRA.
+# through a candidate involved in it, so it can be mutated exactly once without FRA.
 nesnd_congress_reduce_forest = {
-	random_country = {
+	random_in_global_list = {
+		variable = nesnd_congress_candidates
 		limit = { is_involved_in_journal_entry = je_forest_of_bayonets }
 		je:je_forest_of_bayonets ?= {
 			add_progress = { name = forest_of_bayonets_progress_bar value = -5 }

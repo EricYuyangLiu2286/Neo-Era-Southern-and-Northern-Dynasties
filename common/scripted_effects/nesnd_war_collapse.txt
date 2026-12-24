@@ -16,15 +16,22 @@ nesnd_japan_commit_war_collapse = {
         }
     }
 }
+nesnd_check_capital_defeat = {
+    if = { limit = { nesnd_south_capital_defeat = yes NOT = { has_variable = nesnd_capital_surrender_pending } }
+        trigger_event = { id = usm_civilwar.5 popup = yes }
+    }
+}
+
 nesnd_check_war_collapses = {
     if = {
         limit = { c:USM ?= this is_country_alive = yes }
-        every_country = {
-            limit = { nesnd_south_capital_defeat = yes }
-            if = { limit = { NOT = { has_variable = nesnd_capital_surrender_pending } }
-                trigger_event = { id = usm_civilwar.5 popup = yes }
-            }
-        }
+        # nesnd_south_capital_defeat holds only for a campaign holdout, one of these six.
+        c:HNA ?= { nesnd_check_capital_defeat = yes }
+        c:SIH ?= { nesnd_check_capital_defeat = yes }
+        c:GNG ?= { nesnd_check_capital_defeat = yes }
+        c:PHI ?= { nesnd_check_capital_defeat = yes }
+        c:DEI ?= { nesnd_check_capital_defeat = yes }
+        c:YN1 ?= { nesnd_check_capital_defeat = yes }
         nesnd_japan_commit_war_collapse = yes
     }
 }
@@ -37,9 +44,15 @@ nesnd_queue_war_collapse_check = {
 }
 # Contextless JE scope: update viewers, execute the actual outcome once in USM.
 nesnd_japan_collapse_refresh = {
-    every_country = {
-        limit = { nesnd_japan_collapse_viewer = yes NOT = { is_involved_in_journal_entry = nesnd_japan_war_collapse } }
-        scope:journal_entry ?= { add_involved_country = prev }
+    # Every viewer is Japan or its opponent in the Japanese war, so Japan's own war names them all.
+    c:JAP ?= {
+        every_scope_war = {
+            limit = { diplomatic_play ?= { nesnd_south_wu_japan_play = yes } }
+            every_war_participant = {
+                limit = { nesnd_japan_collapse_viewer = yes NOT = { is_involved_in_journal_entry = nesnd_japan_war_collapse } }
+                scope:journal_entry ?= { add_involved_country = prev }
+            }
+        }
     }
     scope:journal_entry ?= {
         every_scope_je_involved = {

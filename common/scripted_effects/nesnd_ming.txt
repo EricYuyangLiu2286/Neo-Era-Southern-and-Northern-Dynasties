@@ -33,6 +33,55 @@ nesnd_ming_find_rebel_host = {
         set_variable = { name = nesnd_ming_receiver value = c:SIH }
     }
 }
+# Any scope. The Ming cause is over: the Federation has been founded, the South is unified, or no loyalist is left.
+# Nobody is put on nesnd_ming_royals after this.
+nesnd_ming_close_line = {
+    set_global_variable = nesnd_ming_line_closed
+    clear_global_variable_list = nesnd_board_registered_countries
+    clear_global_variable_list = nesnd_ming_royals
+    remove_global_variable = nesnd_ming_line_ending
+}
+# Any scope. The Ming line has reached its end (the Ming Federation formed, or the South unified). The lists go at once,
+# unless a risen province still stands on its own: its victory settlement still looks for the royal house, so the
+# yearly check empties them once no such province is left.
+nesnd_ming_end_line = {
+    if = { limit = { nesnd_any_southern_rebel = { CONDITION = nesnd_southern_rebel_independent } } set_global_variable = nesnd_ming_line_ending }
+    else = { nesnd_ming_close_line = yes }
+}
+# Any scope, yearly (common/on_actions/nesnd_civic.txt) while any of these lists exists. Takes off the members that no
+# longer belong and empties each list whose use has ended.
+nesnd_south_lists_yearly = {
+    if = { limit = { has_global_variable = nesnd_ming_line_ending NOT = { nesnd_any_southern_rebel = { CONDITION = nesnd_southern_rebel_independent } } }
+        nesnd_ming_close_line = yes
+    }
+    # After the settlement only the loyalists on the board's list still matter (the Ming Federation, a refuge for the emperor).
+    if = { limit = { has_global_variable = nesnd_south_settled }
+        nesnd_south_clear_lists = yes
+        clear_global_variable_list = nesnd_jingnan_callers
+        if = { limit = { NOT = { c:USM ?= { has_journal_entry = ce_usm_suppress_rebellion } } }
+            clear_global_variable_list = nesnd_wu_resolve_enemies
+        }
+        every_in_global_list = {
+            variable = nesnd_board_registered_countries
+            limit = { OR = {
+                is_country_alive = no
+                c:USM ?= this
+                NOR = { has_variable = nesnd_restoration_side has_variable = nesnd_ming_court nesnd_board_stance_value = 1 }
+            } }
+            add_to_temporary_list = nesnd_board_countries_gone
+        }
+        every_in_list = { list = nesnd_board_countries_gone remove_list_global_variable = { name = nesnd_board_registered_countries target = this } }
+        if = {
+            limit = {
+                NOT = { has_global_variable = nesnd_ming_line_closed }
+                NOT = { any_in_global_list = { variable = nesnd_board_registered_countries is_country_alive = yes } }
+                NOT = { nesnd_any_southern_rebel = { CONDITION = nesnd_southern_rebel_independent } }
+            }
+            nesnd_ming_close_line = yes
+        }
+    }
+}
+
 # Wu scope, scope:nesnd_ming_host saved. The emperor and his heir leave Nanjing for the host, which becomes the Ming
 # court in exile at once and takes up the restoration journal. Shared by every route.
 nesnd_ming_seat_court = {
@@ -138,13 +187,13 @@ nesnd_ming_restore_existing_claimant = {
             # Preserve the already enthroned living member of the legitimate court.
         } else_if = { limit = { any_scope_character = { has_variable = nesnd_ming_claimant is_character_alive = yes } }
             random_scope_character = { limit = { custom_tooltip = { text = nesnd_ui_ming_claimant_tt has_variable = nesnd_ming_claimant } is_character_alive = yes } set_character_as_ruler = yes }
-        } else_if = { limit = { any_country = { any_scope_character = { has_variable = nesnd_ming_claimant nesnd_ming_claimant_available = yes } } }
-            random_country = { limit = { any_scope_character = { custom_tooltip = { text = nesnd_ui_ming_claimant_tt has_variable = nesnd_ming_claimant } nesnd_ming_claimant_available = yes } }
-                random_scope_character = { limit = { custom_tooltip = { text = nesnd_ui_ming_claimant_tt has_variable = nesnd_ming_claimant } nesnd_ming_claimant_available = yes } nesnd_transfer_restoration_claimant = yes set_character_as_ruler = yes if = { limit = { has_role = character_role_nesnd_ming_refuge } remove_character_role = character_role_nesnd_ming_refuge } }
+        } else_if = { limit = { any_in_global_list = { variable = nesnd_ming_royals nesnd_character_in_a_country = yes has_variable = nesnd_ming_claimant nesnd_ming_claimant_available = yes } }
+            random_in_global_list = { variable = nesnd_ming_royals limit = { nesnd_character_in_a_country = yes custom_tooltip = { text = nesnd_ui_ming_claimant_tt has_variable = nesnd_ming_claimant } nesnd_ming_claimant_available = yes }
+                nesnd_transfer_restoration_claimant = yes set_character_as_ruler = yes if = { limit = { has_role = character_role_nesnd_ming_refuge } remove_character_role = character_role_nesnd_ming_refuge }
             }
         } else = {
-            random_country = { limit = { any_scope_character = { has_template = USM_zhu_jingyin nesnd_ming_claimant_available = yes } }
-                random_scope_character = { limit = { has_template = USM_zhu_jingyin nesnd_ming_claimant_available = yes } nesnd_transfer_restoration_claimant = yes set_character_as_ruler = yes if = { limit = { has_role = character_role_nesnd_ming_refuge } remove_character_role = character_role_nesnd_ming_refuge } }
+            random_in_global_list = { variable = nesnd_ming_royals limit = { nesnd_character_in_a_country = yes has_template = USM_zhu_jingyin nesnd_ming_claimant_available = yes }
+                nesnd_transfer_restoration_claimant = yes set_character_as_ruler = yes if = { limit = { has_role = character_role_nesnd_ming_refuge } remove_character_role = character_role_nesnd_ming_refuge }
             }
         }
     }
@@ -155,7 +204,7 @@ nesnd_ming_validate_dynasty = {
     if = { limit = { has_law_or_variant = law_type:law_monarchy exists = ruler ruler = { nesnd_ming_authorized_dynast = yes } NOT = { has_variable = tag_WUU_var } }
         ruler = { set_variable = nesnd_ming_dynastic_verified set_variable = nesnd_ming_claimant }
         every_scope_character = { limit = { is_heir_of_own_country = yes is_character_alive = yes }
-            set_variable = nesnd_ming_dynastic_verified set_variable = nesnd_ming_legal_heir
+            set_variable = nesnd_ming_dynastic_verified set_variable = nesnd_ming_legal_heir nesnd_ming_list_royal = yes
         }
     }
 }
@@ -180,18 +229,23 @@ nesnd_ming_identify_lineage = {
         if = { limit = { NOT = { has_variable = nesnd_ming_generation } } set_variable = { name = nesnd_ming_generation value = 2 } }
     }
 }
+# Character scope, wherever nesnd_ming_dynastic_verified is set on someone who may not be listed yet.
+nesnd_ming_list_royal = {
+    if = { limit = { NOT = { has_global_variable = nesnd_ming_line_closed } NOT = { is_target_in_global_variable_list = { name = nesnd_ming_royals target = this } } }
+        add_to_global_variable_list = { name = nesnd_ming_royals target = this }
+    }
+}
+
 nesnd_ming_refresh_royal_identity = {
-    every_character = { limit = { is_character_alive = yes } nesnd_ming_identify_lineage = yes }
-    every_character_in_exile_pool = { limit = { is_character_alive = yes } nesnd_ming_identify_lineage = yes }
-    every_character_in_void = { limit = { is_character_alive = yes } nesnd_ming_identify_lineage = yes }
+    every_in_global_list = { variable = nesnd_ming_royals limit = { is_character_alive = yes } nesnd_ming_identify_lineage = yes }
     c:USM ?= { nesnd_mark_original_ming_refs = yes }
     c:HNA ?= { nesnd_mark_original_ming_refs = yes }
     c:SIH ?= { nesnd_mark_original_ming_refs = yes }
-    if = { limit = { NOT = { any_character = { is_character_alive = yes has_variable = nesnd_original_ming_emperor } } }
-        every_character = { limit = { is_character_alive = yes has_template = USM_zhu_kuobing NOT = { has_variable = nesnd_original_ming_heir } } set_variable = nesnd_original_ming_emperor }
+    if = { limit = { NOT = { any_in_global_list = { variable = nesnd_ming_royals is_character_alive = yes has_variable = nesnd_original_ming_emperor } } }
+        every_in_global_list = { variable = nesnd_ming_royals limit = { is_character_alive = yes has_template = USM_zhu_kuobing NOT = { has_variable = nesnd_original_ming_heir } } set_variable = nesnd_original_ming_emperor }
     }
-    if = { limit = { NOT = { any_character = { is_character_alive = yes has_variable = nesnd_original_ming_heir } } }
-        every_character = { limit = { is_character_alive = yes has_template = USM_zhu_zuoyu NOT = { has_variable = nesnd_original_ming_emperor } } set_variable = nesnd_original_ming_heir }
+    if = { limit = { NOT = { any_in_global_list = { variable = nesnd_ming_royals is_character_alive = yes has_variable = nesnd_original_ming_heir } } }
+        every_in_global_list = { variable = nesnd_ming_royals limit = { is_character_alive = yes has_template = USM_zhu_zuoyu NOT = { has_variable = nesnd_original_ming_emperor } } set_variable = nesnd_original_ming_heir }
     }
 }
 # The new character is a living guest until the accepted restoration option enthrones them.
@@ -208,6 +262,7 @@ nesnd_ming_create_dynast = {
         ideology = ideology_traditionalist
         on_created = {
             set_variable = nesnd_ming_dynastic_verified
+            nesnd_ming_list_royal = yes
             set_variable = $LINE_FLAG$
             set_variable = { name = nesnd_ming_generation value = $GENERATION$ }
             add_character_role = character_role_nesnd_ming_refuge
@@ -224,8 +279,8 @@ nesnd_ming_find_ning_dynast = {
         random_scope_character = { limit = { has_variable = nesnd_original_ming_emperor nesnd_ming_recruitable_royal = yes } save_scope_as = nesnd_ming_available_dynast }
     }
     if = {
-        limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_character = { has_variable = nesnd_original_ming_emperor nesnd_ming_recruitable_royal = yes } }
-        random_character = { limit = { has_variable = nesnd_original_ming_emperor nesnd_ming_recruitable_royal = yes } save_scope_as = nesnd_ming_available_dynast }
+        limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_in_global_list = { variable = nesnd_ming_royals has_variable = nesnd_original_ming_emperor nesnd_ming_recruitable_royal = yes } }
+        random_in_global_list = { variable = nesnd_ming_royals limit = { has_variable = nesnd_original_ming_emperor nesnd_ming_recruitable_royal = yes } save_scope_as = nesnd_ming_available_dynast }
     }
     if = {
         limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_character_in_exile_pool = { has_variable = nesnd_original_ming_emperor nesnd_ming_recruitable_royal = yes } }
@@ -240,8 +295,8 @@ nesnd_ming_find_ning_dynast = {
         random_scope_character = { limit = { has_variable = nesnd_original_ming_heir nesnd_ming_recruitable_royal = yes } save_scope_as = nesnd_ming_available_dynast }
     }
     if = {
-        limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_character = { has_variable = nesnd_original_ming_heir nesnd_ming_recruitable_royal = yes } }
-        random_character = { limit = { has_variable = nesnd_original_ming_heir nesnd_ming_recruitable_royal = yes } save_scope_as = nesnd_ming_available_dynast }
+        limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_in_global_list = { variable = nesnd_ming_royals has_variable = nesnd_original_ming_heir nesnd_ming_recruitable_royal = yes } }
+        random_in_global_list = { variable = nesnd_ming_royals limit = { has_variable = nesnd_original_ming_heir nesnd_ming_recruitable_royal = yes } save_scope_as = nesnd_ming_available_dynast }
     }
     if = {
         limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_character_in_exile_pool = { has_variable = nesnd_original_ming_heir nesnd_ming_recruitable_royal = yes } }
@@ -256,8 +311,8 @@ nesnd_ming_find_ning_dynast = {
         random_scope_character = { limit = { has_variable = nesnd_ming_ning_line nesnd_ming_recruitable_royal = yes } save_scope_as = nesnd_ming_available_dynast }
     }
     if = {
-        limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_character = { has_variable = nesnd_ming_ning_line nesnd_ming_recruitable_royal = yes } }
-        random_character = { limit = { has_variable = nesnd_ming_ning_line nesnd_ming_recruitable_royal = yes } save_scope_as = nesnd_ming_available_dynast }
+        limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_in_global_list = { variable = nesnd_ming_royals has_variable = nesnd_ming_ning_line nesnd_ming_recruitable_royal = yes } }
+        random_in_global_list = { variable = nesnd_ming_royals limit = { has_variable = nesnd_ming_ning_line nesnd_ming_recruitable_royal = yes } save_scope_as = nesnd_ming_available_dynast }
     }
     if = {
         limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_character_in_exile_pool = { has_variable = nesnd_ming_ning_line nesnd_ming_recruitable_royal = yes } }
@@ -272,8 +327,8 @@ nesnd_ming_find_ning_dynast = {
         random_scope_character = { limit = { nesnd_ming_recruitable_royal = yes } save_scope_as = nesnd_ming_available_dynast }
     }
     if = {
-        limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_character = { nesnd_ming_recruitable_royal = yes } }
-        random_character = { limit = { nesnd_ming_recruitable_royal = yes } save_scope_as = nesnd_ming_available_dynast }
+        limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_in_global_list = { variable = nesnd_ming_royals nesnd_ming_recruitable_royal = yes } }
+        random_in_global_list = { variable = nesnd_ming_royals limit = { nesnd_ming_recruitable_royal = yes } save_scope_as = nesnd_ming_available_dynast }
     }
     if = {
         limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_character_in_exile_pool = { nesnd_ming_recruitable_royal = yes } }
@@ -291,7 +346,7 @@ nesnd_ming_generate_ning_dynast = {
             nesnd_rebel_can_commit_settlement = yes
             NOT = { has_variable = nesnd_ming_generation_in_progress }
             NOT = { has_global_variable = nesnd_ming_generation_cooldown }
-            NOR = { any_character = { nesnd_ming_recruitable_royal = yes } any_character_in_exile_pool = { nesnd_ming_recruitable_royal = yes } any_character_in_void = { nesnd_ming_recruitable_royal = yes } }
+            NOT = { any_in_global_list = { variable = nesnd_ming_royals nesnd_ming_recruitable_royal = yes } }
         }
         clear_saved_scope = nesnd_ming_generated_candidate
         set_variable = { name = nesnd_ming_generation_in_progress days = 1 }
@@ -299,7 +354,8 @@ nesnd_ming_generate_ning_dynast = {
         if = { limit = { NOT = { has_global_variable = nesnd_ming_ning_generation_highwater } } set_global_variable = { name = nesnd_ming_ning_generation_highwater value = 1 } }
         if = {
             limit = { has_global_variable = nesnd_ming_ning_generation_highwater }
-            every_character = {
+            every_in_global_list = {
+                variable = nesnd_ming_royals
                 limit = { has_variable = nesnd_ming_ning_line has_variable = nesnd_ming_generation }
                 if = { limit = { var:nesnd_ming_generation > global_var:nesnd_ming_ning_generation_highwater } set_global_variable = { name = nesnd_ming_ning_generation_highwater value = var:nesnd_ming_generation } }
             }
@@ -366,8 +422,8 @@ nesnd_ming_find_huai_dynast = {
         random_scope_character = { limit = { nesnd_ming_recruitable_huai = yes } save_scope_as = nesnd_ming_available_dynast }
     }
     if = {
-        limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_character = { nesnd_ming_recruitable_huai = yes } }
-        random_character = { limit = { nesnd_ming_recruitable_huai = yes } save_scope_as = nesnd_ming_available_dynast }
+        limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_in_global_list = { variable = nesnd_ming_royals nesnd_ming_recruitable_huai = yes } }
+        random_in_global_list = { variable = nesnd_ming_royals limit = { nesnd_ming_recruitable_huai = yes } save_scope_as = nesnd_ming_available_dynast }
     }
     if = {
         limit = { NOT = { exists = scope:nesnd_ming_available_dynast } any_character_in_exile_pool = { nesnd_ming_recruitable_huai = yes } }
@@ -385,7 +441,7 @@ nesnd_ming_generate_huai_dynast = {
             nesnd_rebel_can_commit_settlement = yes
             NOT = { has_variable = nesnd_ming_generation_in_progress }
             NOT = { has_global_variable = nesnd_ming_generation_cooldown }
-            NOR = { any_character = { nesnd_ming_recruitable_huai = yes } any_character_in_exile_pool = { nesnd_ming_recruitable_huai = yes } any_character_in_void = { nesnd_ming_recruitable_huai = yes } }
+            NOT = { any_in_global_list = { variable = nesnd_ming_royals nesnd_ming_recruitable_huai = yes } }
         }
         clear_saved_scope = nesnd_ming_generated_candidate
         set_variable = { name = nesnd_ming_generation_in_progress days = 1 }
@@ -393,7 +449,8 @@ nesnd_ming_generate_huai_dynast = {
         if = { limit = { NOT = { has_global_variable = nesnd_ming_huai_generation_highwater } } set_global_variable = { name = nesnd_ming_huai_generation_highwater value = 2 } }
         if = {
             limit = { has_global_variable = nesnd_ming_huai_generation_highwater }
-            every_character = {
+            every_in_global_list = {
+                variable = nesnd_ming_royals
                 limit = { has_variable = nesnd_ming_huai_line has_variable = nesnd_ming_generation }
                 if = { limit = { var:nesnd_ming_generation > global_var:nesnd_ming_huai_generation_highwater } set_global_variable = { name = nesnd_ming_huai_generation_highwater value = var:nesnd_ming_generation } }
             }
@@ -455,6 +512,7 @@ nesnd_ming_name_new_dynastic_heir = {
                 limit = { owner.ruler = { has_variable = nesnd_ming_ning_line has_variable = nesnd_ming_generation } }
                 set_variable = nesnd_ming_dynastic_verified
                 set_variable = nesnd_ming_ning_line
+                nesnd_ming_list_royal = yes
                 if = {
                     limit = { owner.ruler = { var:nesnd_ming_generation < 5 } }
                     set_variable = { name = nesnd_ming_generation value = { value = owner.ruler.var:nesnd_ming_generation add = 1 } }
@@ -499,6 +557,7 @@ nesnd_ming_name_new_dynastic_heir = {
                 limit = { owner.ruler = { has_variable = nesnd_ming_huai_line has_variable = nesnd_ming_generation } }
                 set_variable = nesnd_ming_dynastic_verified
                 set_variable = nesnd_ming_huai_line
+                nesnd_ming_list_royal = yes
                 if = {
                     limit = { owner.ruler = { var:nesnd_ming_generation < 5 } }
                     set_variable = { name = nesnd_ming_generation value = { value = owner.ruler.var:nesnd_ming_generation add = 1 } }
@@ -657,7 +716,7 @@ nesnd_ming_resolve_court_migration = {
             NOT = { has_global_variable = nesnd_south_settled }
             OR = {
                 any_diplomatic_play = { has_variable = this_is_nanming_civilwar_var initiator = root }
-                any_country = { has_variable = usm_opposition_country NOT = { c:JAP ?= this } has_war_with = root }
+                nesnd_any_southern_rebel = { CONDITION = nesnd_southern_rebel_at_war }
             }
         }
         clear_saved_scope = nesnd_ming_host

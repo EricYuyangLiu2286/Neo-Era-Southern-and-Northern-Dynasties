@@ -113,13 +113,17 @@ nesnd_south_campaign_resolved = {
 nesnd_south_fans_settled = {
     nesnd_south_wu_survives = yes
     custom_tooltip = { text = nesnd_south_fans_settled_tt
-        NOT = { any_country = { is_country_alive = yes OR = { c:HNA ?= this c:SIH ?= this c:GNG ?= this } NOT = { is_subject_of = c:USM } } }
+        NOR = {
+            c:HNA ?= { is_country_alive = yes NOT = { is_subject_of = c:USM } }
+            c:SIH ?= { is_country_alive = yes NOT = { is_subject_of = c:USM } }
+            c:GNG ?= { is_country_alive = yes NOT = { is_subject_of = c:USM } }
+        }
     }
 }
 nesnd_south_wu_total_victory = {
     c:USM ?= this has_global_variable = usm_civilwar_occured
     OR = { nesnd_south_fans_settled = yes nesnd_south_campaign_resolved = yes }
-    NOT = { any_country = { is_country_alive = yes has_variable = usm_opposition_country NOT = { is_subject_of = root } NOT = { c:JAP ?= this } } }
+    NOT = { nesnd_any_southern_rebel = { CONDITION = nesnd_southern_rebel_free } }
 }
 
 # Diplomatic-play scope. Only the southern campaign can issue a military defeat receipt.
@@ -268,6 +272,31 @@ nesnd_any_campaign_country = {
         c:PHI ?= { $CONDITION$ = yes }
         c:DEI ?= { $CONDITION$ = yes }
         c:YN1 ?= { $CONDITION$ = yes }
+    }
+}
+
+nesnd_holdout_at_war_with_root = { nesnd_south_campaign_holdout = yes has_war_with = root }
+nesnd_holdout_petition_open = { has_variable = nesnd_holdout_north_awaited has_variable = nesnd_holdout_north_clock }
+
+# usm_opposition_country is only ever set on Shu, Chu, Huai (nesnd_south_tilt.100, nesnd_south_default_fate,
+# nesnd_south_resolve) and Japan (usm_civilwar.23). Japan fights its own war, so the mainland tests name the other three.
+nesnd_any_southern_rebel = {
+    OR = {
+        c:SIH ?= { $CONDITION$ = yes }
+        c:HNA ?= { $CONDITION$ = yes }
+        c:GNG ?= { $CONDITION$ = yes }
+    }
+}
+nesnd_southern_rebel_alive = { is_country_alive = yes has_variable = usm_opposition_country }
+nesnd_southern_rebel_independent = { nesnd_southern_rebel_alive = yes is_subject = no }
+nesnd_southern_rebel_free = { nesnd_southern_rebel_alive = yes NOT = { is_subject_of = root } }
+nesnd_southern_rebel_at_war = { nesnd_southern_rebel_alive = yes has_war_with = c:USM }
+nesnd_southern_rebel_capital_lost = { nesnd_southern_rebel_alive = yes NOT = { is_subject_of = c:USM } nesnd_south_capital_defeat = yes }
+
+# State region scope, ROOT = Wu: some of it is owned by a country that is not Wu, a Wu subject or a Wu ally.
+nesnd_usm_frontier_region_lost = {
+    any_scope_state = {
+        NOT = { owner = { OR = { this = ROOT is_subject_of = ROOT any_scope_ally = { this = ROOT } } } }
     }
 }
 
@@ -478,15 +507,10 @@ nesnd_postwar_original_royal_available = {
     }
 }
 nesnd_postwar_has_original_royal = {
-    any_character = {
+    any_in_global_list = {
+        variable = nesnd_ming_royals
         OR = { custom_tooltip = { text = nesnd_ui_original_ming_emperor_tt has_variable = nesnd_original_ming_emperor } custom_tooltip = { text = nesnd_ui_original_ming_heir_tt has_variable = nesnd_original_ming_heir } }
         nesnd_postwar_original_royal_available = yes
-    }
-}
-nesnd_postwar_gng_has_local_dynast = {
-    OR = {
-        nesnd_postwar_ruling_dynast = yes
-        any_scope_character = { is_character_alive = yes is_heir_of_own_country = yes nesnd_ming_authorized_dynast = yes }
     }
 }
 nesnd_postwar_special_victor = { OR = { c:SIH ?= this c:HNA ?= this c:GNG ?= this } }
@@ -598,8 +622,12 @@ nesnd_tilt_court_ming = { c:USM ?= { nesnd_board_stance_value = 1 } }
 # Wu scope. Nobody is left to raise the banner: no province has risen, and none of Shu, Chu and Huai is still a subject.
 nesnd_tilt_no_rebel_left = {
     # Japan against Wu fights its own war (Eastern Intervention) and is not a risen province (2026-12-22).
-    NOT = { any_country = { is_country_alive = yes has_variable = usm_opposition_country NOT = { c:JAP ?= this } } }
-    NOT = { any_country = { nesnd_tilt_member = yes nesnd_tilt_mainland = yes is_subject_of = c:USM } }
+    NOT = { nesnd_any_southern_rebel = { CONDITION = nesnd_southern_rebel_alive } }
+    NOR = {
+        c:SIH ?= { nesnd_tilt_member = yes is_subject_of = c:USM }
+        c:HNA ?= { nesnd_tilt_member = yes is_subject_of = c:USM }
+        c:GNG ?= { nesnd_tilt_member = yes is_subject_of = c:USM }
+    }
 }
 nesnd_tilt_group_indo = { nesnd_tilt_member = yes OR = { c:KHN ?= this c:SHS ?= this c:TGU ?= this c:PGU ?= this c:ARK ?= this c:BUR ?= this c:DAI ?= this c:SIA ?= this c:CHP ?= this c:CMI ?= this c:LUA ?= this c:CAM ?= this } }
 nesnd_tilt_group_nus = { nesnd_tilt_member = yes OR = { c:BRU ?= this c:BLG ?= this c:LAN ?= this c:BNJ ?= this c:KTI ?= this } }
