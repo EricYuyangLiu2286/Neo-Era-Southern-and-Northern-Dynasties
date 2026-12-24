@@ -7,8 +7,7 @@
         set_variable = { name = nesnd_phi_active_route value = 0 }
         set_variable = { name = nesnd_phi_last_route value = 1 }
         set_variable = { name = nesnd_phi_quote value = 0 }
-        set_variable = { name = nesnd_phi_unemployment value = 0 }
-        set_variable = { name = nesnd_phi_starving value = 0 }
+        set_variable = { name = nesnd_phi_sol value = 0 }
         set_variable = { name = nesnd_phi_budget value = 0 }
         set_variable = { name = nesnd_phi_needed_crew value = 0 }
     }
@@ -17,13 +16,14 @@ nesnd_phi_measure = {
     nesnd_phi_initialize = yes
     set_variable = { name = nesnd_phi_budget value = net_fixed_income }
     set_variable = { name = nesnd_phi_needed_crew value = this.total_crew_needed }
-    set_variable = { name = nesnd_phi_unemployment value = 1 }
-    set_variable = { name = nesnd_phi_starving value = 1 }
-    save_temporary_scope_value_as = { name = nesnd_phi_current_workforce value = nesnd_phi_workforce }
-    if = { limit = { scope:nesnd_phi_current_workforce > 0 }
-        set_variable = { name = nesnd_phi_unemployment value = { value = nesnd_phi_unemployed divide = scope:nesnd_phi_current_workforce } }
-        set_variable = { name = nesnd_phi_starving value = { value = nesnd_phi_starving divide = scope:nesnd_phi_current_workforce } }
-    }
+    # 只记给提示看的平均生活水平；民生条件本身直接读引擎（nesnd_phi_households_ready）。原先这里每月扫三遍全国人口算失业和饥饿份额。
+    set_variable = { name = nesnd_phi_sol value = average_sol }
+    # 五个记号只给「巩固条件」提示画勾叉（本地化里读 IsSet），条件本身仍由 nesnd_phi_score_value 判定。
+    if = { limit = { nesnd_phi_fiscal_ready = yes } set_variable = nesnd_phi_fiscal_ok } else = { remove_variable = nesnd_phi_fiscal_ok }
+    if = { limit = { army_size >= 35 } set_variable = nesnd_phi_army_ok } else = { remove_variable = nesnd_phi_army_ok }
+    if = { limit = { nesnd_phi_fleet_ready = yes } set_variable = nesnd_phi_fleet_ok } else = { remove_variable = nesnd_phi_fleet_ok }
+    if = { limit = { nesnd_phi_sol_ready = yes } set_variable = nesnd_phi_sol_ok } else = { remove_variable = nesnd_phi_sol_ok }
+    if = { limit = { nesnd_phi_jobs_ready = yes } set_variable = nesnd_phi_jobs_ok } else = { remove_variable = nesnd_phi_jobs_ok }
 }
 # 达标项数（nesnd_phi_score_value）直接写入条；连续月数条由 nesnd_phi_month 自己加减，不在这里写。
 nesnd_phi_display = {
@@ -538,13 +538,16 @@ nesnd_phi_month = {
     if = { limit = { var:nesnd_phi_stage = 3 NOT = { has_variable = nesnd_phi_creating } }
         nesnd_phi_clear_pending = yes set_variable = { name = nesnd_phi_cooldown days = 30 }
     }
-    nesnd_phi_measure = yes
-    # 连续达标月数就是条 nesnd_phi_continuity_bar 的读数（条上限 3）。
-    if = { limit = { nesnd_phi_score_value >= 4 is_at_war = no }
-        je:nesnd_phi_service_recovery ?= { add_progress = { name = nesnd_phi_continuity_bar value = 1 } }
+    # 测量和两根条只在日志还开着时才做；日志完成后这些读数没有用处，完成时已清掉（作者 2026-12-24：不用的变量就删）。
+    if = { limit = { has_journal_entry = nesnd_phi_service_recovery }
+        nesnd_phi_measure = yes
+        # 连续达标月数就是条 nesnd_phi_continuity_bar 的读数（条上限 3）。
+        if = { limit = { nesnd_phi_score_value >= 4 is_at_war = no }
+            je:nesnd_phi_service_recovery ?= { add_progress = { name = nesnd_phi_continuity_bar value = 1 } }
+        }
+        else = { je:nesnd_phi_service_recovery ?= { set_bar_progress = { name = nesnd_phi_continuity_bar value = 0 } } }
+        nesnd_phi_display = yes
     }
-    else = { je:nesnd_phi_service_recovery ?= { set_bar_progress = { name = nesnd_phi_continuity_bar value = 0 } } }
-    nesnd_phi_display = yes
 }
 # Payer-side death/term guard: recipient monthly events may no longer run after annexation.
 nesnd_phi_payer_month = {

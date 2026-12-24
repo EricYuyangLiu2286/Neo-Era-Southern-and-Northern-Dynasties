@@ -104,21 +104,7 @@ nesnd_settlement_race_hus_population = {
 		variable = nesnd_settlement_race_regions
 		every_scope_state = {
 			every_scope_culture = {
-				limit = {
-					OR = {
-						has_discrimination_trait = heritage_han
-						has_discrimination_trait = heritage_manchu
-						has_discrimination_trait = heritage_mongolian
-						AND = {
-							has_discrimination_trait_group = heritage_group_indigenous_american
-							nesnd_native_khanate_target_culture = yes
-							prev.owner ?= {
-								OR = { c:HUS ?= this was_formed_from = HUS }
-								has_variable = nesnd_khanate_compact_settled
-							}
-						}
-					}
-				}
+				limit = { nesnd_settlement_race_hus_side = yes }
 				prev = { add = "population_by_culture(prev)" }
 			}
 		}
@@ -131,25 +117,14 @@ nesnd_settlement_race_usa_population = {
 		variable = nesnd_settlement_race_regions
 		every_scope_state = {
 			every_scope_culture = {
-				limit = {
-					OR = {
-						has_discrimination_trait_group = heritage_group_european
-						AND = {
-							has_discrimination_trait_group = heritage_group_indigenous_american
-							nesnd_native_khanate_target_culture = yes
-							prev.owner ?= {
-								OR = { c:USA ?= this was_formed_from = USA }
-								has_variable = nesnd_khanate_compact_settled
-							}
-						}
-					}
-				}
+				limit = { nesnd_settlement_race_usa_side = yes }
 				prev = { add = "population_by_culture(prev)" }
 			}
 		}
 	}
 }
 
+# 达标结局实时算的平衡；每月的条由 nesnd_settlement_race_update_bar 一遍数完，不用这个（作者 2026-12-24）。
 nesnd_settlement_race_balance = {
 	value = nesnd_settlement_race_hus_population
 	subtract = nesnd_settlement_race_usa_population
@@ -158,6 +133,14 @@ nesnd_settlement_race_balance = {
 		min = 1
 	}
 	multiply = 100
+	add = nesnd_settlement_race_credits
+	min = -100
+	max = 100
+}
+
+# 两国推动定居等攒下的分，东洲为正、美国为负。
+nesnd_settlement_race_credits = {
+	value = 0
 	if = {
 		limit = { c:HUS ?= { has_variable = nesnd_settlement_race_score_credit } }
 		add = c:HUS.var:nesnd_settlement_race_score_credit
@@ -166,8 +149,6 @@ nesnd_settlement_race_balance = {
 		limit = { c:USA ?= { has_variable = nesnd_settlement_race_score_credit } }
 		subtract = c:USA.var:nesnd_settlement_race_score_credit
 	}
-	min = -100
-	max = 100
 }
 
 # ==== 北美：nesnd_hus_economy ====
@@ -379,26 +360,24 @@ nesnd_native_khanate_population = {
     }
 }
 
+# 蒙古人与平原各族的人口加权平均生活水平。逐文化读引擎算好的平均数，按各文化占全国人口的比例加权，不再逐人口算（作者 2026-12-24）。作用域：国家。
 nesnd_native_khanate_living_standard = {
     value = 0
-    every_scope_pop = {
-        limit = { culture = { nesnd_native_khanate_target_culture = yes } }
-        add = { value = standard_of_living multiply = total_size }
+    every_scope_culture = {
+        limit = { nesnd_native_khanate_target_culture = yes }
+        prev = { add = { value = "average_sol_for_culture(prev)" multiply = "culture_percent_country(prev)" } }
     }
-    divide = { value = nesnd_native_khanate_population min = 1 }
-}
-
-# Pops of a primary culture are no longer slighted (8.4: Mongols after the five peoples button).
-nesnd_native_khanate_mongol_acceptance_gap = {
-    value = 0
-    every_scope_pop = {
-        limit = {
-            has_pop_culture = mongol
+    divide = {
+        value = 0
+        every_scope_culture = {
+            limit = { nesnd_native_khanate_target_culture = yes }
+            prev = { add = "culture_percent_country(prev)" }
         }
-        add = { value = pop_acceptance subtract = acceptance_status_3 multiply = total_size }
+        min = 0.00001
     }
 }
 
+# 平原各族待遇差额。「草原上的万户」开着时条读月结存好的变量，这里只供它没开时的「平原殷民迁徙」（作者 2026-12-24）。
 nesnd_native_khanate_plains_acceptance_gap = {
     value = 0
     every_scope_pop = {
@@ -407,14 +386,6 @@ nesnd_native_khanate_plains_acceptance_gap = {
             NOT = { has_pop_culture = mongol }
         }
         add = { value = pop_acceptance subtract = acceptance_status_3 multiply = total_size }
-    }
-}
-
-nesnd_native_khanate_radical_gap = {
-    value = 0
-    every_scope_pop = {
-        limit = { culture = { nesnd_native_khanate_target_culture = yes } }
-        add = { value = pop_radical_fraction subtract = 0.15 multiply = total_size }
     }
 }
 

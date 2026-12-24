@@ -2445,12 +2445,41 @@ nesnd_ottoman_rumelia_clear_held = {
 }
 
 # nesnd_ottoman_unity.txt
+# 本国文化只扫一遍，四组份额同时累加；只由日志的 immediate 和月结调用，日志结束后不再量（作者 2026-12-24）。
 nesnd_ottoman_unity_measure_cultures = {
     set_variable = { name = nesnd_ottoman_turkish_share value = nesnd_ottoman_turkish_share_sample }
-    set_variable = { name = nesnd_ottoman_arab_share value = nesnd_ottoman_arab_share_sample }
-    set_variable = { name = nesnd_ottoman_han_share value = nesnd_ottoman_han_share_sample }
-    set_variable = { name = nesnd_ottoman_african_share value = nesnd_ottoman_african_share_sample }
-    set_variable = { name = nesnd_ottoman_slavic_share value = nesnd_ottoman_slavic_share_sample }
+    set_local_variable = { name = nesnd_ottoman_arab_sum value = 0 }
+    set_local_variable = { name = nesnd_ottoman_han_sum value = 0 }
+    set_local_variable = { name = nesnd_ottoman_african_sum value = 0 }
+    set_local_variable = { name = nesnd_ottoman_slavic_sum value = 0 }
+    if = {
+        limit = {
+            is_country_alive = yes
+            total_population > 0
+        }
+        every_scope_culture = {
+            if = {
+                limit = { nesnd_ottoman_culture_arab = yes }
+                prev = { change_local_variable = { name = nesnd_ottoman_arab_sum add = "culture_percent_country(prev)" } }
+            }
+            else_if = {
+                limit = { nesnd_ottoman_culture_han = yes }
+                prev = { change_local_variable = { name = nesnd_ottoman_han_sum add = "culture_percent_country(prev)" } }
+            }
+            else_if = {
+                limit = { nesnd_ottoman_culture_african = yes }
+                prev = { change_local_variable = { name = nesnd_ottoman_african_sum add = "culture_percent_country(prev)" } }
+            }
+            else_if = {
+                limit = { nesnd_ottoman_culture_slavic = yes }
+                prev = { change_local_variable = { name = nesnd_ottoman_slavic_sum add = "culture_percent_country(prev)" } }
+            }
+        }
+    }
+    set_variable = { name = nesnd_ottoman_arab_share value = { value = local_var:nesnd_ottoman_arab_sum min = 0 max = 1 } }
+    set_variable = { name = nesnd_ottoman_han_share value = { value = local_var:nesnd_ottoman_han_sum min = 0 max = 1 } }
+    set_variable = { name = nesnd_ottoman_african_share value = { value = local_var:nesnd_ottoman_african_sum min = 0 max = 1 } }
+    set_variable = { name = nesnd_ottoman_slavic_share value = { value = local_var:nesnd_ottoman_slavic_sum min = 0 max = 1 } }
 }
 nesnd_ottoman_unity_initialize = {
     if = {
@@ -2484,7 +2513,6 @@ nesnd_ottoman_unity_initialize = {
                 value = average_sol
             }
         }
-        nesnd_ottoman_unity_measure_cultures = yes
     }
 }
 nesnd_ottoman_unity_restore = {
@@ -2577,6 +2605,7 @@ nesnd_ottoman_unity_monthly = {
     if = {
         limit = { nesnd_ottoman_unity_live = yes }
         nesnd_ottoman_unity_initialize = yes
+        nesnd_ottoman_unity_measure_cultures = yes
         set_variable = { name = nesnd_ottoman_sol_change value = 0 }
         if = {
             limit = { total_population > 0 }

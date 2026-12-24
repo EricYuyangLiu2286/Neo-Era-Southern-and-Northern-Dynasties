@@ -805,16 +805,28 @@ nesnd_per_stance_monthly = {
 nesnd_qe1_unity_sync = {
 	if = { limit = { has_journal_entry = nesnd_qe1_unity_journal } je:nesnd_qe1_unity_journal = { set_bar_progress = { name = nesnd_qe1_unity_bar value = root.var:nesnd_qe1_unity } } }
 }
+# 本国各州扫一遍，同时数污染超过 100 的州和正在饥荒的州，供团结度的污染、饥荒两项读取（作者 2026-12-24）。日志结束时清掉。
+nesnd_qe1_unity_measure_states = {
+	set_local_variable = { name = nesnd_qe1_polluted value = 0 }
+	set_local_variable = { name = nesnd_qe1_famine value = 0 }
+	every_scope_state = {
+		if = { limit = { state_region = { pollution_amount > 100 } } change_local_variable = { name = nesnd_qe1_polluted add = 1 } }
+		if = { limit = { has_famine = yes } change_local_variable = { name = nesnd_qe1_famine add = 1 } }
+	}
+	set_variable = { name = nesnd_qe1_polluted_states value = local_var:nesnd_qe1_polluted }
+	set_variable = { name = nesnd_qe1_famine_states value = local_var:nesnd_qe1_famine }
+}
 nesnd_qe1_unity_monthly = {
 	if = { limit = { nesnd_qe1_unity_live = yes }
 		nesnd_qe1_record_peak_states = yes
-		nesnd_qe1_measure_heritages = yes
 
-		set_variable = { name = nesnd_qe1_sol_current value = nesnd_qe1_average_sol }
+		# 全国平均生活水平直接读引擎；原先每月逐州逐人口自己算一遍（作者 2026-12-24）。
+		set_variable = { name = nesnd_qe1_sol_current value = average_sol }
 		set_variable = { name = nesnd_qe1_sol_change value = 0 }
 		if = { limit = { has_variable = nesnd_qe1_sol_previous } set_variable = { name = nesnd_qe1_sol_change value = { value = var:nesnd_qe1_sol_current subtract = var:nesnd_qe1_sol_previous } } }
 		set_variable = { name = nesnd_qe1_sol_previous value = var:nesnd_qe1_sol_current }
 		if = { limit = { is_at_war = yes } change_variable = { name = nesnd_qe1_war_months add = 1 } } else = { set_variable = { name = nesnd_qe1_war_months value = 0 } }
+		nesnd_qe1_unity_measure_states = yes
 		change_variable = { name = nesnd_qe1_unity add = nesnd_qe1_unity_delta }
 		clamp_variable = { name = nesnd_qe1_unity min = 0 max = 100 }
 		if = { limit = { var:nesnd_qe1_unity > 75 has_variable = nesnd_qe1_next_all }
@@ -1392,9 +1404,6 @@ nesnd_qe1_select_old_identity = {
 }
 
 
-nesnd_qe1_measure_heritages = {
-	if = { limit = { nesnd_qe1_country = yes } set_variable = { name = nesnd_qe1_heritage_count value = nesnd_qe1_foreign_heritages } }
-}
 
 # nesnd_qe1_intrigue.txt
 # 「伊犁的朝议」的朝争条与朝中一时偏向。Root = country。
@@ -1533,6 +1542,18 @@ s:STATE_JINGNAN = { add_claim = root }
 }
 
 # nesnd_qe1_sol_bonus.txt
+# 按职业累加用的三个局部变量：n 人数，s 人数×生活水平，f 人数×影响系数。只给 nesnd_qe1_measure_sol_bonus 用。
+nesnd_qe1_sol_zero = {
+	set_local_variable = { name = nesnd_qe1_n_$TYPE$ value = 0 }
+	set_local_variable = { name = nesnd_qe1_s_$TYPE$ value = 0 }
+	set_local_variable = { name = nesnd_qe1_f_$TYPE$ value = 0 }
+}
+# 人口作用域。
+nesnd_qe1_sol_tally = {
+	change_local_variable = { name = nesnd_qe1_n_$TYPE$ add = total_size }
+	change_local_variable = { name = nesnd_qe1_s_$TYPE$ add = { value = total_size multiply = standard_of_living } }
+	change_local_variable = { name = nesnd_qe1_f_$TYPE$ add = { value = total_size multiply = nesnd_qe1_pop_sol_impact } }
+}
 nesnd_qe1_measure_sol_bonus = {
 	if = {
 		limit = {
@@ -1545,9 +1566,45 @@ nesnd_qe1_measure_sol_bonus = {
 		set_variable = nesnd_qe1_sol_bonus_tracking
 		every_scope_state = {
 			set_variable = nesnd_qe1_sol_tracked
+			# 每州只扫一遍人口，按职业累加人数、人数×生活水平、人数×影响系数，记在局部变量里；人数多的职业排前面。
+			# 原先十五个职业各用三个脚本数值分别扫，每州每月 15～45 遍（作者 2026-12-24 定合并）。
+			nesnd_qe1_sol_zero = { TYPE = peasants }
+			nesnd_qe1_sol_zero = { TYPE = laborers }
+			nesnd_qe1_sol_zero = { TYPE = farmers }
+			nesnd_qe1_sol_zero = { TYPE = machinists }
+			nesnd_qe1_sol_zero = { TYPE = clerks }
+			nesnd_qe1_sol_zero = { TYPE = shopkeepers }
+			nesnd_qe1_sol_zero = { TYPE = soldiers }
+			nesnd_qe1_sol_zero = { TYPE = slaves }
+			nesnd_qe1_sol_zero = { TYPE = clergymen }
+			nesnd_qe1_sol_zero = { TYPE = bureaucrats }
+			nesnd_qe1_sol_zero = { TYPE = aristocrats }
+			nesnd_qe1_sol_zero = { TYPE = officers }
+			nesnd_qe1_sol_zero = { TYPE = academics }
+			nesnd_qe1_sol_zero = { TYPE = engineers }
+			nesnd_qe1_sol_zero = { TYPE = capitalists }
+			every_scope_pop = {
+				if = { limit = { is_pop_type = peasants } nesnd_qe1_sol_tally = { TYPE = peasants } }
+				else_if = { limit = { is_pop_type = laborers } nesnd_qe1_sol_tally = { TYPE = laborers } }
+				else_if = { limit = { is_pop_type = farmers } nesnd_qe1_sol_tally = { TYPE = farmers } }
+				else_if = { limit = { is_pop_type = machinists } nesnd_qe1_sol_tally = { TYPE = machinists } }
+				else_if = { limit = { is_pop_type = clerks } nesnd_qe1_sol_tally = { TYPE = clerks } }
+				else_if = { limit = { is_pop_type = shopkeepers } nesnd_qe1_sol_tally = { TYPE = shopkeepers } }
+				else_if = { limit = { is_pop_type = soldiers } nesnd_qe1_sol_tally = { TYPE = soldiers } }
+				else_if = { limit = { is_pop_type = slaves } nesnd_qe1_sol_tally = { TYPE = slaves } }
+				else_if = { limit = { is_pop_type = clergymen } nesnd_qe1_sol_tally = { TYPE = clergymen } }
+				else_if = { limit = { is_pop_type = bureaucrats } nesnd_qe1_sol_tally = { TYPE = bureaucrats } }
+				else_if = { limit = { is_pop_type = aristocrats } nesnd_qe1_sol_tally = { TYPE = aristocrats } }
+				else_if = { limit = { is_pop_type = officers } nesnd_qe1_sol_tally = { TYPE = officers } }
+				else_if = { limit = { is_pop_type = academics } nesnd_qe1_sol_tally = { TYPE = academics } }
+				else_if = { limit = { is_pop_type = engineers } nesnd_qe1_sol_tally = { TYPE = engineers } }
+				else_if = { limit = { is_pop_type = capitalists } nesnd_qe1_sol_tally = { TYPE = capitalists } }
+			}
+			# 生成提示时局部变量还没有值，下面各职业的结算只在累加过之后才读。
+			if = { limit = { has_local_variable = nesnd_qe1_n_peasants }
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_academics_n
+				value = local_var:nesnd_qe1_n_academics
 			}
 			if = {
 				limit = {
@@ -1558,7 +1615,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_academics_s
+						value = local_var:nesnd_qe1_s_academics
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -1580,7 +1637,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_academics_f
+								value = local_var:nesnd_qe1_f_academics
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -1608,7 +1665,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_academics_f
+								value = local_var:nesnd_qe1_f_academics
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -1635,7 +1692,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_aristocrats_n
+				value = local_var:nesnd_qe1_n_aristocrats
 			}
 			if = {
 				limit = {
@@ -1646,7 +1703,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_aristocrats_s
+						value = local_var:nesnd_qe1_s_aristocrats
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -1668,7 +1725,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_aristocrats_f
+								value = local_var:nesnd_qe1_f_aristocrats
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -1696,7 +1753,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_aristocrats_f
+								value = local_var:nesnd_qe1_f_aristocrats
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -1723,7 +1780,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_bureaucrats_n
+				value = local_var:nesnd_qe1_n_bureaucrats
 			}
 			if = {
 				limit = {
@@ -1734,7 +1791,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_bureaucrats_s
+						value = local_var:nesnd_qe1_s_bureaucrats
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -1756,7 +1813,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_bureaucrats_f
+								value = local_var:nesnd_qe1_f_bureaucrats
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -1784,7 +1841,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_bureaucrats_f
+								value = local_var:nesnd_qe1_f_bureaucrats
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -1811,7 +1868,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_capitalists_n
+				value = local_var:nesnd_qe1_n_capitalists
 			}
 			if = {
 				limit = {
@@ -1822,7 +1879,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_capitalists_s
+						value = local_var:nesnd_qe1_s_capitalists
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -1844,7 +1901,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_capitalists_f
+								value = local_var:nesnd_qe1_f_capitalists
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -1872,7 +1929,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_capitalists_f
+								value = local_var:nesnd_qe1_f_capitalists
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -1899,7 +1956,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_clergymen_n
+				value = local_var:nesnd_qe1_n_clergymen
 			}
 			if = {
 				limit = {
@@ -1910,7 +1967,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_clergymen_s
+						value = local_var:nesnd_qe1_s_clergymen
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -1932,7 +1989,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_clergymen_f
+								value = local_var:nesnd_qe1_f_clergymen
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -1960,7 +2017,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_clergymen_f
+								value = local_var:nesnd_qe1_f_clergymen
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -1987,7 +2044,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_clerks_n
+				value = local_var:nesnd_qe1_n_clerks
 			}
 			if = {
 				limit = {
@@ -1998,7 +2055,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_clerks_s
+						value = local_var:nesnd_qe1_s_clerks
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -2020,7 +2077,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_clerks_f
+								value = local_var:nesnd_qe1_f_clerks
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2048,7 +2105,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_clerks_f
+								value = local_var:nesnd_qe1_f_clerks
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2075,7 +2132,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_engineers_n
+				value = local_var:nesnd_qe1_n_engineers
 			}
 			if = {
 				limit = {
@@ -2086,7 +2143,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_engineers_s
+						value = local_var:nesnd_qe1_s_engineers
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -2108,7 +2165,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_engineers_f
+								value = local_var:nesnd_qe1_f_engineers
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2136,7 +2193,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_engineers_f
+								value = local_var:nesnd_qe1_f_engineers
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2163,7 +2220,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_farmers_n
+				value = local_var:nesnd_qe1_n_farmers
 			}
 			if = {
 				limit = {
@@ -2174,7 +2231,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_farmers_s
+						value = local_var:nesnd_qe1_s_farmers
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -2196,7 +2253,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_farmers_f
+								value = local_var:nesnd_qe1_f_farmers
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2224,7 +2281,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_farmers_f
+								value = local_var:nesnd_qe1_f_farmers
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2251,7 +2308,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_laborers_n
+				value = local_var:nesnd_qe1_n_laborers
 			}
 			if = {
 				limit = {
@@ -2262,7 +2319,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_laborers_s
+						value = local_var:nesnd_qe1_s_laborers
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -2284,7 +2341,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_laborers_f
+								value = local_var:nesnd_qe1_f_laborers
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2312,7 +2369,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_laborers_f
+								value = local_var:nesnd_qe1_f_laborers
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2339,7 +2396,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_machinists_n
+				value = local_var:nesnd_qe1_n_machinists
 			}
 			if = {
 				limit = {
@@ -2350,7 +2407,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_machinists_s
+						value = local_var:nesnd_qe1_s_machinists
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -2372,7 +2429,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_machinists_f
+								value = local_var:nesnd_qe1_f_machinists
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2400,7 +2457,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_machinists_f
+								value = local_var:nesnd_qe1_f_machinists
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2427,7 +2484,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_officers_n
+				value = local_var:nesnd_qe1_n_officers
 			}
 			if = {
 				limit = {
@@ -2438,7 +2495,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_officers_s
+						value = local_var:nesnd_qe1_s_officers
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -2460,7 +2517,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_officers_f
+								value = local_var:nesnd_qe1_f_officers
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2488,7 +2545,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_officers_f
+								value = local_var:nesnd_qe1_f_officers
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2515,7 +2572,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_peasants_n
+				value = local_var:nesnd_qe1_n_peasants
 			}
 			if = {
 				limit = {
@@ -2526,7 +2583,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_peasants_s
+						value = local_var:nesnd_qe1_s_peasants
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -2548,7 +2605,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_peasants_f
+								value = local_var:nesnd_qe1_f_peasants
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2576,7 +2633,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_peasants_f
+								value = local_var:nesnd_qe1_f_peasants
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2603,7 +2660,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_shopkeepers_n
+				value = local_var:nesnd_qe1_n_shopkeepers
 			}
 			if = {
 				limit = {
@@ -2614,7 +2671,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_shopkeepers_s
+						value = local_var:nesnd_qe1_s_shopkeepers
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -2636,7 +2693,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_shopkeepers_f
+								value = local_var:nesnd_qe1_f_shopkeepers
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2664,7 +2721,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_shopkeepers_f
+								value = local_var:nesnd_qe1_f_shopkeepers
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2691,7 +2748,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_slaves_n
+				value = local_var:nesnd_qe1_n_slaves
 			}
 			if = {
 				limit = {
@@ -2702,7 +2759,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_slaves_s
+						value = local_var:nesnd_qe1_s_slaves
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -2724,7 +2781,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_slaves_f
+								value = local_var:nesnd_qe1_f_slaves
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2752,7 +2809,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_slaves_f
+								value = local_var:nesnd_qe1_f_slaves
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2779,7 +2836,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			set_variable = {
 				name = nesnd_qe1_sol_n
-				value = nesnd_qe1_sol_soldiers_n
+				value = local_var:nesnd_qe1_n_soldiers
 			}
 			if = {
 				limit = {
@@ -2790,7 +2847,7 @@ nesnd_qe1_measure_sol_bonus = {
 				set_variable = {
 					name = nesnd_qe1_sol_s
 					value = {
-						value = nesnd_qe1_sol_soldiers_s
+						value = local_var:nesnd_qe1_s_soldiers
 						divide = var:nesnd_qe1_sol_n
 					}
 				}
@@ -2812,7 +2869,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_soldiers_f
+								value = local_var:nesnd_qe1_f_soldiers
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2840,7 +2897,7 @@ nesnd_qe1_measure_sol_bonus = {
 						set_variable = {
 							name = nesnd_qe1_sol_f
 							value = {
-								value = nesnd_qe1_sol_soldiers_f
+								value = local_var:nesnd_qe1_f_soldiers
 								divide = var:nesnd_qe1_sol_n
 							}
 						}
@@ -2864,6 +2921,7 @@ nesnd_qe1_measure_sol_bonus = {
 			}
 			else = {
 				remove_variable = nesnd_qe1_sol_previous_soldiers
+			}
 			}
 			remove_variable = nesnd_qe1_sol_n
 			remove_variable = nesnd_qe1_sol_s

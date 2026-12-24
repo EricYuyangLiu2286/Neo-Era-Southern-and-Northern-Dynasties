@@ -147,19 +147,159 @@ nesnd_per_sync_clergy_ideology = {
 
 # 月度：三教影响力写入变量，份额写入三条进度条，算出转化速度与国教代价。须在日志 scope 内调用。
 # 第三教为佛门或天命说（nesnd_per_third_is_mandate），其影响力另存一份到 nesnd_per_inf_third_v 供比较。
+# 三教影响力（第三教为佛门或天命说，开局二选一）：每十万信众计 1 点 ×（宗教乘数 + 唐人文化加成）；国教 +6；代表人物的人气、地位与忠诚另乘系数。
+# 宗教乘数：什叶 0.8、逊尼 0.7、佛门 0.6；唐人文化（西域汉羌等，nesnd_per_tang_pop）每人另加 4。
+# 开局约 70/14/16（什叶/逊尼/佛门），至 1900 年约 75/11/15（faith_culture.py）。
 nesnd_per_faith_measure = {
     # 唐人统治时教士集团改称「教派宗师」；波斯人统治后按国教用原版名字。
     nesnd_per_name_clergy = yes
     nesnd_per_sync_clergy_ideology = yes
-    set_variable = { name = nesnd_per_inf_shia_v value = nesnd_per_inf_shia }
-    set_variable = { name = nesnd_per_inf_sunni_v value = nesnd_per_inf_sunni }
+    # 全国人口只扫一遍，按教派累加加权信众，再各自接上本派的加成（作者 2026-12-24）。
+    set_local_variable = { name = nesnd_per_believers_shia value = 0 }
+    set_local_variable = { name = nesnd_per_believers_sunni value = 0 }
+    set_local_variable = { name = nesnd_per_believers_buddhist value = 0 }
+    set_local_variable = { name = nesnd_per_believers_mandate value = 0 }
+    every_scope_state = {
+        every_scope_pop = {
+            if = {
+                limit = { has_pop_religion = shiite }
+                change_local_variable = {
+                    name = nesnd_per_believers_shia
+                    add = {
+                        value = total_size
+                        if = { limit = { nesnd_per_tang_pop = yes } multiply = 4.8 }
+                        else = { multiply = 0.8 }
+                    }
+                }
+            }
+            else_if = {
+                limit = { has_pop_religion = sunni }
+                change_local_variable = {
+                    name = nesnd_per_believers_sunni
+                    add = {
+                        value = total_size
+                        if = { limit = { nesnd_per_tang_pop = yes } multiply = 4.7 }
+                        else = { multiply = 0.7 }
+                    }
+                }
+            }
+            else_if = {
+                limit = { has_pop_religion = mahayana }
+                change_local_variable = {
+                    name = nesnd_per_believers_buddhist
+                    add = {
+                        value = total_size
+                        if = { limit = { nesnd_per_tang_pop = yes } multiply = 4.6 }
+                        else = { multiply = 0.6 }
+                    }
+                }
+            }
+            else_if = {
+                limit = { has_pop_religion = kaimeng_confucianism }
+                change_local_variable = {
+                    name = nesnd_per_believers_mandate
+                    add = {
+                        value = total_size
+                        if = { limit = { nesnd_per_tang_pop = yes } multiply = 4.6 }
+                        else = { multiply = 0.6 }
+                    }
+                }
+            }
+        }
+    }
+    set_variable = {
+        name = nesnd_per_inf_shia_v
+        value = {
+            value = local_var:nesnd_per_believers_shia
+            divide = 100000
+            if = { limit = { country_has_state_religion = rel:shiite } add = 6 }
+            if = {
+                limit = { has_variable = nesnd_per_shrine_gifts }
+                add = { value = var:nesnd_per_shrine_gifts multiply = 2 max = 10 }
+            }
+            if = { limit = { nesnd_per_rep_valid = { SLOT = shia } }
+                # 代表的人气、地位各乘以系数（1 + 数值/300）。
+                multiply = { value = var:nesnd_per_rep_shia.popularity divide = 300 add = 1 }
+                multiply = { value = var:nesnd_per_rep_shia.prominence divide = 300 add = 1 }
+                # 代表可靠或忠信：本派是国教时加 10%，不是时减 10%。
+                if = { limit = { nesnd_per_rep_loyal = { SLOT = shia } }
+                    if = { limit = { country_has_state_religion = rel:shiite } multiply = 1.1 }
+                    else = { multiply = 0.9 }
+                }
+            }
+        }
+    }
+    set_variable = {
+        name = nesnd_per_inf_sunni_v
+        value = {
+            value = local_var:nesnd_per_believers_sunni
+            divide = 100000
+            if = { limit = { country_has_state_religion = rel:sunni } add = 6 }
+            if = { limit = { nesnd_per_rep_valid = { SLOT = sunni } }
+                # 代表的人气、地位各乘以系数（1 + 数值/300）。
+                multiply = { value = var:nesnd_per_rep_sunni.popularity divide = 300 add = 1 }
+                multiply = { value = var:nesnd_per_rep_sunni.prominence divide = 300 add = 1 }
+                # 代表可靠或忠信：本派是国教时加 10%，不是时减 10%。
+                if = { limit = { nesnd_per_rep_loyal = { SLOT = sunni } }
+                    if = { limit = { country_has_state_religion = rel:sunni } multiply = 1.1 }
+                    else = { multiply = 0.9 }
+                }
+            }
+        }
+    }
     if = { limit = { nesnd_per_third_is_mandate = yes }
-        set_variable = { name = nesnd_per_inf_mandate_v value = nesnd_per_inf_mandate }
+        # 天命说（开局选择替换佛门时启用）。开局无信众，靠与西秦的往来与讲堂起步，再靠传道得信众。
+        # 西秦往来：未定路线 3、向西（朝贡伊犁）4、向东断交或与西秦交战 0；讲堂每座 0.6（向东时逐年荒废）。
+        # 份额：放任约 3%→8%；积极建讲堂约 1865 年超过逊尼；1860 年立为国教约 1895 年前后居首（mandate_sim.py）。
+        set_variable = {
+            name = nesnd_per_inf_mandate_v
+            value = {
+                value = local_var:nesnd_per_believers_mandate
+                divide = 100000
+                if = { limit = { country_has_state_religion = rel:kaimeng_confucianism } add = 6 }
+                if = {
+                    limit = { nesnd_per_qin_ties = yes }
+                    if = { limit = { has_variable = nesnd_per_route_aid } add = 4 }
+                    else = { add = 3 }
+                }
+                if = {
+                    limit = { has_variable = nesnd_per_mandate_halls }
+                    add = { value = var:nesnd_per_mandate_halls multiply = 0.6 }
+                }
+                if = { limit = { nesnd_per_rep_valid = { SLOT = mandate } nesnd_per_qin_ties = yes }
+                    # 代表的人气、地位各乘以系数（1 + 数值/300）。
+                    multiply = { value = var:nesnd_per_rep_mandate.popularity divide = 300 add = 1 }
+                    multiply = { value = var:nesnd_per_rep_mandate.prominence divide = 300 add = 1 }
+                    # 代表可靠或忠信：本派是国教时加 10%，不是时减 10%。
+                    if = { limit = { nesnd_per_rep_loyal = { SLOT = mandate } }
+                        if = { limit = { country_has_state_religion = rel:kaimeng_confucianism } multiply = 1.1 }
+                        else = { multiply = 0.9 }
+                    }
+                }
+            }
+        }
         set_variable = { name = nesnd_per_inf_third_v value = var:nesnd_per_inf_mandate_v }
         if = { limit = { has_variable = nesnd_per_inf_buddhist_v } remove_variable = nesnd_per_inf_buddhist_v }
     }
     else = {
-        set_variable = { name = nesnd_per_inf_buddhist_v value = nesnd_per_inf_buddhist }
+        set_variable = {
+            name = nesnd_per_inf_buddhist_v
+            value = {
+                value = local_var:nesnd_per_believers_buddhist
+                divide = 100000
+                if = { limit = { country_has_state_religion = rel:mahayana } add = 6 }
+                if = { limit = { nesnd_per_rep_valid = { SLOT = buddhist } }
+                    # 代表的人气、地位各乘以系数（1 + 数值/300）。
+                    multiply = { value = var:nesnd_per_rep_buddhist.popularity divide = 300 add = 1 }
+                    multiply = { value = var:nesnd_per_rep_buddhist.prominence divide = 300 add = 1 }
+                    # 代表可靠或忠信：本派是国教时加 10%，不是时减 10%。
+                    if = { limit = { nesnd_per_rep_loyal = { SLOT = buddhist } }
+                        if = { limit = { country_has_state_religion = rel:mahayana } multiply = 1.1 }
+                        else = { multiply = 0.9 }
+                    }
+                }
+            }
+        }
         set_variable = { name = nesnd_per_inf_third_v value = var:nesnd_per_inf_buddhist_v }
         if = { limit = { has_variable = nesnd_per_inf_mandate_v } remove_variable = nesnd_per_inf_mandate_v }
     }

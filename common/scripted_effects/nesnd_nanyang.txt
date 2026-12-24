@@ -7,16 +7,148 @@ nesnd_ny_read_tilt = {
         set_bar_progress = { name = nesnd_ny_$REGION$_tilt_bar value = global_var:nesnd_ny_$REGION$_tilt }
     }
 }
-# 宗主作用域：让该地区每个附属国的平衡条与宗主一致。
-nesnd_ny_share_tilt = {
-    every_direct_subject = {
-        limit = { has_journal_entry = nesnd_ny_$REGION$_future }
-        nesnd_ny_read_tilt = { REGION = $REGION$ }
+
+# ==== 平衡条四行的数 ====
+# 三个地区的宗主和附属国共用一套数，每月由最先月结的那本日志算一次，存成全局变量 nesnd_ny_<地区>_month_*，
+# 各条直接读，不再逐条各扫一遍附属国（作者 2026-12-24）。全局变量两个月到期：三个地区的日志都结束后没有人再写，自己消失。
+nesnd_ny_rows_month = {
+    if = {
+        limit = { NOT = { has_global_variable = nesnd_ny_rows_counted } }
+        set_global_variable = { name = nesnd_ny_rows_counted days = 20 }
+        nesnd_ny_count_rows = yes
     }
 }
-# 「……局势」开启时：登记宗主，第一次开启时建立该地区的数，再把平衡条设为全局的数。
+# 不限作用域。同一国持有几个地区时只扫它一遍。
+nesnd_ny_count_rows = {
+    nesnd_ny_reset_rows = { REGION = luzon }
+    nesnd_ny_reset_rows = { REGION = archipelago }
+    nesnd_ny_reset_rows = { REGION = indochina }
+    global_var:nesnd_ny_luzon_holder ?= { nesnd_ny_tally_holder = yes }
+    global_var:nesnd_ny_archipelago_holder ?= {
+        if = {
+            limit = { NOT = { global_var:nesnd_ny_luzon_holder ?= this } }
+            nesnd_ny_tally_holder = yes
+        }
+    }
+    global_var:nesnd_ny_indochina_holder ?= {
+        if = {
+            limit = {
+                NOR = {
+                    global_var:nesnd_ny_luzon_holder ?= this
+                    global_var:nesnd_ny_archipelago_holder ?= this
+                }
+            }
+            nesnd_ny_tally_holder = yes
+        }
+    }
+    nesnd_ny_store_rows = { REGION = luzon }
+    nesnd_ny_store_rows = { REGION = archipelago }
+    nesnd_ny_store_rows = { REGION = indochina }
+}
+# 累加前清零，上月的数删掉；这个月没有数可存的，脚本数值按 0 读。
+nesnd_ny_reset_rows = {
+    remove_global_variable = nesnd_ny_$REGION$_month_sol
+    remove_global_variable = nesnd_ny_$REGION$_month_liberty_desire
+    remove_global_variable = nesnd_ny_$REGION$_month_direct_states
+    remove_global_variable = nesnd_ny_$REGION$_month_home_liberty_desire
+    set_local_variable = { name = nesnd_ny_$REGION$_population value = 0 }
+    set_local_variable = { name = nesnd_ny_$REGION$_sol_population value = 0 }
+    set_local_variable = { name = nesnd_ny_$REGION$_subjects value = 0 }
+    set_local_variable = { name = nesnd_ny_$REGION$_liberty_desire value = 0 }
+    set_local_variable = { name = nesnd_ny_$REGION$_direct_states value = 0 }
+    set_local_variable = { name = nesnd_ny_$REGION$_homes value = 0 }
+    set_local_variable = { name = nesnd_ny_$REGION$_home_liberty_desire value = 0 }
+}
+# 宗主作用域：直属附属国、本国各州各扫一遍，按地区累加。
+nesnd_ny_tally_holder = {
+    every_direct_subject = {
+        nesnd_ny_tally_subject = { REGION = luzon }
+        nesnd_ny_tally_subject = { REGION = archipelago }
+        nesnd_ny_tally_subject = { REGION = indochina }
+    }
+    every_scope_state = {
+        nesnd_ny_tally_state = { REGION = luzon }
+        nesnd_ny_tally_state = { REGION = archipelago }
+        nesnd_ny_tally_state = { REGION = indochina }
+    }
+}
+nesnd_ny_tally_subject = {
+    if = {
+        limit = { nesnd_ny_counted = { REGION = $REGION$ } }
+        change_local_variable = { name = nesnd_ny_$REGION$_population add = total_population }
+        change_local_variable = { name = nesnd_ny_$REGION$_sol_population add = nesnd_ny_sol_times_population }
+        change_local_variable = { name = nesnd_ny_$REGION$_subjects add = 1 }
+        change_local_variable = { name = nesnd_ny_$REGION$_liberty_desire add = liberty_desire }
+        # 以汉化目标为主流文化的附属国，供汉化条用。
+        if = {
+            limit = { has_global_variable = nesnd_ny_$REGION$_sinicizing }
+            if = {
+                limit = { nesnd_ny_sinicizing_home = { REGION = $REGION$ } }
+                change_local_variable = { name = nesnd_ny_$REGION$_homes add = 1 }
+                change_local_variable = { name = nesnd_ny_$REGION$_home_liberty_desire add = liberty_desire }
+            }
+        }
+    }
+}
+nesnd_ny_tally_state = {
+    if = {
+        limit = {
+            nesnd_ny_$REGION$_state = yes
+            owner = { global_var:nesnd_ny_$REGION$_holder ?= this }
+        }
+        change_local_variable = { name = nesnd_ny_$REGION$_direct_states add = 0.1 }
+    }
+}
+nesnd_ny_store_rows = {
+    # 一、生活水平：（地区平均 − 宗主平均）× 0.2，最多 ±1；地区平均按人口加权
+    # 二、独立倾向：（50 − 地区平均）× 0.02
+    if = {
+        limit = { local_var:nesnd_ny_$REGION$_subjects > 0 }
+        set_global_variable = {
+            name = nesnd_ny_$REGION$_month_sol
+            value = {
+                value = local_var:nesnd_ny_$REGION$_sol_population
+                divide = { value = local_var:nesnd_ny_$REGION$_population min = 1 }
+                subtract = global_var:nesnd_ny_$REGION$_holder.average_sol
+                multiply = 0.2
+                min = -1
+                max = 1
+            }
+            months = 2
+        }
+        set_global_variable = {
+            name = nesnd_ny_$REGION$_month_liberty_desire
+            value = {
+                value = 50
+                subtract = {
+                    value = local_var:nesnd_ny_$REGION$_liberty_desire
+                    divide = { value = local_var:nesnd_ny_$REGION$_subjects min = 1 }
+                }
+                multiply = 0.02
+            }
+            months = 2
+        }
+    }
+    # 四、宗主直辖：宗主在地区内每直接占有一个州 +0.1
+    set_global_variable = { name = nesnd_ny_$REGION$_month_direct_states value = local_var:nesnd_ny_$REGION$_direct_states months = 2 }
+    # 汉化条：以该文化为主流文化的附属国的独立倾向，有几国时取平均；一国也没有时不存。
+    if = {
+        limit = { local_var:nesnd_ny_$REGION$_homes > 0 }
+        set_global_variable = {
+            name = nesnd_ny_$REGION$_month_home_liberty_desire
+            value = {
+                value = local_var:nesnd_ny_$REGION$_home_liberty_desire
+                divide = { value = local_var:nesnd_ny_$REGION$_homes min = 1 }
+            }
+            months = 2
+        }
+    }
+}
+
+# 「……局势」开启时：登记宗主，第一次开启时建立该地区的数，再把平衡条设为全局的数。宗主换了，四行的数当场重算。
 nesnd_ny_open_affairs = {
     set_global_variable = { name = nesnd_ny_$REGION$_holder value = root }
+    nesnd_ny_count_rows = yes
     if = {
         limit = { NOT = { has_global_variable = nesnd_ny_$REGION$_tilt } }
         set_global_variable = { name = nesnd_ny_$REGION$_tilt value = 0 }
@@ -38,6 +170,10 @@ nesnd_ny_open_affairs = {
 }
 # 「……的去向」开启时：平衡条设为全局的数，并认定境内人口最多的本土文化。
 nesnd_ny_open_future = {
+    if = {
+        limit = { NOT = { has_global_variable = nesnd_ny_$REGION$_month_direct_states } }
+        nesnd_ny_count_rows = yes
+    }
     scope:journal_entry ?= {
         set_bar_progress = { name = nesnd_ny_$REGION$_tilt_bar value = global_var:nesnd_ny_$REGION$_tilt }
     }
@@ -126,7 +262,7 @@ nesnd_ny_clear_journey = {
     remove_variable = nesnd_ny_recognize_natives_done
     remove_variable = nesnd_ny_end_total_separation_done
 }
-# 平衡条一次增减：改宗主「……局势」和本国的条，其他附属国下个月由宗主同步。
+# 平衡条一次增减：改宗主「……局势」和本国的条，其他附属国在自己的月结里读宗主写下的数。
 nesnd_ny_add_region_tilt = {
     global_var:nesnd_ny_$REGION$_holder ?= {
         je:nesnd_ny_$REGION$_affairs ?= { add_progress = { name = nesnd_ny_$REGION$_tilt_bar value = $VALUE$ } }
@@ -156,6 +292,7 @@ nesnd_ny_start_sinicization = {
         text = nesnd_ny_start_sinicization_tt
         set_global_variable = { name = nesnd_ny_$REGION$_sinicizing value = cu:$CULTURE$ }
         set_global_variable = { name = nesnd_ny_$REGION$_sinicization value = 0 }
+        nesnd_ny_count_rows = yes # 汉化条按新选的文化取附属国的独立倾向
         je:nesnd_ny_$REGION$_affairs ?= { set_bar_progress = { name = nesnd_ny_$REGION$_sinicization_bar value = 0 } }
         # 选定之后一年内不能改选（作者 2026-12-23）；事件里选「暂不决定」不走这里，不触发冷却。
         set_variable = { name = nesnd_ny_$REGION$_culture_cooldown months = 12 }

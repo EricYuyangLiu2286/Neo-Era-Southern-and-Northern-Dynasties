@@ -400,10 +400,41 @@ nesnd_settlement_race_credit = {
 	}
 }
 
+# 七州一遍数完总人口与两边人口，再设平衡条（作者 2026-12-24）。两边各自判断，同一文化可以两边都算。
 nesnd_settlement_race_update_bar = {
-	set_global_variable = { name = nesnd_settlement_race_current_population value = nesnd_settlement_race_population }
+	set_local_variable = { name = nesnd_race_all value = 0 }
+	set_local_variable = { name = nesnd_race_hus value = 0 }
+	set_local_variable = { name = nesnd_race_usa value = 0 }
+	every_in_global_list = {
+		variable = nesnd_settlement_race_regions
+		every_scope_state = {
+			change_local_variable = { name = nesnd_race_all add = state_population }
+			every_scope_culture = {
+				if = {
+					limit = { nesnd_settlement_race_hus_side = yes }
+					prev = { change_local_variable = { name = nesnd_race_hus add = "population_by_culture(prev)" } }
+				}
+				if = {
+					limit = { nesnd_settlement_race_usa_side = yes }
+					prev = { change_local_variable = { name = nesnd_race_usa add = "population_by_culture(prev)" } }
+				}
+			}
+		}
+	}
+	set_global_variable = { name = nesnd_settlement_race_current_population value = local_var:nesnd_race_all }
 	scope:journal_entry ?= {
-		set_bar_progress = { name = nesnd_settlement_race_bar value = nesnd_settlement_race_balance }
+		set_bar_progress = {
+			name = nesnd_settlement_race_bar
+			value = {
+				value = local_var:nesnd_race_hus
+				subtract = local_var:nesnd_race_usa
+				divide = { value = local_var:nesnd_race_all min = 1 }
+				multiply = 100
+				add = nesnd_settlement_race_credits
+				min = -100
+				max = 100
+			}
+		}
 	}
 }
 
@@ -978,6 +1009,43 @@ nesnd_native_khanate_refresh_compact = {
 			add_progress = { name = nesnd_khanate_stability_bar value = 20 }
 		}
 	}
+}
+
+# 压力条的三项（蒙古人待遇、平原各族待遇、激进派）一遍人口数完，存成国家变量供条读（作者 2026-12-24）。
+# 待遇以接纳度 40 为界，激进派以 15% 为界，都按人数加权。作用域：国家；日志激活时与每月各算一次。
+nesnd_native_khanate_tally = {
+	set_local_variable = { name = nesnd_khanate_mongol_sum value = 0 }
+	set_local_variable = { name = nesnd_khanate_plains_sum value = 0 }
+	set_local_variable = { name = nesnd_khanate_radical_sum value = 0 }
+	every_scope_pop = {
+		limit = { culture = { nesnd_native_khanate_target_culture = yes } }
+		change_local_variable = {
+			name = nesnd_khanate_radical_sum
+			add = { value = pop_radical_fraction subtract = 0.15 multiply = total_size }
+		}
+		if = {
+			limit = { has_pop_culture = mongol }
+			change_local_variable = {
+				name = nesnd_khanate_mongol_sum
+				add = { value = pop_acceptance subtract = acceptance_status_3 multiply = total_size }
+			}
+		}
+		else = {
+			change_local_variable = {
+				name = nesnd_khanate_plains_sum
+				add = { value = pop_acceptance subtract = acceptance_status_3 multiply = total_size }
+			}
+		}
+	}
+	set_variable = { name = nesnd_khanate_mongol_tally value = local_var:nesnd_khanate_mongol_sum }
+	set_variable = { name = nesnd_khanate_plains_tally value = local_var:nesnd_khanate_plains_sum }
+	set_variable = { name = nesnd_khanate_radical_tally value = local_var:nesnd_khanate_radical_sum }
+}
+
+nesnd_native_khanate_clear_tally = {
+	remove_variable = nesnd_khanate_mongol_tally
+	remove_variable = nesnd_khanate_plains_tally
+	remove_variable = nesnd_khanate_radical_tally
 }
 
 nesnd_native_khanate_add_pressure = {
@@ -2434,9 +2502,9 @@ nesnd_feb_open = {
 	}
 }
 
-# 每月：更新银行主人，查改制、被占与迁址。各本银行日志都调用，第一次调用后条件已变，同月再调不会重复执行。
+# 每月：更新银行主人，查改制、被占与迁址。各本银行日志都调用；垮台与迁址第一次调用后条件已变，同月再调不会重复执行。
+# 登记表里的已亡国只在要遍历这张表之前清：迁址发事件、每年核算、垮台（作者 2026-12-24）。
 nesnd_feb_monthly = {
-	nesnd_drop_dead_from_list = { LIST = nesnd_feb_countries }
 	if = {
 		limit = { nesnd_feb_bank_open = yes }
 		nesnd_feb_update_owner = yes
@@ -2470,6 +2538,7 @@ nesnd_feb_monthly = {
 			}
 			set_global_variable = nesnd_feb_in_guangdong
 			nesnd_feb_update_owner = yes
+			nesnd_drop_dead_from_list = { LIST = nesnd_feb_countries }
 			every_in_global_list = {
 				variable = nesnd_feb_countries
 				limit = {
