@@ -1065,7 +1065,6 @@ nesnd_south_tilt_enrol = {
         set_variable = { name = nesnd_pledge_milli value = 0 }
         # Default stance before the opening event nesnd_south_tilt.1, where an AI court follows the Zheng 9 times in 10 (author 2026-11-17).
         set_variable = { name = nesnd_south_stance value = 2 }
-        set_variable = { name = nesnd_tilt_events_done value = 1 }
         trigger_event = { id = nesnd_south_tilt.1 popup = yes }
         # Starting balances (2026-11-17): the overseas states start neutral, so the Zheng side holds about 30% of the
         # south at the start instead of 85% (WORK/reports/2026-11-17-observer-1839b/sim/start_values.txt, option C).
@@ -1175,13 +1174,8 @@ nesnd_south_tilt_month = {
     if = { limit = { NOT = { has_variable = nesnd_tilt_month } } nesnd_south_tilt_enrol = yes }
     change_variable = { name = nesnd_tilt_month add = 1 }
     nesnd_south_tilt_dispatch = yes
-    # After month 42 the count keeps the same pace (24 per 42 months) with no event behind it, so pressure taken away by
-    # court events only delays the lock (author, 2026-11-17: an observer game stuck at 91 with the count capped at 25).
-    if = { limit = { nesnd_tilt_month_value >= 42 nesnd_tilt_events_done_value >= 24 }
-        set_variable = { name = nesnd_tilt_events_done value = { value = nesnd_tilt_month_value multiply = 24 divide = 42 floor = yes add = 1 min = 25 } }
-    }
-    # Events give 4 each; the court events and the First Minister's case add their lasting share on top.
-    set_variable = { name = usm_conflicts_within_tracker value = { value = nesnd_tilt_events_done_value multiply = 4 add = nesnd_south_pressure_extra_value } }
+    # 易代压力每月自己涨 0.5，其余增减都来自事件选项（作者 2026-12-24）。不再按事件数重算。
+    change_variable = { name = usm_conflicts_within_tracker add = 0.5 }
     clamp_variable = { name = usm_conflicts_within_tracker min = 0 max = 100 }
     # Reform pledge: the share of subjects that back the court's own side.
     # The inputs are kept in variables, readable from any save (wu, ming, total, gain). One pass over the subjects.
@@ -1313,8 +1307,6 @@ nesnd_south_forget_dispute = {
     }
     c:USM ?= {
         remove_variable = nesnd_pledge_milli
-        remove_variable = nesnd_south_pressure_extra
-        remove_variable = nesnd_tilt_events_done
         remove_variable = nesnd_tilt_special_2 remove_variable = nesnd_tilt_special_3
         remove_variable = nesnd_tilt_special_4 remove_variable = nesnd_tilt_special_5
         remove_variable = nesnd_tilt_special_6 remove_variable = nesnd_tilt_special_7
@@ -1642,52 +1634,50 @@ nesnd_tilt_give_generic = {
     else_if = { limit = { NOT = { has_variable = nesnd_tilt_evg_3 } } set_variable = { name = nesnd_tilt_evg_3 value = $VALUE$ months = 6 } }
     else = { set_variable = { name = nesnd_tilt_evg_4 value = $VALUE$ months = 6 } }
 }
-# Wu scope, monthly. A special event due this month always happens; otherwise a generic one fills in when the count is behind.
+# Wu scope, monthly. One draw from a single pool: nothing, the next story event, or a generic one.
 nesnd_south_tilt_dispatch = {
     # Month 6 is July 1836, so the danger to Chen Dongyang is rolled every January and July.
     # Not before the shots in Nanjing (nesnd_south_tilt.7, month 24): that event still has Chen at the assembly (author 2026-12-24).
     if = { limit = { nesnd_tilt_month_mod6 = 0 has_variable = nesnd_tilt_special_7 nesnd_chen_security_active = yes }
         trigger_event = { id = nesnd_chen.2 days = 0 }
     }
-        if = { limit = { var:nesnd_tilt_month = 3 NOT = { has_variable = nesnd_tilt_special_2 } }
-            set_variable = nesnd_tilt_special_2
-            change_variable = { name = nesnd_tilt_events_done add = 1 }
-            trigger_event = { id = nesnd_south_tilt.2 popup = yes }
+    # 每月从同一个池子里抽一次（作者 2026-12-24）：这个月没有事件、下一个固定事件、一个随机事件。
+    # 七个固定事件各发生一次，按原来的先后出场，都出过之后这一项不再入选。事件的易代压力 +4 写在各自的选项里。
+    random_list = {
+        52 = { }
+        24 = {
+            trigger = { NOT = { has_variable = nesnd_tilt_special_9 } }
+            if = { limit = { NOT = { has_variable = nesnd_tilt_special_2 } }
+                set_variable = nesnd_tilt_special_2
+                trigger_event = { id = nesnd_south_tilt.2 popup = yes }
+            }
+            else_if = { limit = { NOT = { has_variable = nesnd_tilt_special_3 } }
+                set_variable = nesnd_tilt_special_3
+                trigger_event = { id = nesnd_south_tilt.3 popup = yes }
+            }
+            else_if = { limit = { NOT = { has_variable = nesnd_tilt_special_4 } }
+                set_variable = nesnd_tilt_special_4
+                trigger_event = { id = nesnd_south_tilt.4 popup = yes }
+            }
+            else_if = { limit = { NOT = { has_variable = nesnd_tilt_special_5 } }
+                set_variable = nesnd_tilt_special_5
+                trigger_event = { id = nesnd_south_tilt.5 popup = yes }
+            }
+            else_if = { limit = { NOT = { has_variable = nesnd_tilt_special_6 } }
+                set_variable = nesnd_tilt_special_6
+                trigger_event = { id = nesnd_south_tilt.6 popup = yes }
+            }
+            else_if = { limit = { NOT = { has_variable = nesnd_tilt_special_7 } }
+                set_variable = nesnd_tilt_special_7
+                trigger_event = { id = nesnd_south_tilt.7 popup = yes }
+            }
+            else_if = { limit = { NOT = { has_variable = nesnd_tilt_special_9 } }
+                set_variable = nesnd_tilt_special_9
+                trigger_event = { id = nesnd_south_tilt.9 popup = yes }
+            }
         }
-        else_if = { limit = { var:nesnd_tilt_month = 6 NOT = { has_variable = nesnd_tilt_special_3 } }
-            set_variable = nesnd_tilt_special_3
-            change_variable = { name = nesnd_tilt_events_done add = 1 }
-            trigger_event = { id = nesnd_south_tilt.3 popup = yes }
-        }
-        else_if = { limit = { var:nesnd_tilt_month = 12 NOT = { has_variable = nesnd_tilt_special_4 } }
-            set_variable = nesnd_tilt_special_4
-            change_variable = { name = nesnd_tilt_events_done add = 1 }
-            trigger_event = { id = nesnd_south_tilt.4 popup = yes }
-        }
-        else_if = { limit = { var:nesnd_tilt_month = 15 NOT = { has_variable = nesnd_tilt_special_5 } }
-            set_variable = nesnd_tilt_special_5
-            change_variable = { name = nesnd_tilt_events_done add = 1 }
-            trigger_event = { id = nesnd_south_tilt.5 popup = yes }
-        }
-        else_if = { limit = { var:nesnd_tilt_month = 21 NOT = { has_variable = nesnd_tilt_special_6 } }
-            set_variable = nesnd_tilt_special_6
-            change_variable = { name = nesnd_tilt_events_done add = 1 }
-            trigger_event = { id = nesnd_south_tilt.6 popup = yes }
-        }
-        else_if = { limit = { var:nesnd_tilt_month = 24 NOT = { has_variable = nesnd_tilt_special_7 } }
-            set_variable = nesnd_tilt_special_7
-            change_variable = { name = nesnd_tilt_events_done add = 1 }
-            trigger_event = { id = nesnd_south_tilt.7 popup = yes }
-        }
-        else_if = { limit = { var:nesnd_tilt_month = 30 NOT = { has_variable = nesnd_tilt_special_9 } }
-            set_variable = nesnd_tilt_special_9
-            change_variable = { name = nesnd_tilt_events_done add = 1 }
-            trigger_event = { id = nesnd_south_tilt.9 popup = yes }
-        }
-        else_if = { limit = { nesnd_tilt_events_done_value < nesnd_tilt_events_due }
-            change_variable = { name = nesnd_tilt_events_done add = 1 }
-            nesnd_south_tilt_fire_event = yes
-        }
+        24 = { nesnd_south_tilt_fire_event = yes }
+    }
 }
 # Wu scope: the subject closest to the line on the wrong side of it, kept so that the button can name it (2026-12-22).
 nesnd_south_appease_pick = {
