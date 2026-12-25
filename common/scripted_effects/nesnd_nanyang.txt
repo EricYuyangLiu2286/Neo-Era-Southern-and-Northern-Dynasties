@@ -512,9 +512,10 @@ nesnd_ny_send_request = {
 }
 
 # ==== 招徕移民 ====
-# 选好下一批：宗主本土随机一个有汉人的州里最大的一群汉人，迁往本国随机一个已整合的州。日志的状态行照此预告。附属国作用域。
+# 先只选好来源州和去处：宗主本土随机一个有汉人的已整合州，迁往本国随机一个已整合的州。日志的状态行照此预告。附属国作用域。
+# 迁哪一群人、迁多少，到进度满时才定（作者 2026-12-25）：原先提前选好一群人，这群人后来不在了或情况变了，迁移就落空。
 nesnd_ny_plan_settlers = {
-    remove_variable = nesnd_ny_settler_pop
+    remove_variable = nesnd_ny_settler_source
     remove_variable = nesnd_ny_settler_state
     overlord ?= {
         random_scope_state = {
@@ -528,12 +529,7 @@ nesnd_ny_plan_settlers = {
                     total_size >= 10000
                 }
             }
-            ordered_scope_pop = {
-                limit = { culture = { has_discrimination_trait = heritage_han } }
-                order_by = total_size
-                position = 0
-                save_temporary_scope_as = nesnd_ny_settler_pop
-            }
+            save_temporary_scope_as = nesnd_ny_settler_source
         }
     }
     random_scope_state = {
@@ -542,14 +538,14 @@ nesnd_ny_plan_settlers = {
     }
     if = {
         limit = {
-            exists = scope:nesnd_ny_settler_pop
+            exists = scope:nesnd_ny_settler_source
             exists = scope:nesnd_ny_settler_state
         }
-        set_variable = { name = nesnd_ny_settler_pop value = scope:nesnd_ny_settler_pop }
+        set_variable = { name = nesnd_ny_settler_source value = scope:nesnd_ny_settler_source }
         set_variable = { name = nesnd_ny_settler_state value = scope:nesnd_ny_settler_state }
     }
 }
-# 迁来一批，再选下一批。
+# 迁来一批：这时才从来源州里取最大的一群汉人，再选下一批的来源和去处。
 nesnd_ny_settlers_batch = {
     if = {
         limit = { nesnd_ny_settlers_plan_valid = no }
@@ -557,18 +553,39 @@ nesnd_ny_settlers_batch = {
     }
     if = {
         limit = { nesnd_ny_settlers_plan_valid = yes }
-        set_local_variable = { name = nesnd_ny_settlers value = nesnd_ny_settlers_amount }
         var:nesnd_ny_settler_state = { save_temporary_scope_as = nesnd_ny_settler_destination }
-        var:nesnd_ny_settler_pop = {
-            move_partial_pop = { state = scope:nesnd_ny_settler_destination population = local_var:nesnd_ny_settlers }
+        var:nesnd_ny_settler_source = {
+            ordered_scope_pop = {
+                limit = { culture = { has_discrimination_trait = heritage_han } }
+                order_by = total_size
+                position = 0
+                save_temporary_scope_as = nesnd_ny_settler_pop
+            }
+        }
+        if = {
+            limit = { exists = scope:nesnd_ny_settler_pop }
+            set_local_variable = { name = nesnd_ny_settlers value = nesnd_ny_settlers_amount }
+            scope:nesnd_ny_settler_pop = {
+                move_partial_pop = { state = scope:nesnd_ny_settler_destination population = local_var:nesnd_ny_settlers }
+            }
         }
     }
     nesnd_ny_plan_settlers = yes
+}
+# 两国生活水平差距，给「招徕移民」的推进条目用：（本国 − 宗主）÷ 宗主，本国比宗主穷就是负数，移民来得慢。
+# 日志加入时取一次，以后每月结算取一次，读的是引擎现成的国家平均生活水平（作者 2026-12-25）。附属国作用域。
+nesnd_ny_read_sol_gap = {
+    if = {
+        limit = { nesnd_ny_recruits_settlers = yes exists = overlord overlord = { average_sol > 0 } }
+        set_variable = { name = nesnd_ny_sol_gap value = { value = average_sol subtract = overlord.average_sol divide = overlord.average_sol } }
+    }
+    else = { remove_variable = nesnd_ny_sol_gap }
 }
 # 「……的去向」每月结算。
 nesnd_ny_settlers_month = {
     if = {
         limit = { nesnd_ny_recruits_settlers = yes }
+        nesnd_ny_read_sol_gap = yes
         if = {
             limit = { scope:journal_entry = { scripted_bar_progress = { name = nesnd_ny_settlers_bar value >= 100 } } }
             nesnd_ny_settlers_batch = yes
