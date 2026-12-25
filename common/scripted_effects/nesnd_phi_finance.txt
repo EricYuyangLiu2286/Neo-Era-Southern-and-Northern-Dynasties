@@ -2,7 +2,6 @@
     if = { limit = { NOT = { has_variable = nesnd_phi_initialized } }
         set_variable = nesnd_phi_initialized
         set_variable = { name = nesnd_phi_stage value = 0 }
-        set_variable = { name = nesnd_phi_contract_serial value = 0 }
         set_variable = { name = nesnd_phi_requested_route value = 0 }
         set_variable = { name = nesnd_phi_active_route value = 0 }
         set_variable = { name = nesnd_phi_last_route value = 1 }
@@ -254,7 +253,9 @@ nesnd_phi_commit = {
 		}
 	}
 }
-# Called only by the treaty-root on-action, after saving its real typed scope.
+# Called only by the treaty-root on-action, after the treaty is in force.
+# 条约签成以后归原生外交管：脚本不退约、不计期限（作者 2026-12-25）。约束期 12 个月是条约自己的，
+# 期满后任何一方都能在外交界面里退出。这里只做签约时的一次性安排。
 nesnd_phi_finish_creation = {
 	if = {
 		limit = {
@@ -266,14 +267,6 @@ nesnd_phi_finish_creation = {
 		remove_variable = nesnd_phi_active_cash
 	}
 	set_variable = {
-		name = nesnd_phi_treaty
-		value = scope:nesnd_phi_new_treaty
-	}
-	set_variable = {
-		name = nesnd_phi_original_binding
-		value = scope:nesnd_phi_new_treaty.binding_period
-	}
-	set_variable = {
 		name = nesnd_phi_active_route
 		value = var:nesnd_phi_requested_route
 	}
@@ -283,40 +276,12 @@ nesnd_phi_finish_creation = {
 	}
 	set_variable = nesnd_phi_active
 	set_variable = nesnd_phi_ever_received
+	# 只是记号：签约后 12 个月内（约束期内）条约没了，弹「军费中止」，之后没了，弹「补贴到期」（nesnd_phi_month）。
 	set_variable = {
 		name = nesnd_phi_term
 		months = 12
 	}
-	change_variable = {
-		name = nesnd_phi_contract_serial
-		add = 1
-	}
-	save_scope_value_as = {
-		name = nesnd_phi_expiry_serial
-		value = var:nesnd_phi_contract_serial
-	}
-	trigger_event = {
-		id = nesnd_phi_finance.9
-		months = 12
-	}
 	c:USM = {
-		set_variable = {
-			name = nesnd_phi_treaty_mirror
-			value = scope:nesnd_phi_new_treaty
-		}
-		set_variable = {
-			name = nesnd_phi_quote_mirror
-			value = c:PHI.var:nesnd_phi_quote
-		}
-		set_variable = {
-			name = nesnd_phi_binding_mirror
-			value = c:PHI.var:nesnd_phi_original_binding
-		}
-		set_variable = {
-			name = nesnd_phi_term_mirror
-			months = 12
-		}
-		set_variable = nesnd_phi_payer_active
 		if = {
 			limit = {
 				c:PHI = {
@@ -359,28 +324,20 @@ nesnd_phi_finish_creation = {
 				}
 			}
 		}
-		if = {
+		ordered_scope_ship = {
 			limit = {
-				NOT = {
-					has_variable = nesnd_phi_b_transferred
-				}
+				owner = c:PHI
+				is_ship_type = ship_type:ship_type_ship_of_the_line
+				is_in_battle = no
+				hit_points > 0
 			}
-			ordered_scope_ship = {
-				limit = {
-					owner = c:PHI
-					is_ship_type = ship_type:ship_type_ship_of_the_line
-					is_in_battle = no
-					hit_points > 0
-				}
-				order_by = 1
-				max = 20
-				check_range_bounds = no
-				set_ship_owner_multiple = c:USM
-			}
-			c:USM = {
-				clear_ownership_transfer_fleet = yes
-			}
-			set_variable = nesnd_phi_b_transferred
+			order_by = 1
+			max = 20
+			check_range_bounds = no
+			set_ship_owner_multiple = c:USM
+		}
+		c:USM = {
+			clear_ownership_transfer_fleet = yes
 		}
 	}
 	nesnd_phi_clear_pending = yes
@@ -395,95 +352,31 @@ nesnd_phi_finish_creation = {
 }
 # Clear only this module's transient state; leave native tribute/exemption pacts and political accords alone.
 nesnd_phi_clear_active = {
-	remove_variable = nesnd_phi_binding_recheck_pending
 	remove_variable = nesnd_phi_active_cash
 	remove_variable = nesnd_phi_active
 	remove_variable = nesnd_phi_term
-	remove_variable = nesnd_phi_treaty
 	remove_variable = nesnd_phi_stalled
 	set_variable = {
 		name = nesnd_phi_stage
 		value = 0
 	}
-	set_variable = {
-		name = nesnd_phi_cooldown
-		days = 30
-	}
-	c:USM ?= {
-		remove_variable = nesnd_phi_treaty_mirror
-		remove_variable = nesnd_phi_term_mirror
-		remove_variable = nesnd_phi_payer_active
-		remove_variable = nesnd_phi_quote_mirror
-		remove_variable = nesnd_phi_binding_mirror
-	}
 }
-nesnd_phi_expire_contract = {
-    if = { limit = { nesnd_phi_owned_treaty_live = yes
-        NOT = { nesnd_phi_owned_treaty_unamended = yes }
-    }
-        # Actual changes of articles, quote or original binding belong to native diplomacy.
-        set_variable = nesnd_phi_native_amendment
-        nesnd_phi_clear_active = yes
-        trigger_event = { id = nesnd_phi_finance.10 popup = yes }
-    }
-    else_if = { limit = {
-        nesnd_phi_owned_treaty_unamended = yes
-        var:nesnd_phi_treaty = { remaining_binding_period > 0 }
-    }
-        # The native treaty can retain one binding day after the 360-day script timer.
-        # Preserve all typed identity and payer mirrors; this is not an amendment.
-        nesnd_phi_queue_binding_recheck = yes
-    }
-    else = {
-        if = { limit = { nesnd_phi_owned_treaty_unamended = yes }
-            var:nesnd_phi_treaty = { withdraw = { country = c:USM apply_break_penalties = yes } }
-        }
-        nesnd_phi_clear_active = yes
-        trigger_event = { id = nesnd_phi_finance.6 popup = yes }
-    }
-}
-
-nesnd_phi_voluntary_withdraw = {
-    if = { limit = { nesnd_phi_owned_treaty_unamended = yes }
-        var:nesnd_phi_treaty = { withdraw = { country = c:PHI apply_break_penalties = yes } }
-    }
-    nesnd_phi_clear_active = yes
-}
+# PHI scope, monthly. 只看朝廷付钱的条约还在不在；不在了（任何一方在外交界面退出、被重议掉、关系变了）才清状态。
 nesnd_phi_month = {
     nesnd_phi_initialize = yes
     if = { limit = { has_variable = nesnd_phi_active }
-        if = { limit = { NOT = { nesnd_phi_owned_treaty_live = yes } }
-            nesnd_phi_clear_active = yes
-            trigger_event = { id = nesnd_phi_finance.7 popup = yes }
-        }
-        else_if = { limit = { NOT = { nesnd_phi_owned_treaty_unamended = yes } }
-            # A user/native amendment supersedes this agreement; never withdraw unrelated added articles.
-            set_variable = nesnd_phi_native_amendment
-            nesnd_phi_clear_active = yes
-            trigger_event = { id = nesnd_phi_finance.10 popup = yes }
-        }
-        else_if = { limit = { NOT = { nesnd_phi_contract_valid = yes } }
-            if = { limit = { c:USM ?= { is_country_alive = yes } NOT = { has_war_with = c:USM } }
-                nesnd_phi_voluntary_withdraw = yes
+        if = { limit = { NOT = { nesnd_phi_subsidy_live = yes } }
+            if = { limit = { has_variable = nesnd_phi_term }
+                nesnd_phi_clear_active = yes
+                trigger_event = { id = nesnd_phi_finance.7 popup = yes }
             }
             else = {
-                if = { limit = { nesnd_phi_owned_treaty_live = yes }
-                    var:nesnd_phi_treaty = { withdraw = { country = c:PHI apply_break_penalties = no } }
-                }
                 nesnd_phi_clear_active = yes
+                trigger_event = { id = nesnd_phi_finance.6 popup = yes }
             }
-            trigger_event = { id = nesnd_phi_finance.7 popup = yes }
         }
-        else_if = { limit = { NOT = { has_variable = nesnd_phi_term } } nesnd_phi_expire_contract = yes }
-        else_if = { limit = { NOT = { nesnd_phi_concessions_intact = yes } }
-            var:nesnd_phi_treaty = { withdraw = { country = c:USM apply_break_penalties = yes } }
-            nesnd_phi_clear_active = yes
-            trigger_event = { id = nesnd_phi_finance.7 popup = yes }
-        }
-        else = {
-            if = { limit = { var:nesnd_phi_treaty = { is_fulfilled_by = c:USM } } remove_variable = nesnd_phi_stalled }
-            else = { set_variable = nesnd_phi_stalled }
-        }
+        else_if = { limit = { nesnd_phi_subsidy_unpaid = yes } set_variable = nesnd_phi_stalled }
+        else = { remove_variable = nesnd_phi_stalled }
     }
     if = { limit = { OR = { var:nesnd_phi_stage = 1 var:nesnd_phi_stage = 2 var:nesnd_phi_stage = 3 } NOT = { nesnd_phi_pending_valid = yes } }
         nesnd_phi_clear_pending = yes
@@ -492,35 +385,6 @@ nesnd_phi_month = {
     # A failed create cannot leave a permanent pending phase or transfer assets.
     if = { limit = { var:nesnd_phi_stage = 3 NOT = { has_variable = nesnd_phi_creating } }
         nesnd_phi_clear_pending = yes set_variable = { name = nesnd_phi_cooldown days = 30 }
-    }
-}
-# Payer-side death/term guard: recipient monthly events may no longer run after annexation.
-nesnd_phi_payer_month = {
-    if = { limit = { has_variable = nesnd_phi_payer_active }
-        if = { limit = { NOT = { c:PHI ?= { is_country_alive = yes } } }
-            if = { limit = { exists = var:nesnd_phi_treaty_mirror
-                any_scope_treaty = {
-                    this = c:USM.var:nesnd_phi_treaty_mirror binds = c:USM
-                    binding_period = c:USM.var:nesnd_phi_binding_mirror
-                    NOT = { any_scope_article = { count > 1 always = yes } }
-                    any_scope_article = { has_type = money_transfer source_country = c:USM input_quantity = c:USM.var:nesnd_phi_quote_mirror }
-                }
-            }
-                var:nesnd_phi_treaty_mirror = { withdraw = { country = c:USM apply_break_penalties = no } }
-            }
-            remove_variable = nesnd_phi_treaty_mirror remove_variable = nesnd_phi_term_mirror remove_variable = nesnd_phi_payer_active remove_variable = nesnd_phi_quote_mirror remove_variable = nesnd_phi_binding_mirror
-        }
-        else_if = { limit = { NOT = { has_variable = nesnd_phi_term_mirror } }
-            c:PHI = { if = { limit = { has_variable = nesnd_phi_active } if = {
-                limit = { nesnd_phi_owned_treaty_live = yes }
-                nesnd_phi_expire_contract = yes
-            }
-            else = {
-                # PHI_month's first branch handles the missing exact treaty as interruption.
-                # It cannot reach its later expiry branch under this same not-live condition.
-                nesnd_phi_month = yes
-            } } }
-        }
     }
 }
 
@@ -627,22 +491,4 @@ nesnd_phi_request_cash_b = {
 		}
 		custom_tooltip = nesnd_phi_propose_cash_b_tt
 	}
-}
-# Called in PHI by the formal expiry event or either country's monthly fallback.
-# Independent captured scope/serial makes it safe when no original .9 scope exists.
-nesnd_phi_queue_binding_recheck = {
-    if = { limit = {
-        has_variable = nesnd_phi_active
-        has_variable = nesnd_phi_contract_serial
-        nesnd_phi_owned_treaty_unamended = yes
-        NOT = { has_variable = nesnd_phi_binding_recheck_pending }
-    }
-        set_variable = { name = nesnd_phi_binding_recheck_pending days = 2 }
-        save_scope_value_as = {
-            name = nesnd_phi_binding_recheck_serial
-            value = nesnd_phi_contract_serial_for_event
-        }
-        var:nesnd_phi_treaty = { save_scope_as = nesnd_phi_binding_recheck_treaty }
-        trigger_event = { id = nesnd_phi_finance.15 days = 1 }
-    }
 }

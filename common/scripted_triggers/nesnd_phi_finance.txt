@@ -15,6 +15,8 @@ nesnd_phi_request_shown = {
     NOT = { has_variable = nesnd_phi_cooldown }
     NOT = { has_variable = nesnd_phi_creating }
     NOT = { has_variable = nesnd_phi_creation_unbound }
+    # 议定只有一次（作者 2026-12-25：续订多余）。签过以后钱款条约归原生外交，要再谈就在外交界面里谈。
+    NOT = { has_variable = nesnd_phi_ever_received }
 }
 # Luzon stands on the court's side of the political balance. (This used to read the accord of the old succession board.)
 nesnd_phi_political_accord_valid = {
@@ -50,7 +52,6 @@ nesnd_phi_a_terms = {
     hidden_trigger = { nesnd_phi_relation_valid = yes }
     nesnd_phi_political_accord_valid = yes
     nesnd_phi_payments_possible = yes
-    custom_tooltip = { text = nesnd_ui_not_phi_b_transferred_tt NOT = { has_variable = nesnd_phi_b_transferred } }
     in_default = no
     NOT = { has_modifier = declared_bankruptcy }
     c:USM = {
@@ -64,13 +65,8 @@ nesnd_phi_a_terms = {
 }
 nesnd_phi_b_ships_available = {
     c:USM = { has_port_country = yes }
-    OR = {
-        custom_tooltip = { text = nesnd_ui_phi_b_transferred_tt has_variable = nesnd_phi_b_transferred }
-        AND = {
-            any_scope_ship = { count >= 20 owner = c:PHI is_ship_type = ship_type:ship_type_ship_of_the_line is_in_battle = no hit_points > 0 }
-            any_scope_ship = { count >= 20 owner = c:PHI is_ship_type = ship_type:ship_type_frigate hit_points > 0 }
-        }
-    }
+    any_scope_ship = { count >= 20 owner = c:PHI is_ship_type = ship_type:ship_type_ship_of_the_line is_in_battle = no hit_points > 0 }
+    any_scope_ship = { count >= 20 owner = c:PHI is_ship_type = ship_type:ship_type_frigate hit_points > 0 }
 }
 nesnd_phi_b_terms = {
     hidden_trigger = { nesnd_phi_relation_valid = yes }
@@ -152,46 +148,19 @@ nesnd_phi_commit_allowed = {
 		has_variable = nesnd_phi_creation_unbound
 	} }
 }
-# Exact stored treaty identity; an unrelated USM-PHI treaty never satisfies this.
-nesnd_phi_owned_treaty_live = {
-    custom_tooltip = { text = nesnd_ui_exists_eq_var_nesnd_phi_treaty_tt exists = var:nesnd_phi_treaty }
-    any_scope_treaty = { this = c:PHI.var:nesnd_phi_treaty binds = c:USM binds = c:PHI }
-}
-nesnd_phi_owned_treaty_unamended = {
-    nesnd_phi_owned_treaty_live = yes
-    var:nesnd_phi_treaty = {
-        binding_period = c:PHI.var:nesnd_phi_original_binding
-        NOT = { any_scope_article = { count > 1 always = yes } }
-        any_scope_article = { has_type = money_transfer source_country = c:USM target_country = c:PHI input_quantity = c:PHI.var:nesnd_phi_quote }
+# PHI scope. 朝廷向吕宋付钱的条约还在。只认条款、不认是哪一份：在外交界面里重议过的条约只要还在付钱，补贴就还在。
+nesnd_phi_subsidy_live = {
+    any_scope_treaty = {
+        binds = c:USM
+        any_scope_article = { has_type = money_transfer source_country = c:USM target_country = c:PHI }
     }
 }
-nesnd_phi_concessions_intact = {
-	OR = {
-		has_variable = nesnd_phi_active_cash
-		c:USM = {
-			has_diplomatic_pact = {
-				who = c:PHI
-				type = decrease_payments
-				is_initiator = yes
-			}
-		}
-	}
-	OR = {
-		var:nesnd_phi_active_route = 1
-		c:USM = {
-			has_diplomatic_pact = {
-				who = c:PHI
-				type = exempt_from_service
-				is_initiator = yes
-			}
-		}
-	}
-}
-nesnd_phi_contract_valid = {
-    nesnd_phi_relation_valid = yes
-    OR = {
-        var:nesnd_phi_active_route = 2
-        AND = { var:nesnd_phi_active_route = 1 nesnd_phi_political_accord_valid = yes }
+# PHI scope. 条约还在，朝廷却没有照付（违约、破产）。
+nesnd_phi_subsidy_unpaid = {
+    any_scope_treaty = {
+        binds = c:USM
+        any_scope_article = { has_type = money_transfer source_country = c:USM target_country = c:PHI }
+        NOT = { is_fulfilled_by = c:USM }
     }
 }
 
@@ -204,9 +173,6 @@ nesnd_phi_cash_a_terms = {
 	hidden_trigger = { nesnd_phi_relation_valid = yes }
 	nesnd_phi_political_accord_valid = yes
 	nesnd_phi_cash_alternative_available = yes
-	custom_tooltip = { text = nesnd_ui_not_phi_b_transferred_tt NOT = {
-		has_variable = nesnd_phi_b_transferred
-	} }
 	in_default = no
 	NOT = {
 		has_modifier = declared_bankruptcy
