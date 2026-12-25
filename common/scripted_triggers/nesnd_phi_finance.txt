@@ -1,16 +1,27 @@
-﻿nesnd_phi_relation_valid = {
-    c:PHI ?= this is_country_alive = yes
+﻿# 「本国是吕宋、吕宋存在」不再查（作者 2026-12-25）：这本日志只由吕宋的开局事件加入，持有它的就是活着的吕宋。
+nesnd_phi_relation_valid = {
     c:USM ?= { is_country_alive = yes }
     is_subject_of = c:USM
     overlord = c:USM
     market = c:USM.market
     NOT = { has_war_with = c:USM }
 }
+# 四个请求按钮的可见条件（作者 2026-12-25）：宗藩关系成立，且眼下没有进行中、待答复、冷却中或正在办理的财政交涉。
+# 这些原先都列在按钮的 possible 里，宗藩关系那几条还列了两遍；按钮不该出现时直接不显示。
+nesnd_phi_request_shown = {
+    nesnd_phi_relation_valid = yes
+    NOT = { has_variable = nesnd_phi_active }
+    NOT = { has_variable = nesnd_phi_pending }
+    NOT = { has_variable = nesnd_phi_cooldown }
+    NOT = { has_variable = nesnd_phi_creating }
+    NOT = { has_variable = nesnd_phi_creation_unbound }
+}
 # 连续达标月数就是进度条 nesnd_phi_continuity_bar 的读数（nesnd_phi_month 逐月加一或归零），不另存变量。Root = 吕宋。
 nesnd_phi_good_months_at_least = { je:nesnd_phi_service_recovery ?= { scripted_bar_progress = { name = nesnd_phi_continuity_bar value >= $V$ } } }
 # Luzon stands on the court's side of the political balance. (This used to read the accord of the old succession board.)
 nesnd_phi_political_accord_valid = {
-    nesnd_tilt_member = yes
+    # 只留「已表明立场」这一条；nesnd_tilt_member 里的「本国存在」同上，不必再列。
+    custom_tooltip = { text = nesnd_ui_tilt_enrolled_tt has_variable = nesnd_tilt_enrolled }
     exists = c:USM
     OR = {
         AND = { nesnd_tilt_zone_ming = yes c:USM = { nesnd_board_stance_value = 1 } }
@@ -34,7 +45,7 @@ nesnd_phi_exemption_possible = {
     }
 }
 nesnd_phi_a_terms = {
-    nesnd_phi_relation_valid = yes
+    hidden_trigger = { nesnd_phi_relation_valid = yes }
     nesnd_phi_political_accord_valid = yes
     nesnd_phi_payments_possible = yes
     custom_tooltip = { text = nesnd_ui_not_phi_b_transferred_tt NOT = { has_variable = nesnd_phi_b_transferred } }
@@ -60,7 +71,7 @@ nesnd_phi_b_ships_available = {
     }
 }
 nesnd_phi_b_terms = {
-    nesnd_phi_relation_valid = yes
+    hidden_trigger = { nesnd_phi_relation_valid = yes }
     nesnd_phi_payments_possible = yes
     nesnd_phi_exemption_possible = yes
     nesnd_phi_b_ships_available = yes
@@ -75,26 +86,12 @@ nesnd_phi_b_terms = {
     }
 }
 nesnd_phi_can_request = {
-	nesnd_phi_relation_valid = yes
+	# 宗藩关系和交涉状态已是四个请求按钮的可见条件（nesnd_phi_request_shown）。这里不再列给玩家，只在暗处再核一遍：效果里也用这个条件把关。
+	hidden_trigger = { nesnd_phi_request_shown = yes }
 	is_at_war = no
 	c:USM = {
 		is_at_war = no
 	}
-	custom_tooltip = { text = nesnd_ui_not_phi_active_tt NOT = {
-		has_variable = nesnd_phi_active
-	} }
-	custom_tooltip = { text = nesnd_ui_not_phi_pending_tt NOT = {
-		has_variable = nesnd_phi_pending
-	} }
-	custom_tooltip = { text = nesnd_ui_not_phi_cooldown_tt NOT = {
-		has_variable = nesnd_phi_cooldown
-	} }
-	custom_tooltip = { text = nesnd_ui_not_phi_creating_tt NOT = {
-		has_variable = nesnd_phi_creating
-	} }
-	custom_tooltip = { text = nesnd_ui_not_phi_creation_unbound_tt NOT = {
-		has_variable = nesnd_phi_creation_unbound
-	} }
 }
 nesnd_phi_can_request_a = { nesnd_phi_can_request = yes nesnd_phi_a_terms = yes }
 nesnd_phi_can_request_b = { nesnd_phi_can_request = yes nesnd_phi_b_terms = yes }
@@ -224,7 +221,7 @@ nesnd_phi_cash_alternative_available = {
     c:USM ?= { NOT = { has_diplomatic_pact = { who = c:PHI type = decrease_payments is_initiator = yes } } }
 }
 nesnd_phi_cash_a_terms = {
-	nesnd_phi_relation_valid = yes
+	hidden_trigger = { nesnd_phi_relation_valid = yes }
 	nesnd_phi_political_accord_valid = yes
 	nesnd_phi_cash_alternative_available = yes
 	custom_tooltip = { text = nesnd_ui_not_phi_b_transferred_tt NOT = {
@@ -264,7 +261,7 @@ nesnd_phi_cash_a_terms = {
 	}
 }
 nesnd_phi_cash_b_terms = {
-	nesnd_phi_relation_valid = yes
+	hidden_trigger = { nesnd_phi_relation_valid = yes }
 	nesnd_phi_cash_alternative_available = yes
 	nesnd_phi_exemption_possible = yes
 	nesnd_phi_b_ships_available = yes
