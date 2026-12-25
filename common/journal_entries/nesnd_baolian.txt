@@ -1,0 +1,102 @@
+﻿# 宝莲教日志：信众过半时开启（作者 2026-12-25）
+nesnd_baolian_church = {
+	icon = "gfx/interface/icons/religion_icons/nesnd_baolian.dds"
+	group = je_group_internal_affairs
+	activation_description = { always = yes }
+	can_revolution_inherit = yes
+	# 信众达到一成时可见，结束过一次后不再出现
+	is_shown_when_inactive = {
+		religion_percent_country = { target = rel:nesnd_baolian value >= 0.1 }
+		NOT = { has_variable = nesnd_baolian_church_done }
+	}
+	possible = {
+		religion_percent_country = { target = rel:nesnd_baolian value >= 0.5 }
+	}
+	immediate = { nesnd_baolian_month = yes }
+	status_desc = nesnd_baolian_church_status
+	scripted_button = nesnd_baolian_adopt_button
+	scripted_button = nesnd_baolian_preach_button
+	scripted_button = nesnd_baolian_charity_button
+	scripted_button = nesnd_baolian_militia_button
+	scripted_button = nesnd_baolian_pure_land_button
+	scripted_progress_bar = nesnd_baolian_zeal_bar
+	scripted_progress_bar = nesnd_baolian_power_bar
+	# 修正按宝莲教力量缩放：力量 100 时为全额
+	scaling_modifiers_while_active = {
+		modifier = nesnd_baolian_fervor
+		value = {
+			value = nesnd_baolian_power_value
+			divide = 100
+		}
+	}
+	on_monthly_pulse = {
+		effect = { nesnd_baolian_month = yes }
+	}
+	# 完成：列强，平均生活水平 13（作者 2026-12-25）
+	outcome = {
+		header = je_standard_completion_header
+		effect_header = je_standard_on_completion_header
+		color = "gold_positive"
+		conclusion_desc = je_standard_completion_conclusion_desc
+		trigger = {
+			# 开启那一刻就已达成的日志会被引擎直接删掉、不给奖励，所以要求开启满 7 天（写法同 nesnd_nanyang.txt）。
+			hidden_trigger = { scope:journal_entry = { journal_entry_age >= 7 } }
+			country_rank = rank_value:great_power
+			average_sol >= 13
+		}
+		effect = {
+			add_modifier = { name = nesnd_baolian_taiping years = 30 is_decaying = yes }
+			set_variable = nesnd_baolian_church_done
+			if = {
+				limit = { has_variable = nesnd_baolian_was_state_religion }
+				remove_variable = nesnd_baolian_was_state_religion
+			}
+		}
+	}
+	# 失败：研究泛民族主义，或立为国教后又改换（作者 2026-12-25）
+	outcome = {
+		header = je_standard_failure_header
+		effect_header = je_standard_on_failure_header
+		color = "blue_negative"
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			OR = {
+				has_technology_researched = pan-nationalism
+				custom_tooltip = {
+					text = nesnd_baolian_apostasy_tt
+					AND = {
+						has_variable = nesnd_baolian_was_state_religion
+						NOT = { country_has_state_religion = rel:nesnd_baolian }
+					}
+				}
+			}
+		}
+		effect = {
+			add_modifier = { name = nesnd_baolian_ebb years = 10 }
+			set_variable = nesnd_baolian_church_done
+			# 国教已改换时，每月结算来不及把教会的意识形态换回去，这里补一次。
+			nesnd_baolian_sync_church_ideology = yes
+			if = {
+				limit = { has_variable = nesnd_baolian_was_state_religion }
+				remove_variable = nesnd_baolian_was_state_religion
+			}
+		}
+	}
+	# 终止：国教不是宝莲教，信众不足两成；向玩家显示（作者 2026-12-25）
+	outcome = {
+		header = nesnd_journal_closures_header
+		effect_header = nesnd_journal_closures_effect_header
+		color = "blue_negative"
+		conclusion_desc = je_standard_failure_conclusion_desc
+		trigger = {
+			NOT = { country_has_state_religion = rel:nesnd_baolian }
+			religion_percent_country = { target = rel:nesnd_baolian value < 0.2 }
+		}
+		effect = {
+			add_modifier = { name = nesnd_baolian_secret years = 30 is_decaying = yes }
+			set_variable = nesnd_baolian_church_done
+		}
+	}
+	weight = 100
+	should_be_pinned_by_default_uninvolved_or_context = yes
+}
