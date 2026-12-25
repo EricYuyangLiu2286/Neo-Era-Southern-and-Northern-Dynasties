@@ -358,15 +358,6 @@ nesnd_continue_war_open = {
     }
 }
 
-# nesnd_south_initialization.txt
-# Country scope. Safe before add_journal_entry and while a JE is being attached.
-# Existing pressure/progress survive ordinary refresh.
-nesnd_south_initialize = {
-    if = { limit = { NOT = { has_variable = usm_conflicts_within_tracker } }
-        set_variable = { name = usm_conflicts_within_tracker value = 0 }
-    }
-}
-
 # nesnd_south_order.txt
 # Country scope: the winner of the civil war. Called from the journal "Life under the Rites" when it opens and every month.
 # Not after a peaceful settlement and not during a stalemate.
@@ -1061,8 +1052,6 @@ nesnd_south_tilt_enrol = {
     if = { limit = { OR = { c:USM ?= this was_formed_from = USM } NOT = { has_variable = nesnd_tilt_month } }
         nesnd_south_save_names = yes
         set_variable = { name = nesnd_tilt_month value = 0 }
-        
-        set_variable = { name = nesnd_pledge_milli value = 0 }
         # Default stance before the opening event nesnd_south_tilt.1, where an AI court follows the Zheng 9 times in 10 (author 2026-11-17).
         set_variable = { name = nesnd_south_stance value = 2 }
         trigger_event = { id = nesnd_south_tilt.1 popup = yes }
@@ -1167,53 +1156,18 @@ nesnd_south_save_names = {
     }
 }
 
-# Wu scope, monthly pulse of ce_usm_conflicts_within. Every event is worth 4 pressure; 25 events fill the bar in July 1839.
+# Wu scope, monthly pulse of ce_usm_conflicts_within.
 nesnd_south_tilt_month = {
-    nesnd_south_initialize = yes
     nesnd_south_save_names = yes
     if = { limit = { NOT = { has_variable = nesnd_tilt_month } } nesnd_south_tilt_enrol = yes }
     change_variable = { name = nesnd_tilt_month add = 1 }
     nesnd_south_tilt_dispatch = yes
-    # 易代压力每月自己涨 0.5，其余增减都来自事件选项（作者 2026-12-24）。不再按事件数重算。
-    change_variable = { name = usm_conflicts_within_tracker add = 0.5 }
-    clamp_variable = { name = usm_conflicts_within_tracker min = 0 max = 100 }
-    # Reform pledge: the share of subjects that back the court's own side.
-    # The inputs are kept in variables, readable from any save (wu, ming, total, gain). One pass over the subjects.
-    set_variable = { name = nesnd_tilt_dbg_wu value = nesnd_tilt_court_strength }
-    set_variable = { name = nesnd_tilt_dbg_ming value = 0 }
-    set_variable = { name = nesnd_tilt_dbg_total value = nesnd_tilt_strength }
-    every_in_global_list = {
-        variable = nesnd_tilt_countries
-        limit = { nesnd_tilt_member = yes }
-        save_temporary_scope_value_as = { name = nesnd_tilt_member_strength value = nesnd_tilt_strength }
-        prev = { change_variable = { name = nesnd_tilt_dbg_total add = scope:nesnd_tilt_member_strength } }
-        if = {
-            limit = { nesnd_tilt_zone_wu = yes }
-            prev = { change_variable = { name = nesnd_tilt_dbg_wu add = scope:nesnd_tilt_member_strength } }
-        }
-        else_if = {
-            limit = { nesnd_tilt_zone_ming = yes }
-            prev = { change_variable = { name = nesnd_tilt_dbg_ming add = scope:nesnd_tilt_member_strength } }
-        }
-    }
-    set_variable = {
-        name = nesnd_tilt_dbg_gain
-        value = {
-            value = var:nesnd_tilt_dbg_wu
-            subtract = var:nesnd_tilt_dbg_ming
-            if = { limit = { nesnd_board_stance_value = 1 } multiply = -150 }
-            else = { multiply = 60 }
-            divide = var:nesnd_tilt_dbg_total
-            floor = yes
-        }
-    }
-    change_variable = { name = nesnd_pledge_milli add = var:nesnd_tilt_dbg_gain }
-    change_variable = { name = nesnd_pledge_milli add = nesnd_chen_pledge_gain }
-    clamp_variable = { name = nesnd_pledge_milli min = 0 max = 1000 }
-    if = { limit = { var:nesnd_pledge_milli >= 1000 } set_global_variable = nesnd_south_peace_forced }
+    # 易代压力（每月基础 +0.5）和我方支持率（兵力差、陈东阳在世）都由 nesnd_south_succession_board 的进度条
+    # 自己按月推进（common/scripted_progress_bars/nesnd_succession_board.txt），这里不再算（作者 2026-12-25）。
+    # 我方支持率满 100 时强制议和。
+    if = { limit = { nesnd_south_compact_value >= 100 } set_global_variable = nesnd_south_peace_forced }
     # The existing assassination case keeps its own start until batch 2 moves it.
     nesnd_south_appease_pick = yes
-    nesnd_refresh_south_display = yes
 }
 # Hook for the event chain (batches 2 and 3). In batch 1 the month only advances the pressure.
 nesnd_south_tilt_fire_event = {
@@ -1293,7 +1247,7 @@ nesnd_south_clear_lists = {
 # Luzon, the Nanyang commission and Yunnan are no longer its direct subjects (failure of ce_usm_conflicts_within).
 # That journal is only ever opened once (flavorUSM.1), nesnd_south_lock runs only from it, and the war opens only after
 # the lock. Kept: nesnd_south_stance and the lists of the Ming cause, for Rebuild the Ming (nesnd_ming_close_line ends them);
-# nesnd_tilt_month and usm_conflicts_within_tracker, still read about Chen Dongyang.
+# nesnd_tilt_month, still read about Chen Dongyang (flavorUSM.6).
 nesnd_south_forget_dispute = {
     every_in_global_list = {
         variable = nesnd_board_registered_countries
@@ -1306,13 +1260,10 @@ nesnd_south_forget_dispute = {
         remove_variable = nesnd_indochina_stood_aside
     }
     c:USM ?= {
-        remove_variable = nesnd_pledge_milli
         remove_variable = nesnd_tilt_special_2 remove_variable = nesnd_tilt_special_3
         remove_variable = nesnd_tilt_special_4 remove_variable = nesnd_tilt_special_5
         remove_variable = nesnd_tilt_special_6 remove_variable = nesnd_tilt_special_7
         remove_variable = nesnd_tilt_special_9
-        remove_variable = nesnd_tilt_dbg_wu remove_variable = nesnd_tilt_dbg_ming
-        remove_variable = nesnd_tilt_dbg_total remove_variable = nesnd_tilt_dbg_gain
         remove_variable = nesnd_ming_preferred_host
     }
     remove_global_variable = nesnd_appease_next

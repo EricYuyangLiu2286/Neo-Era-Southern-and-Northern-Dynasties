@@ -39,15 +39,16 @@ nesnd_south_ready_value = {
 }
 
 # nesnd_south_progress.txt
-# Country scope. Tooltip evaluation must not depend on effects being executed.
+# Country scope. 易代压力和我方支持率都存在全局日志 nesnd_south_succession_board 的进度条上（作者 2026-12-25），
+# 这里只是读数。那本日志结束后读到 0。
+# 从国家作用域读无主日志的进度条，照原版 common/script_values/ip5_je_values.txt:1758（je:je_forest_of_bayonets ?=）。
 nesnd_south_pressure_value = {
-    if = { limit = { has_variable = usm_conflicts_within_tracker } value = var:usm_conflicts_within_tracker }
-    else = { value = 0 }
+    value = 0
+    je:nesnd_south_succession_board ?= { add = "scripted_bar_progress(nesnd_board_pressure_bar)" }
 }
-# Reform pledge on the bars' 0-100 scale. The pledge itself is var:nesnd_pledge_milli (0-1000, nesnd_south_tilt_month).
 nesnd_south_compact_value = {
-    if = { limit = { has_variable = nesnd_pledge_milli } value = var:nesnd_pledge_milli divide = 10 }
-    else = { value = 0 }
+    value = 0
+    je:nesnd_south_succession_board ?= { add = "scripted_bar_progress(nesnd_board_compact_bar)" }
 }
 
 
@@ -185,14 +186,12 @@ nesnd_tilt_share_wu = { value = nesnd_tilt_weight_wu multiply = 100 divide = nes
 # Any scope.
 nesnd_board_ming_share_value = { value = 0 if = { limit = { exists = c:USM } add = c:USM.nesnd_tilt_share_ming } }
 nesnd_board_wu_share_value = { value = 0 if = { limit = { exists = c:USM } add = c:USM.nesnd_tilt_share_wu } }
-# Wu scope. While Chen Dongyang lives, the settlement gains 0.5 of 100 every month (author 2026-12-23).
-nesnd_chen_pledge_gain = { value = 0 if = { limit = { nesnd_chen_present = yes } add = 5 } }
+# Any scope. While Chen Dongyang lives, the settlement gains 0.5 of 100 every month (author 2026-12-23).
 nesnd_south_compact_chen_value = {
     value = 0
     if = {
-        limit = { c:USM ?= { has_variable = nesnd_pledge_milli var:nesnd_pledge_milli < 1000 NOT = { has_variable = nesnd_south_resolved } } }
-        add = c:USM.nesnd_chen_pledge_gain
-        divide = 10
+        limit = { c:USM ?= { has_journal_entry = ce_usm_conflicts_within nesnd_chen_present = yes } }
+        add = 0.5
     }
 }
 # Reform pledge on a 0-1000 scale, whole numbers only: factor * 10 * (own side - other side) / total, by strength.
@@ -209,14 +208,13 @@ nesnd_tilt_pledge_gain = {
     divide = nesnd_tilt_weight_total
     floor = yes
 }
-# Any scope. This month's change of the reform pledge, 0-100 scale, as the bars' native monthly breakdown shows it.
-# The native monthly progress runs before the journal pulse; the pulse then writes the bar absolutely, so it is shown, not
-# counted twice (references/journal-state.md). Not clamped: the bar's own min_value / max_value keep it in range, and the
-# breakdown shows the real figure even when the pledge already sits at 0 (author 2026-12-24).
+# Any scope. This month's change of the reform pledge, 0-100 scale: the native monthly progress of nesnd_board_compact_bar,
+# which is the only place the pledge is counted (author 2026-12-25). Not clamped: the bar's own min_value / max_value keep
+# it in range, and the breakdown shows the real figure even when the pledge already sits at 0 (author 2026-12-24).
 nesnd_south_compact_monthly_value = {
     value = 0
     if = {
-        limit = { c:USM ?= { has_variable = nesnd_tilt_month has_variable = nesnd_pledge_milli NOT = { has_variable = nesnd_south_resolved } } }
+        limit = { c:USM ?= { has_journal_entry = ce_usm_conflicts_within } }
         value = c:USM.nesnd_tilt_pledge_gain
         divide = 10
     }
