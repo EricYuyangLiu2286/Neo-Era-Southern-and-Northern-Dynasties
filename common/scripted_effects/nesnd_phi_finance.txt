@@ -243,12 +243,12 @@ nesnd_phi_commit = {
 					}
 				}
 			}
+			# 建约之后记号还在，就是「条约生效」的钩子没有认出这份条约：议案作废，状态清回去。
 			if = {
 				limit = {
 					has_variable = nesnd_phi_creating
 				}
-				set_variable = nesnd_phi_creation_unbound
-				remove_variable = nesnd_phi_creating
+				nesnd_phi_clear_pending = yes
 			}
 		}
 	}
@@ -368,11 +368,10 @@ nesnd_phi_month = {
     }
     if = { limit = { OR = { var:nesnd_phi_stage = 1 var:nesnd_phi_stage = 2 var:nesnd_phi_stage = 3 } NOT = { nesnd_phi_pending_valid = yes } }
         nesnd_phi_clear_pending = yes
-        set_variable = { name = nesnd_phi_cooldown days = 30 }
     }
     # A failed create cannot leave a permanent pending phase or transfer assets.
     if = { limit = { var:nesnd_phi_stage = 3 NOT = { has_variable = nesnd_phi_creating } }
-        nesnd_phi_clear_pending = yes set_variable = { name = nesnd_phi_cooldown days = 30 }
+        nesnd_phi_clear_pending = yes
     }
 }
 
@@ -478,5 +477,70 @@ nesnd_phi_request_cash_b = {
 			}
 		}
 		custom_tooltip = nesnd_phi_propose_cash_b_tt
+	}
+}
+
+# PHI scope. 「申请新补贴」获准（nesnd_phi_finance.16 选项一）：朝廷另订一份只付钱的条约，约束期 12 个月，
+# 每周数额照上一份协定（nesnd_phi_quote）。不交舰，也不再订减贡、免役，那两项是各自独立的原生协定。
+# 数额分四支写死，与首次签约的 nesnd_phi_commit 同一写法。
+nesnd_phi_new_subsidy = {
+	if = {
+		limit = { var:nesnd_phi_quote ?= 8700 }
+		c:USM = {
+			create_treaty = {
+				first_country = c:USM
+				second_country = c:PHI
+				is_draft = no
+				binding_period = { months = 12 }
+				articles_to_create = {
+					{ article = money_transfer source_country = c:USM target_country = c:PHI inputs = { { quantity = 8700 } } }
+				}
+			}
+		}
+	}
+	else_if = {
+		limit = { var:nesnd_phi_quote ?= 8000 }
+		c:USM = {
+			create_treaty = {
+				first_country = c:USM
+				second_country = c:PHI
+				is_draft = no
+				binding_period = { months = 12 }
+				articles_to_create = {
+					{ article = money_transfer source_country = c:USM target_country = c:PHI inputs = { { quantity = 8000 } } }
+				}
+			}
+		}
+	}
+	else_if = {
+		limit = { var:nesnd_phi_quote ?= 3700 }
+		c:USM = {
+			create_treaty = {
+				first_country = c:USM
+				second_country = c:PHI
+				is_draft = no
+				binding_period = { months = 12 }
+				articles_to_create = {
+					{ article = money_transfer source_country = c:USM target_country = c:PHI inputs = { { quantity = 3700 } } }
+				}
+			}
+		}
+	}
+	else = {
+		c:USM = {
+			create_treaty = {
+				first_country = c:USM
+				second_country = c:PHI
+				is_draft = no
+				binding_period = { months = 12 }
+				articles_to_create = {
+					{ article = money_transfer source_country = c:USM target_country = c:PHI inputs = { { quantity = 3000 } } }
+				}
+			}
+		}
+	}
+	hidden_effect = {
+		set_variable = nesnd_phi_active
+		set_variable = { name = nesnd_phi_stage value = 4 }
 	}
 }

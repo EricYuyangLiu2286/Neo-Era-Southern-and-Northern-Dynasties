@@ -14,6 +14,8 @@
 			}
 		}
 	}
+	# 冷却用按钮自带的 cooldown（原版 common/scripted_buttons/00_colonial_administration_buttons.txt:17），四个请款按钮各 90 天（作者 2026-12-25）。
+	cooldown = { days = 90 }
 	possible = {
 		nesnd_phi_can_request_a = yes
 	}
@@ -46,6 +48,7 @@ nesnd_phi_request_b_button = {
 			}
 		}
 	}
+	cooldown = { days = 90 }
 	possible = {
 		nesnd_phi_can_request_b = yes
 	}
@@ -76,11 +79,12 @@ nesnd_phi_cancel_request_button = {
     visible = { has_variable = nesnd_phi_pending }
     possible = { custom_tooltip = { text = nesnd_ui_not_phi_creating_tt NOT = { has_variable = nesnd_phi_creating } } } # 「提案正等待答复」已是可见条件，不再列
     ai_chance = { value = 0 }
-    effect = { nesnd_phi_clear_pending = yes set_variable = { name = nesnd_phi_cooldown days = 30 } }
+    effect = { nesnd_phi_clear_pending = yes }
 }
 nesnd_phi_request_cash_a_button = {
         name = nesnd_phi_request_cash_a_button desc = nesnd_phi_request_cash_a_button_desc
         visible = { nesnd_phi_request_shown = yes nesnd_phi_cash_alternative_available = yes }
+        cooldown = { days = 90 }
         possible = { nesnd_phi_can_request_cash_a = yes }
         ai_chance = { value = 0 if = { limit = { net_fixed_income < 0 } add = 60 }
             
@@ -90,9 +94,37 @@ nesnd_phi_request_cash_a_button = {
 nesnd_phi_request_cash_b_button = {
         name = nesnd_phi_request_cash_b_button desc = nesnd_phi_request_cash_b_button_desc
         visible = { nesnd_phi_request_shown = yes nesnd_phi_cash_alternative_available = yes }
+        cooldown = { days = 90 }
         possible = { nesnd_phi_can_request_cash_b = yes }
         ai_chance = { value = 0 if = { limit = { net_fixed_income < 0 } add = 20 }
             if = { limit = { NOT = { nesnd_phi_political_accord_valid = yes } net_fixed_income < 0 } add = 40 }
         }
         effect = { nesnd_phi_request_cash_b = yes }
     }
+# 上一份补贴条约已经没了，再向朝廷请一次款（作者 2026-12-25）。不复用第一次议定的四个按钮。
+# 冷却用按钮自带的 cooldown（原版 common/scripted_buttons/00_colonial_administration_buttons.txt:17），点过以后 12 个月内不能再点，被拒绝也不能当场再发。
+nesnd_phi_new_subsidy_button = {
+    name = nesnd_phi_new_subsidy_button desc = nesnd_phi_new_subsidy_button_desc
+    visible = {
+        nesnd_phi_relation_valid = yes
+        has_variable = nesnd_phi_ever_received
+        NOT = { has_variable = nesnd_phi_active }
+    }
+    cooldown = { months = 12 }
+    possible = {
+        custom_tooltip = {
+            text = nesnd_phi_new_subsidy_same_side_tt
+            OR = {
+                AND = { nesnd_tilt_zone_ming = yes c:USM = { nesnd_board_stance_value = 1 } }
+                AND = { nesnd_tilt_zone_wu = yes c:USM = { nesnd_board_stance_value = 2 } }
+            }
+        }
+    }
+    ai_chance = { value = 0 if = { limit = { net_fixed_income < 0 } add = 60 } }
+    effect = {
+        hidden_effect = {
+            save_scope_as = nesnd_phi_asker
+            c:USM = { trigger_event = { id = nesnd_phi_finance.16 popup = yes } }
+        }
+    }
+}
