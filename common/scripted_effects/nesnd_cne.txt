@@ -2789,6 +2789,7 @@ nesnd_cne_rising_victory = {
 # 起义国胜：本线失败，按第四节走军阀分裂（方案第五节结局二、第四节）。起义国打赢、改号为中华帝国（或华夏）后在它的作用域调用（第⑦批）。
 # 先撤袁世凯（global_var:nesnd_cne_yuan_shikai）在主日志期间的不死与不准流放：nesnd_cne_rising_victory 只撤了起义国领导人与李大钊、秦力山。
 # 失败链以改号后的国家为主体（作者授权默认，第⑦批修正待定 11）；失败链开始时重新找回袁世凯并加链期间的保护（方案 4.2）。
+# 链期间原版革命打赢的，也由这里接手（on_actions/nesnd_cne.txt 的 nesnd_cne_warlord_civil_war_won，作者 2026-12-27 复核）。
 # 三种情形（第⑦批审查第 1、6 条，待定 10、11）：
 # 1. 失败链已在原帝国上开始、还没走完（原帝国被吞并，排在它身上的下一个事件不会再发）：链交给改号后的国家接着走，不重开。
 #    下一步还在等（计时变量在）的，从此刻起按该步的整段间隔重排（剩余天数读不到）；已过期的立刻发。
@@ -2945,7 +2946,7 @@ nesnd_cne_warlord_ensure_yuan = {
         set_variable = nesnd_cne_warlord_yuan_guard
     }
 }
-# 链结束（第三个事件「分裂」）：撤袁世凯的不死、不准流放和政变挡，设为剩下的中华帝国的统治者（方案 4.2：他一直在军队集团）。
+# 链结束（第三个事件「分裂」的两个结局都调用）：撤链变量、撤袁世凯的不死与不准流放、撤解体时不转走的标记。
 nesnd_cne_warlord_end_chain = {
     remove_variable = nesnd_cne_warlord_chain
     remove_global_variable = nesnd_cne_warlord_chain_holder
@@ -2955,43 +2956,248 @@ nesnd_cne_warlord_end_chain = {
             remove_variable = nesnd_cne_pol_no_exile
             remove_variable = nesnd_cne_warlord_yuan_guard
         }
+    }
+}
+# 总统共和、独裁制，军队集团进政府。先写 keep_current_ruler_var，免得政体变更时引擎另挑统治者
+# （原版 00_victoria_ip4_scripted_effects.txt:438-441、05_russian_civil_war_scripted_effects.txt:3329-3332）。
+# 逐条补法律用原版 rcw_ensure_law（05_russian_civil_war_scripted_effects.txt:3004-3011）；进政府照原版 heavenly_kingdom_events.txt:380-392（刚建的国家也用这个写法）。
+nesnd_cne_warlord_republic = {
+    set_variable = { name = keep_current_ruler_var days = 7 }
+    rcw_ensure_law = { LAW = law_presidential_republic }
+    rcw_ensure_law = { LAW = law_autocracy }
+    if = {
+        limit = { NOT = { has_ruling_interest_group = ig_armed_forces } }
+        ig:ig_armed_forces ?= { add_ruling_interest_group = yes }
+    }
+}
+# 军阀国与段祺瑞当政的中华帝国的法律（作者 2026-12-27）。经学校只在该国用得上这部法律时才切：
+# 法律自己的显示条件 nesnd_classics_school_country，且不实行与它相斥的农奴制（nesnd_education_system.txt:227-242；另两部相斥的法律已被国教换下）。
+nesnd_cne_warlord_laws = {
+    nesnd_cne_warlord_republic = yes
+    rcw_ensure_law = { LAW = law_professional_army }
+    rcw_ensure_law = { LAW = law_military_bureaucrats }
+    rcw_ensure_law = { LAW = law_secret_police }
+    rcw_ensure_law = { LAW = law_poor_laws }
+    rcw_ensure_law = { LAW = law_charitable_health_system }
+    rcw_ensure_law = { LAW = law_state_religion }
+    if = {
+        limit = {
+            nesnd_classics_school_country = yes
+            NOT = { has_law_or_variant = law_type:law_serfdom }
+        }
+        rcw_ensure_law = { LAW = law_nesnd_classics_schools }
+    }
+    # 用不上经学校、又留着与国教相斥的学校法（私立学校、公立学校，G 01_education_system.txt:167-169、310-313）时，照原版在国教之后改教会学校（colonial_administration_events.txt:141-142）。
+    else_if = {
+        limit = {
+            OR = {
+                has_law = law_type:law_private_schools
+                has_law = law_type:law_public_schools
+            }
+            NOT = { has_law_or_variant = law_type:law_serfdom }
+        }
+        rcw_ensure_law = { LAW = law_religious_schools }
+    }
+}
+# 袁世凯在本国而不是统治者的，设为统治者。
+nesnd_cne_warlord_yuan_ruler = {
+    global_var:nesnd_cne_yuan_shikai ?= {
         if = {
             limit = {
-                is_character_alive = yes
                 owner ?= root
+                is_ruler_of_own_country = no
             }
             set_character_as_ruler = yes
         }
     }
 }
+# 袁世凯当皇帝：「称帝」与「分裂」里他活下来的结局共用。链可能由起义国接手，所以统治者与君主制都先查。
+# 先改君主制、再设统治者（原版 bulgaria_events.txt:223-234）：从独裁改世袭引擎不换人，从议会选举制改世袭会另立一名贵族（00_government_type_change_effects.txt:85-106）。
+# 先撤牧氏王朝变量：nesnd_cne_mu_reconcile 只在它还在时运行，撤了就不会把袁世凯记成牧氏宗亲（「大执政官」没点完，或革命方带着这个变量接手时，它还在）。
+nesnd_cne_warlord_yuan_emperor = {
+    remove_variable = the_dynasty_of_mu_variable
+    if = {
+        limit = { country_has_monarchy_law = no }
+        # 无政府主义与君主制相斥（nesnd_sha_governance_lock.txt:59-61），革命方接手时可能实行着，先换成独裁制。
+        if = {
+            limit = { has_law = law_type:law_anarchy }
+            activate_law = law_type:law_autocracy
+        }
+        activate_law = law_type:law_monarchy
+    }
+    # 这时才登位的，撤掉原来那一家的继承人（写法照原版 00_government_type_change_effects.txt:54-56）；早已在位的不动，免得撤了他自己的继承人。
+    if = {
+        limit = {
+            global_var:nesnd_cne_yuan_shikai ?= {
+                owner ?= root
+                is_ruler_of_own_country = no
+            }
+        }
+        nesnd_cne_warlord_yuan_ruler = yes
+        if = {
+            limit = { heir ?= { is_ruler_of_own_country = no } }
+            heir ?= { disinherit_character = yes }
+        }
+    }
+}
+# 「分裂」结局一（作者 2026-12-27）：袁世凯死，段祺瑞继任，本国改行军阀国的法律。冯国璋、王士珍分别当这次分出的北明、晋国的统治者；没有分出的，或玩家正要改玩的（临时变量 nesnd_cne_warlord_player_choice），留在本国为将领。
+# 顺序：先改法律，再设统治者（原版 bulgaria_events.txt:287-305），再杀旧统治者（原版 montenegro_events.txt:2297-2318）；不死已在 end_chain 里撤。
+nesnd_cne_warlord_ending_duan = {
+    nesnd_cne_warlord_end_chain = yes
+    nesnd_cne_warlord_laws = yes
+    # 生成时存下，再在外面设为统治者（原版 ep2_imperial_events.txt:197、bulgaria_events.txt:168、229-234）。
+    create_character = {
+        template = CNE_duan_qirui
+        save_scope_as = nesnd_cne_warlord_duan
+    }
+    scope:nesnd_cne_warlord_duan ?= { set_character_as_ruler = yes }
+    global_var:nesnd_cne_yuan_shikai ?= { kill_character = yes }
+    if = {
+        limit = {
+            c:ZHI ?= {
+                has_variable = nesnd_cne_warlord_state
+                NOT = { has_variable = nesnd_cne_warlord_player_choice }
+            }
+        }
+        c:ZHI = {
+            create_character = {
+                template = CNE_feng_guozhang
+                save_scope_as = nesnd_cne_warlord_feng
+            }
+        }
+        scope:nesnd_cne_warlord_feng ?= { set_character_as_ruler = yes }
+    }
+    else = {
+        create_character = { template = CNE_feng_guozhang }
+    }
+    if = {
+        limit = {
+            c:SHN ?= {
+                has_variable = nesnd_cne_warlord_state
+                NOT = { has_variable = nesnd_cne_warlord_player_choice }
+            }
+        }
+        c:SHN = {
+            create_character = {
+                template = CNE_wang_shizhen
+                save_scope_as = nesnd_cne_warlord_wang
+            }
+        }
+        scope:nesnd_cne_warlord_wang ?= { set_character_as_ruler = yes }
+    }
+    else = {
+        create_character = { template = CNE_wang_shizhen }
+    }
+}
+# 「分裂」结局二（作者 2026-12-27）：袁世凯活下来继续当皇帝，段祺瑞、冯国璋、王士珍都在本国为将领。
+nesnd_cne_warlord_ending_yuan = {
+    nesnd_cne_warlord_end_chain = yes
+    nesnd_cne_warlord_yuan_emperor = yes
+    create_character = { template = CNE_duan_qirui }
+    create_character = { template = CNE_feng_guozhang }
+    create_character = { template = CNE_wang_shizhen }
+}
+# 玩家改玩军阀国时，被放下的母国按电脑的比例（75 比 25）定结局。
+nesnd_cne_warlord_ending_random = {
+    random_list = {
+        75 = { nesnd_cne_warlord_ending_duan = yes }
+        25 = { nesnd_cne_warlord_ending_yuan = yes }
+    }
+}
 
-# 01 解体（方案 4.3，照原版俄国 rcw.100 的 rcw_create_theatre_faction 与大清 warlord_china_events.100，第⑦批）。中华帝国作用域，由「分裂」事件调用。
-# 按本国州所在的地理区（取州的 region，与原版 1.15 的 06_new_strategic_regions 地理区一一对应）每区 create_dynamic_country 一个军阀国，
-# 首都所在的那一区不切（原国保留首都一带）；每区以人口最多的州为首都（照 rcw 按人口排序）。军阀国统一跑 nesnd_cne_warlord_setup（照 warlord_setup_effect）。
-# 再照大清 .100 的 after 循环，把与军阀国相邻的非首都州逐个交给相邻军阀国；原国记为中央政府（全局变量 nesnd_cne_warlord_central），动态国名改「北洋政府」。
-# 变量一律用 nesnd_cne_warlord_* 前缀，不复用原版 china_shatters（复用会打开原版再统一日志）。军阀国记进全局名单 nesnd_cne_warlords，不扫全球。
+# 01 解体（作者 2026-12-27 重定）。中华帝国（或起义国改号后的国家）作用域，由「分裂」事件调用，root = 母国。
+# 母国只留首都所在的州和开封、伊洛、南阳（有几块留几块，触发 nesnd_cne_warlord_home_state）。各省按下面的名单交给现成的军阀国：北明 ZHI、晋国 SHN、凉 XIB、大燕 YAN；
+# 名单里第一块还在母国手里的州用来建国，其余逐个补交；一块都没有就不放出（nesnd_cne_warlord_cede_state）。陕西三州：西秦在世给西秦（不进军阀名单），否则给凉。
+# 名单以外的州（母国在别处打下的地）仍按州所在的地理区每区 create_dynamic_country 一个军阀国，以人口最多的州为首都（照原版 rcw 按人口排序）；
+# 再照大清 .100 的 after 循环，把建国没成而留下的州交给相邻军阀国。原国记为中央政府（全局变量 nesnd_cne_warlord_central），动态国名改「北洋政府」。
+# 变量一律用 nesnd_cne_warlord_* 前缀，不复用原版 china_shatters（复用会打开原版再统一日志）。军阀国记进全局名单 nesnd_cne_warlords，不扫全球；
+# 国家变量 nesnd_cne_warlord_state 只有这次新建的军阀国才有，此前已在世的只进名单。
 nesnd_cne_warlord_shatter = {
-    set_global_variable = nesnd_cne_warlord_shatters
     save_scope_as = nesnd_cne_warlord_mother
     # 照大清 .100：附庸全部独立。
     every_subject_or_below = {
         make_independent = yes
     }
-    capital ?= {
-        region = { save_scope_as = nesnd_cne_warlord_home_region }
+    # 北明（燕明）
+    nesnd_cne_warlord_cede_state = { TAG = ZHI REGION = STATE_ZHILI }
+    nesnd_cne_warlord_cede_state = { TAG = ZHI REGION = STATE_BEIJING }
+    nesnd_cne_warlord_cede_state = { TAG = ZHI REGION = STATE_CHENGDE }
+    nesnd_cne_warlord_cede_state = { TAG = ZHI REGION = STATE_CHAHAR }
+    nesnd_cne_warlord_cede_state = { TAG = ZHI REGION = STATE_SHANDONG }
+    nesnd_cne_warlord_cede_state = { TAG = ZHI REGION = STATE_JIAOHAI }
+    nesnd_cne_warlord_cede_state = { TAG = ZHI REGION = STATE_NORTHERN_ANHUI }
+    # 晋国
+    nesnd_cne_warlord_cede_state = { TAG = SHN REGION = STATE_SHANXI }
+    nesnd_cne_warlord_cede_state = { TAG = SHN REGION = STATE_JINBEI }
+    nesnd_cne_warlord_cede_state = { TAG = SHN REGION = STATE_HINGGAN }
+    # 大燕
+    nesnd_cne_warlord_cede_state = { TAG = YAN REGION = STATE_SONGJIANG }
+    nesnd_cne_warlord_cede_state = { TAG = YAN REGION = STATE_SHENGJING }
+    nesnd_cne_warlord_cede_state = { TAG = YAN REGION = STATE_SOUTHERN_MANCHURIA }
+    nesnd_cne_warlord_cede_state = { TAG = YAN REGION = STATE_NORTHERN_MANCHURIA }
+    nesnd_cne_warlord_cede_state = { TAG = YAN REGION = STATE_OUTER_MANCHURIA }
+    nesnd_cne_warlord_cede_state = { TAG = YAN REGION = STATE_BOLI }
+    nesnd_cne_warlord_cede_state = { TAG = YAN REGION = STATE_AMUR }
+    nesnd_cne_warlord_cede_state = { TAG = YAN REGION = STATE_TAOAN }
+    # 凉
+    nesnd_cne_warlord_cede_state = { TAG = XIB REGION = STATE_NINGXIA }
+    nesnd_cne_warlord_cede_state = { TAG = XIB REGION = STATE_GONGCHANG }
+    nesnd_cne_warlord_cede_state = { TAG = XIB REGION = STATE_GANSU }
+    nesnd_cne_warlord_cede_state = { TAG = XIB REGION = STATE_HEXI }
+    nesnd_cne_warlord_cede_state = { TAG = XIB REGION = STATE_ALXA }
+    # 陕西三州：逐州交，照原版 00_victoria_ep2_scripted_effects.txt:413-420。
+    random_country = {
+        limit = { nesnd_theme_qe1_trigger = yes }
+        save_scope_as = nesnd_cne_warlord_qin
     }
+    if = {
+        limit = { exists = scope:nesnd_cne_warlord_qin }
+        s:STATE_XIAN ?= {
+            random_scope_state = {
+                limit = {
+                    owner ?= scope:nesnd_cne_warlord_mother
+                    is_capital = no
+                }
+                set_state_owner = scope:nesnd_cne_warlord_qin
+            }
+        }
+        s:STATE_SHAANBEI ?= {
+            random_scope_state = {
+                limit = {
+                    owner ?= scope:nesnd_cne_warlord_mother
+                    is_capital = no
+                }
+                set_state_owner = scope:nesnd_cne_warlord_qin
+            }
+        }
+        s:STATE_HANZHONG ?= {
+            random_scope_state = {
+                limit = {
+                    owner ?= scope:nesnd_cne_warlord_mother
+                    is_capital = no
+                }
+                set_state_owner = scope:nesnd_cne_warlord_qin
+            }
+        }
+    }
+    else = {
+        nesnd_cne_warlord_cede_state = { TAG = XIB REGION = STATE_XIAN }
+        nesnd_cne_warlord_cede_state = { TAG = XIB REGION = STATE_SHAANBEI }
+        nesnd_cne_warlord_cede_state = { TAG = XIB REGION = STATE_HANZHONG }
+    }
+    # 名单以外的州。
     while = {
         limit = {
             any_scope_state = {
                 is_capital = no
-                NOT = { region = scope:nesnd_cne_warlord_home_region }
+                nesnd_cne_warlord_home_state = no
                 NOT = { has_variable = nesnd_cne_warlord_tried }
             }
         }
         ordered_scope_state = {
             limit = {
                 is_capital = no
-                NOT = { region = scope:nesnd_cne_warlord_home_region }
+                nesnd_cne_warlord_home_state = no
                 NOT = { has_variable = nesnd_cne_warlord_tried }
             }
             order_by = state_population
@@ -3002,6 +3208,7 @@ nesnd_cne_warlord_shatter = {
         every_scope_state = {
             limit = {
                 is_capital = no
+                nesnd_cne_warlord_home_state = no
                 region = scope:nesnd_cne_warlord_region
             }
             set_variable = nesnd_cne_warlord_cede
@@ -3049,12 +3256,12 @@ nesnd_cne_warlord_shatter = {
         remove_variable = nesnd_cne_warlord_tried
     }
     # 照大清 .100 的 after：与军阀国相邻的非首都州逐个交给相邻的军阀国，直到原国没有这样的州。
-    # 首都所在地理区的州不交，原国保留首都一带（作者授权默认，第⑦批修正待定 1）；这个循环只交出建国没成而留下的其他地理区的州。
+    # 母国保留的州不交；这个循环只交出建国没成而留下的州。
     while = {
         limit = {
             any_scope_state = {
                 is_capital = no
-                NOT = { region = scope:nesnd_cne_warlord_home_region }
+                nesnd_cne_warlord_home_state = no
                 any_neighbouring_state = {
                     owner ?= { has_variable = nesnd_cne_warlord_state }
                 }
@@ -3067,7 +3274,7 @@ nesnd_cne_warlord_shatter = {
                 any_neighbouring_state = {
                     is_capital = no
                     owner = root
-                    NOT = { region = scope:nesnd_cne_warlord_home_region }
+                    nesnd_cne_warlord_home_state = no
                 }
             }
             save_scope_as = nesnd_cne_warlord_scope
@@ -3075,7 +3282,7 @@ nesnd_cne_warlord_shatter = {
                 random_scope_state = {
                     limit = {
                         is_capital = no
-                        NOT = { region = scope:nesnd_cne_warlord_home_region }
+                        nesnd_cne_warlord_home_state = no
                         any_neighbouring_state = {
                             scope:nesnd_cne_warlord_scope ?= owner
                         }
@@ -3085,20 +3292,81 @@ nesnd_cne_warlord_shatter = {
             }
         }
     }
-    set_global_variable = { name = nesnd_cne_warlord_central value = root }
+    # 分出了军阀国才算已分裂（一个都没分出时不改国名、不开再统一）。
+    if = {
+        limit = { has_global_variable_list = nesnd_cne_warlords }
+        set_global_variable = nesnd_cne_warlord_shatters
+        set_global_variable = { name = nesnd_cne_warlord_central value = root }
+    }
 }
-# 军阀国设置（照原版 warlord_setup_effect，00_scripted_effects.txt:191-272）：新国作用域，在 create_dynamic_country 之后调用，母国为 scope:nesnd_cne_warlord_mother（第⑦批审查第 4 条，不靠 root）。
-# 三条法律；从母国随机转一名将领（有海军部的也可转海军将领）为统治者，不转袁世凯；每个人物 20% 得 bandit 特质。
-# 原版另给非汉非满军阀加华北主文化、按法律去少数民族主文化：新国由 create_dynamic_country 从母国继承文化，不照搬（第⑦批交付）。
+# 把母国持有的一块州交给军阀国 TAG（母国作用域，REGION = 州区键）。没有这块州、或它是首都，什么都不做。
+# TAG 不在世：先存州、再用这块州建国（原版 ip4_portugal_decisions.txt:225-240、congo_free_state_events.txt:42-61），新国跑 nesnd_cne_warlord_setup。
+# TAG 已在世：把州交给它（原版 00_ip3_austria_events.txt:324-357 同样分两支）；不是这次建的只记进名单，不改它的法律、统治者和文化。
+nesnd_cne_warlord_cede_state = {
+    if = {
+        limit = {
+            any_scope_state = {
+                state_region = s:$REGION$
+                is_capital = no
+            }
+        }
+        random_scope_state = {
+            limit = {
+                state_region = s:$REGION$
+                is_capital = no
+            }
+            save_scope_as = nesnd_cne_warlord_ceded
+        }
+        if = {
+            limit = { NOT = { c:$TAG$ ?= { is_country_alive = yes } } }
+            create_country = {
+                tag = $TAG$
+                origin = scope:nesnd_cne_warlord_mother
+                state = scope:nesnd_cne_warlord_ceded
+            }
+            c:$TAG$ ?= { nesnd_cne_warlord_setup = yes }
+        }
+        else = {
+            scope:nesnd_cne_warlord_ceded = { set_state_owner = c:$TAG$ }
+            # 照原版 rcw_register_separatist（05_russian_civil_war_scripted_effects.txt:948-962）。
+            c:$TAG$ = {
+                if = {
+                    limit = {
+                        NOT = {
+                            is_target_in_global_variable_list = {
+                                name = nesnd_cne_warlords
+                                target = this
+                            }
+                        }
+                    }
+                    add_to_global_variable_list = {
+                        name = nesnd_cne_warlords
+                        target = this
+                    }
+                }
+            }
+        }
+    }
+}
+# 军阀国设置（照原版 warlord_setup_effect，00_scripted_effects.txt:191-272）：新国作用域，建国之后调用，母国为 scope:nesnd_cne_warlord_mother（第⑦批审查第 4 条，不靠 root）。
+# 法律见 nesnd_cne_warlord_laws（作者 2026-12-27，职业军队，不用原版的征召农兵）；主文化既无华北也无老秦的补华北（原版没有 han 或 manchu 就补 han），这样才开得了再统一日志；
+# 从母国随机转一名将领（有海军部的也可转海军将领）为统治者，不转袁世凯；每个人物 20% 得 bandit 特质。
 nesnd_cne_warlord_setup = {
     set_variable = nesnd_cne_warlord_state
     add_to_global_variable_list = {
         name = nesnd_cne_warlords
         target = this
     }
-    activate_law = law_type:law_autocracy
-    activate_law = law_type:law_presidential_republic
-    activate_law = law_type:law_peasant_levies
+    nesnd_cne_warlord_laws = yes
+    if = {
+        limit = {
+            NOR = {
+                country_has_primary_culture = cu:han
+                country_has_primary_culture = cu:ce_laoqin
+            }
+        }
+        add_primary_culture = cu:han
+    }
     save_scope_as = nesnd_cne_warlord_new
     scope:nesnd_cne_warlord_mother = {
         if = {

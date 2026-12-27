@@ -1482,7 +1482,8 @@ nesnd_cne_pol.9 = {
 }
 
 # 01 失败事件链（方案 4.2，第⑦批）：计数到 0（主日志失败结局）或起义国胜（nesnd_cne_pol_line_failed）时由 nesnd_cne_warlord_begin 发。
-# 第一个「大执政官」：军人废帝或架空皇帝，袁世凯掌权。hidden_effect 里 90 天后发第二个（作者 2026-12-20）。
+# 第一个「大执政官」：军人废帝，改总统共和与独裁制，袁世凯为统治者（作者 2026-12-27）。hidden_effect 里 90 天后发第二个（作者 2026-12-20）。
+# 原来的君主照原版 pedro.8（pedro_brazil_events.txt:583-700）：只在事件打开期间暂时不死，不流放、不处死；继承人身份由政体变更撤（00_government_type_change_effects.txt:49-58）。
 nesnd_cne_pol.10 = {
     type = country_event
     placement = root
@@ -1498,6 +1499,10 @@ nesnd_cne_pol.10 = {
 
     immediate = {
         global_var:nesnd_cne_yuan_shikai ?= { save_scope_as = nesnd_cne_yuan_scope }
+        ruler ?= {
+            save_scope_as = nesnd_cne_deposed_emperor
+            set_temporary_event_immortality = { DURATION = 3 }
+        }
         hidden_effect = {
             trigger_event = { id = nesnd_cne_pol.11 days = 90 }
             # 链在哪一步、下一步还要等多久：本国中途被吞并、起义国打赢改号时，nesnd_cne_pol_line_failed 据此把链交给改号后的国家接着走（第⑦批修正待定 11）。
@@ -1509,11 +1514,22 @@ nesnd_cne_pol.10 = {
     option = {
         name = nesnd_cne_pol.10.a
         default_option = yes
+        # 先改法律，再设袁世凯为统治者：反过来他会被 nesnd_cne_mu_reconcile 记成牧氏宗亲。
+        # 事件挂满三个月时「称帝」可能先到，那时不再改回共和（wait_11 由「称帝」撤）。
+        if = {
+            limit = { has_global_variable = nesnd_cne_warlord_wait_11 }
+            nesnd_cne_warlord_republic = yes
+            nesnd_cne_warlord_yuan_ruler = yes
+        }
         custom_tooltip = nesnd_cne_pol.10.a.tt
+    }
+
+    after = {
+        revoke_temporary_event_immortality = { CHARACTER = scope:nesnd_cne_deposed_emperor }
     }
 }
 
-# 第二个「称帝」：袁世凯称帝，北洋将领一致抵制。hidden_effect 里 180 天后发第三个（作者 2026-12-20）。
+# 第二个「称帝」：袁世凯称帝（改君主制，作者 2026-12-27），北洋将领一致抵制。hidden_effect 里 180 天后发第三个（作者 2026-12-20）。
 nesnd_cne_pol.11 = {
     type = country_event
     placement = root
@@ -1529,6 +1545,8 @@ nesnd_cne_pol.11 = {
 
     trigger = {
         has_variable = nesnd_cne_warlord_chain
+        # 这一步还没发过才发：改号或革命接手时会重排，免得同一步来两次。
+        has_global_variable = nesnd_cne_warlord_wait_11
     }
 
     immediate = {
@@ -1544,12 +1562,13 @@ nesnd_cne_pol.11 = {
     option = {
         name = nesnd_cne_pol.11.a
         default_option = yes
+        nesnd_cne_warlord_yuan_emperor = yes
         custom_tooltip = nesnd_cne_pol.11.a.tt
     }
 }
 
 # 第三个「分裂」：各地将领割据（方案 4.3，照原版 warlord_china_events.100）。只剩 3 个州的不分军阀国（方案 4.5）。
-# 链结束：撤袁世凯的保护，设为剩下的中华帝国的统治者（nesnd_cne_warlord_end_chain）。
+# 解体在 immediate 里做；选项定结局（作者 2026-12-27）：袁世凯死、段祺瑞继任，或袁世凯活下来继续当皇帝。玩家改玩军阀国的，母国随机走其中一个。
 nesnd_cne_pol.12 = {
     type = country_event
     placement = root
@@ -1565,6 +1584,7 @@ nesnd_cne_pol.12 = {
 
     trigger = {
         has_variable = nesnd_cne_warlord_chain
+        has_global_variable = nesnd_cne_warlord_wait_12
     }
 
     immediate = {
@@ -1576,7 +1596,6 @@ nesnd_cne_pol.12 = {
             limit = { num_states > 3 }
             nesnd_cne_warlord_shatter = yes
         }
-        nesnd_cne_warlord_end_chain = yes
         global_var:nesnd_cne_yuan_shikai ?= { save_scope_as = nesnd_cne_yuan_scope }
         # 照原版 warlord_china_events.100（events/warlord_china_events.txt:369-418）：随机挑至多四个军阀国，玩家可以改玩其中一个（第⑦批修正待定 8）。
         hidden_effect = {
@@ -1625,12 +1644,44 @@ nesnd_cne_pol.12 = {
     }
 
     option = {
+        name = nesnd_cne_pol.12.a
+        default_option = yes
+        ai_chance = { base = 75 }
+        if = {
+            limit = { has_global_variable = nesnd_cne_warlord_shatters }
+            custom_tooltip = nesnd_cne_pol.12.a.tt
+        }
+        else = {
+            custom_tooltip = nesnd_cne_pol_three_states_end_tt
+        }
+        nesnd_cne_warlord_ending_duan = yes
+    }
+
+    option = {
+        name = nesnd_cne_pol.12.h
+        ai_chance = { base = 25 }
+        if = {
+            limit = { has_global_variable = nesnd_cne_warlord_shatters }
+            custom_tooltip = nesnd_cne_pol.12.a.tt
+        }
+        else = {
+            custom_tooltip = nesnd_cne_pol_three_states_end_tt
+        }
+        nesnd_cne_warlord_ending_yuan = yes
+    }
+
+    option = {
         name = nesnd_cne_pol.12.b
         trigger = {
             exists = scope:nesnd_cne_warlord_pick_1
             is_player = yes
         }
         custom_tooltip = warlord_china_implosion_tt
+        hidden_effect = {
+            scope:nesnd_cne_warlord_pick_1 ?= { set_variable = nesnd_cne_warlord_player_choice }
+            nesnd_cne_warlord_ending_random = yes
+            scope:nesnd_cne_warlord_pick_1 ?= { remove_variable = nesnd_cne_warlord_player_choice }
+        }
         play_as = scope:nesnd_cne_warlord_pick_1
     }
 
@@ -1641,6 +1692,11 @@ nesnd_cne_pol.12 = {
             is_player = yes
         }
         custom_tooltip = warlord_china_implosion_tt
+        hidden_effect = {
+            scope:nesnd_cne_warlord_pick_2 ?= { set_variable = nesnd_cne_warlord_player_choice }
+            nesnd_cne_warlord_ending_random = yes
+            scope:nesnd_cne_warlord_pick_2 ?= { remove_variable = nesnd_cne_warlord_player_choice }
+        }
         play_as = scope:nesnd_cne_warlord_pick_2
     }
 
@@ -1651,6 +1707,11 @@ nesnd_cne_pol.12 = {
             is_player = yes
         }
         custom_tooltip = warlord_china_implosion_tt
+        hidden_effect = {
+            scope:nesnd_cne_warlord_pick_3 ?= { set_variable = nesnd_cne_warlord_player_choice }
+            nesnd_cne_warlord_ending_random = yes
+            scope:nesnd_cne_warlord_pick_3 ?= { remove_variable = nesnd_cne_warlord_player_choice }
+        }
         play_as = scope:nesnd_cne_warlord_pick_3
     }
 
@@ -1661,20 +1722,12 @@ nesnd_cne_pol.12 = {
             is_player = yes
         }
         custom_tooltip = warlord_china_implosion_tt
+        hidden_effect = {
+            scope:nesnd_cne_warlord_pick_4 ?= { set_variable = nesnd_cne_warlord_player_choice }
+            nesnd_cne_warlord_ending_random = yes
+            scope:nesnd_cne_warlord_pick_4 ?= { remove_variable = nesnd_cne_warlord_player_choice }
+        }
         play_as = scope:nesnd_cne_warlord_pick_4
-    }
-
-    option = {
-        name = nesnd_cne_pol.12.a
-        default_option = yes
-        if = {
-            limit = { has_global_variable = nesnd_cne_warlord_shatters }
-            custom_tooltip = nesnd_cne_pol.12.a.tt
-        }
-        else = {
-            custom_tooltip = nesnd_cne_pol_three_states_end_tt
-        }
-        custom_tooltip = nesnd_cne_pol.12.a.ruler_tt
     }
 }
 

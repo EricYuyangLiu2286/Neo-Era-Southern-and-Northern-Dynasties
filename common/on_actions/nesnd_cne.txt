@@ -67,12 +67,16 @@ nesnd_cne_pol_native_revolution = {
  }
 }
 # 失败事件链期间走链的国家被吞并（作者 2026-12-20）：撤袁世凯的不死、不准流放和防转移标记。
-# 走链的国家记在全局变量 nesnd_cne_warlord_chain_holder（nesnd_cne_warlord_begin 与改号续链时设，链结束时删）。全局月脉冲照 nesnd_americas.txt:3。
+# 走链的国家记在全局变量 nesnd_cne_warlord_chain_holder（nesnd_cne_warlord_begin 与改号续链时设，链结束时删）；国家对象已不存在也算（照原版 00_reunify_china.txt:86-95）。
+# 以袁世凯身上的防转移标记为准：它与 holder 同时设、同时撤，holder 若被引擎连同国家一起清掉也认得出。全局月脉冲照 nesnd_americas.txt:3。
 on_monthly_pulse = { on_actions = { nesnd_cne_warlord_holder_check } }
 nesnd_cne_warlord_holder_check = {
  trigger = {
-  has_global_variable = nesnd_cne_warlord_chain_holder
-  global_var:nesnd_cne_warlord_chain_holder = { is_country_alive = no }
+  global_var:nesnd_cne_yuan_shikai ?= { has_variable = nesnd_cne_warlord_yuan_guard }
+  OR = {
+   NOT = { exists = global_var:nesnd_cne_warlord_chain_holder }
+   global_var:nesnd_cne_warlord_chain_holder ?= { is_country_alive = no }
+  }
  }
  effect = {
   global_var:nesnd_cne_yuan_shikai ?= {
@@ -81,6 +85,28 @@ nesnd_cne_warlord_holder_check = {
    remove_variable = nesnd_cne_warlord_yuan_guard
   }
   remove_global_variable = nesnd_cne_warlord_chain_holder
+ }
+}
+# 失败事件链期间革命方打赢：它带着母国的全部变量（G journal_entries.md:379），原国身上排着的下一个事件随它消失，由新政权接着走。
+# root = 打赢的国家，在 on_revolution_end 之后触发（G 00_code_on_actions.txt:3529-3531）。原国自己平叛获胜时 holder 就是它，不重排。
+on_civil_war_won = { on_actions = { nesnd_cne_warlord_civil_war_won } }
+nesnd_cne_warlord_civil_war_won = {
+ trigger = {
+  has_variable = nesnd_cne_warlord_chain
+  NOT = { global_var:nesnd_cne_warlord_chain_holder ?= this }
+ }
+ effect = {
+  if = {
+   limit = {
+    OR = {
+     has_global_variable = nesnd_cne_warlord_wait_11
+     has_global_variable = nesnd_cne_warlord_wait_12
+    }
+   }
+   nesnd_cne_pol_line_failed = yes
+  }
+  # 「分裂」已经弹出、还没点选项就亡国：没有下一步可接，只撤继承来的链变量，否则新政权永远不会政变。
+  else = { remove_variable = nesnd_cne_warlord_chain }
  }
 }
 # 内战标记：月初不在战争中即清除（作者 2026-11-30）。
