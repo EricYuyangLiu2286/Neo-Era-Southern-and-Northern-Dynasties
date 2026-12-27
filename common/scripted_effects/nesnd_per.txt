@@ -897,7 +897,8 @@ nesnd_per_shah_takeover = {
             save_scope_as = nesnd_per_new_shah
         }
     }
-    scope:nesnd_per_new_shah = { set_character_as_ruler = yes }
+    # 先定文化与宗教再立：波斯人统治阶段（nesnd_per_persian_stage）按君主文化判定。
+    scope:nesnd_per_new_shah = { change_character_culture = cu:persian change_character_religion = rel:shiite set_character_as_ruler = yes }
     if = { limit = { exists = heir heir = { nesnd_per_tang_character = yes } }
         create_character = { heir = yes culture = cu:persian religion = rel:shiite age = 18 }
     }
@@ -963,17 +964,21 @@ nesnd_per_split = {
     if = { limit = { NOT = { exists = scope:nesnd_per_split_seed } }
         ordered_scope_state = { limit = { nesnd_per_iranian_state = yes is_capital = no } order_by = state_population max = 1 save_scope_as = nesnd_per_split_seed }
     }
-    if = { limit = { exists = scope:nesnd_per_split_seed NOT = { exists = c:IRN } }
-        create_country = {
-            tag = IRN
-            origin = root
-            state = scope:nesnd_per_split_seed
-            on_created = { nesnd_per_irn_setup = yes }
+    if = { limit = { exists = scope:nesnd_per_split_seed }
+        # 伊朗已在世时不再另立，起义诸州直接归它。
+        if = { limit = { NOT = { c:IRN ?= { is_country_alive = yes } } }
+            create_country = {
+                tag = IRN
+                origin = root
+                state = scope:nesnd_per_split_seed
+                on_created = { nesnd_per_irn_setup = yes }
+            }
         }
         if = { limit = { exists = c:IRN }
             every_scope_state = { limit = { nesnd_per_split_state = yes } set_state_owner = c:IRN }
             c:IRN = {
                 if = { limit = { root = { nesnd_per_rising_civil_war = yes } } set_variable = nesnd_per_irn_civil }
+                else = { remove_variable = nesnd_per_irn_civil }
                 trigger_event = { id = nesnd_per_rising.90 days = 1 popup = no }
             }
             nesnd_per_split_iraq = yes
@@ -1004,6 +1009,7 @@ nesnd_per_adopt_arab_culture = {
     if = { limit = { NOT = { country_has_primary_culture = cu:mashriqi } } add_primary_culture = cu:mashriqi }
     nesnd_per_remove_tang_cultures = yes
     if = { limit = { country_has_primary_culture = cu:persian } remove_primary_culture = cu:persian }
+    if = { limit = { country_has_primary_culture = cu:tajik } remove_primary_culture = cu:tajik }
 }
 # 新伊拉克国的开局设置。国教承自本朝的逊尼或什叶，否则立什叶。
 nesnd_per_irq_setup = {
@@ -1132,7 +1138,10 @@ nesnd_per_court_naturalize = {
 # 沙阿的道路·北伐雪耻：取西秦与本国接壤、人口最多的一州，宣称并发起外交博弈。
 nesnd_per_north_launch = {
     clear_saved_scope = nesnd_per_north_target
-    c:QE1 ?= {
+    clear_saved_scope = nesnd_per_north_foe
+    random_country = {
+        limit = { nesnd_theme_qe1_trigger = yes any_scope_state = { any_neighbouring_state = { owner = root } } }
+        save_scope_as = nesnd_per_north_foe
         ordered_scope_state = {
             limit = { any_neighbouring_state = { owner = root } }
             order_by = state_population
@@ -1149,11 +1158,11 @@ nesnd_per_north_launch = {
         create_diplomatic_play = {
             name = nesnd_per_north_play
             type = dp_nesnd_per_north
-            target_country = c:QE1
+            target_country = scope:nesnd_per_north_foe
             target_state = scope:nesnd_per_north_target
             escalation = 40
             # The defender's own demand: a play needs a demand on both sides.
-            add_war_goal = { holder = c:QE1 target_country = scope:nesnd_per_north_initiator type = humiliation }
+            add_war_goal = { holder = scope:nesnd_per_north_foe target_country = scope:nesnd_per_north_initiator type = humiliation }
         }
     }
 }
@@ -1172,6 +1181,8 @@ nesnd_per_west_launch = {
 nesnd_per_tension_init = {
     if = { limit = { NOT = { has_variable = nesnd_per_tension } } set_variable = { name = nesnd_per_tension value = 20 } }
     if = { limit = { NOT = { has_variable = nesnd_per_tension_months } } set_variable = { name = nesnd_per_tension_months value = 0 } }
+    # 开启时就按当下占比记一次，失效结局不会读到上一次留下的旧值。
+    set_variable = { name = nesnd_per_iran_share_var value = nesnd_per_iran_share }
     nesnd_per_tension_measure_states = yes
 }
 # 「波斯之忧」月结：扫一遍伊朗诸州，同时累加州数、动荡、效忠派，存成两个平均数给进度条读（作者 2026-12-24）。
@@ -1247,6 +1258,7 @@ nesnd_per_tension_clear = {
     remove_variable = nesnd_per_tension_once_settle
     remove_variable = nesnd_per_tension_once_purge
     remove_variable = nesnd_per_tension_once_claim
+    remove_variable = nesnd_per_iran_share_var
     remove_variable = nesnd_per_iran_turmoil
     remove_variable = nesnd_per_iran_loyalists
 }
