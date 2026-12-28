@@ -1,4 +1,77 @@
-﻿# 通用名贵日志的计时变量清理，照原版 je_prestige_goods_tools_cleanup。
+﻿# 三家公司合并为一家（国家作用域）。解散 A、B、C，成立 NEW，总部依次试 HQ、ALT、ALT2、ALT3（候选不足四个的，后面的参数重复最后一个），
+# 并把总部所在州的 5 级初始产业（B1～B5 中第一种不低于 5 级的）交给 NEW。
+# 脚本 add_company 成立的公司名下没有建筑：原版只在开局用它，建筑由 history/buildings 的 add_ownership 交给公司；
+# 总部所在州至少要有 5 级本公司产业才能成立和维持（define COMPANY_MINIMUM_LEVELS_PER_HQ）。
+nesnd_co_merge_companies = {
+	remove_company = company_type:$A$
+	remove_company = company_type:$B$
+	remove_company = company_type:$C$
+	add_company = company_type:$NEW$
+	hidden_effect = {
+		save_scope_as = nesnd_co_merge_owner
+		nesnd_co_merge_place = { NEW = $NEW$ REGION = $HQ$ B1 = $B1$ B2 = $B2$ B3 = $B3$ B4 = $B4$ B5 = $B5$ }
+		nesnd_co_merge_place = { NEW = $NEW$ REGION = $ALT$ B1 = $B1$ B2 = $B2$ B3 = $B3$ B4 = $B4$ B5 = $B5$ }
+		nesnd_co_merge_place = { NEW = $NEW$ REGION = $ALT2$ B1 = $B1$ B2 = $B2$ B3 = $B3$ B4 = $B4$ B5 = $B5$ }
+		nesnd_co_merge_place = { NEW = $NEW$ REGION = $ALT3$ B1 = $B1$ B2 = $B2$ B3 = $B3$ B4 = $B4$ B5 = $B5$ }
+	}
+}
+
+# 国家作用域。还没定总部、且本国在 REGION 的州已建省并有 B1～B5 之一不低于 5 级时：总部定在 REGION，再交产业。
+nesnd_co_merge_place = {
+	if = {
+		limit = {
+			NOT = { exists = scope:nesnd_co_merge_hq }
+			any_scope_state = {
+				state_region = s:$REGION$
+				is_incorporated = yes
+				any_scope_building = {
+					OR = { is_building_type = $B1$ is_building_type = $B2$ is_building_type = $B3$ is_building_type = $B4$ is_building_type = $B5$ }
+					level >= 5
+				}
+			}
+		}
+		company:$NEW$ ?= { set_company_state_region = s:$REGION$ }
+		random_scope_state = {
+			limit = {
+				state_region = s:$REGION$
+				is_incorporated = yes
+				any_scope_building = {
+					OR = { is_building_type = $B1$ is_building_type = $B2$ is_building_type = $B3$ is_building_type = $B4$ is_building_type = $B5$ }
+					level >= 5
+				}
+			}
+			save_scope_as = nesnd_co_merge_hq
+			nesnd_co_merge_grant = { NEW = $NEW$ BUILDING = $B1$ }
+			nesnd_co_merge_grant = { NEW = $NEW$ BUILDING = $B2$ }
+			nesnd_co_merge_grant = { NEW = $NEW$ BUILDING = $B3$ }
+			nesnd_co_merge_grant = { NEW = $NEW$ BUILDING = $B4$ }
+			nesnd_co_merge_grant = { NEW = $NEW$ BUILDING = $B5$ }
+		}
+	}
+}
+
+# 州作用域。这次合并还没交过产业、且本州的 BUILDING 不低于 5 级时，把它的 5 级写到 NEW 名下。
+nesnd_co_merge_grant = {
+	if = {
+		limit = {
+			NOT = { exists = scope:nesnd_co_merge_granted }
+			any_scope_building = { is_building_type = $BUILDING$ level >= 5 }
+		}
+		save_scope_as = nesnd_co_merge_granted
+		create_building = {
+			building = $BUILDING$
+			add_ownership = {
+				company = {
+					type = $NEW$
+					country = scope:nesnd_co_merge_owner
+					levels = 5
+				}
+			}
+		}
+	}
+}
+
+# 通用名贵日志的计时变量清理，照原版 je_prestige_goods_tools_cleanup。
 je_prestige_goods_nesnd_coal_cleanup = {
 	hidden_effect = {
 		remove_variable = prestige_nesnd_coal_timer_var
