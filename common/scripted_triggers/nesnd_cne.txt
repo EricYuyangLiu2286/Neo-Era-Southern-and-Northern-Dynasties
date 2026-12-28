@@ -299,13 +299,15 @@ nesnd_reform_land_rights = {
         has_law_or_variant = law_type:law_collectivized_agriculture
     }
 }
+# 失业 10% 以内，或社保二级、生活水平 12 且失业 15% 以内（作者 2026-12-28：原为 6% 与 12%）。
+# 日志完成条件直接调用本条，由引擎按「或／且」展开显示，不再用一句文字描述。
 nesnd_reform_employment_ready = {
     OR = {
-        hidden_trigger = { var:nesnd_reform_unemployment <= 0.06 }
+        custom_tooltip = { text = nesnd_cne_employment_condition var:nesnd_reform_unemployment <= 0.10 }
         AND = {
             institution_investment_level = { institution = institution_social_security value >= 2 }
             custom_tooltip = { text = nesnd_ui_var_nesnd_reform_sol_ge_12_tt var:nesnd_reform_sol >= 12 }
-            hidden_trigger = { var:nesnd_reform_unemployment <= 0.12 }
+            custom_tooltip = { text = nesnd_cne_employment_relaxed_condition var:nesnd_reform_unemployment <= 0.15 }
         }
     }
 }
@@ -317,7 +319,7 @@ nesnd_reform_healthy = {
     nesnd_reform_land_rights = yes
     nesnd_reform_employment_ready = yes
     hidden_trigger = { var:nesnd_reform_starving <= 0.08 }
-    hidden_trigger = { var:nesnd_reform_neglected_regions < 1 }
+    hidden_trigger = { NOT = { any_scope_state = { nesnd_reform_deprived_state = yes } } }
     hidden_trigger = { var:nesnd_reform_access >= 0.85 }
     bureaucracy >= 0
     # 战争不拦完成，只扣进度（nesnd_cne_land_war_delta；作者 2026-12-28）。
@@ -325,31 +327,31 @@ nesnd_reform_healthy = {
 }
 nesnd_reform_distress = {
     OR = {
-        var:nesnd_reform_neglected_regions > 0
+        any_scope_state = { nesnd_reform_deprived_state = yes }
         var:nesnd_reform_unemployment > 0.15
         var:nesnd_reform_starving > 0.20
         has_modifier = declared_bankruptcy
         AND = { bureaucracy < 0 country_turmoil > 0.25 }
     }
 }
-# State scope; large persistent local hardship must not disappear in a national mean.
-nesnd_reform_deprived_at_sample = {
+# State scope（作者 2026-12-28）：大地区的严重困苦不能被全国平均数盖掉。完成条件、状态行、人民的信心都直接读这一条，
+# 不另记连续月数。失业读引擎的 state_unemployment_rate；饥饿读每月测量（nesnd_reform_measure）存在地区上的两个读数。
+nesnd_reform_deprived_state = {
+    nesnd_reform_region = yes
     state_population >= 500000
-    var:nesnd_reform_state_workforce > 0
     OR = {
-        local_var:nesnd_land_sample_state_unemployed > 0.20
-        var:nesnd_reform_state_starving > 0.25
-        var:nesnd_reform_state_severe > 0.10
+        state_unemployment_rate > 0.20
+        custom_tooltip = { text = nesnd_reform_state_starving_tt has_variable = nesnd_reform_state_starving var:nesnd_reform_state_starving > 0.25 }
+        custom_tooltip = { text = nesnd_reform_state_severe_tt has_variable = nesnd_reform_state_severe var:nesnd_reform_state_severe > 0.10 }
     }
 }
 
 # State scope. Only a currently CNE-owned, non-capital regional crisis can secede.
+# 直接看当下的失业与动荡，不记连续月数（作者 2026-12-28）。
 nesnd_reform_local_state = {
     owner = c:CNE
     is_capital = no
     OR = { state_region = s:STATE_JINBEI state_region = s:STATE_SHANXI }
-    hidden_trigger = { has_variable = nesnd_reform_local_bad_months }
-    custom_tooltip = { text = nesnd_ui_var_nesnd_reform_local_bad_months_ge_6_tt var:nesnd_reform_local_bad_months >= 6 }
     nesnd_reform_state_unemployment_rate > 0.10
     turmoil > 0.25
 }
