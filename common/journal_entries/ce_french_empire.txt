@@ -17,6 +17,28 @@
 		FRA_ce_louis_empire
 	}
 
+	# 条对引擎的作用（作者 2026-12-28）：稳定度 1000 时全部运动激进度 -0.10，500 时 0，0 时 +0.10。
+	# 字段照原版 00_communism.txt 463 行；高低两侧各用一个修正、数值封底为 0，照本 MOD nesnd_power.txt 的现成写法。
+	scaling_modifiers_while_active = {
+		modifier = nesnd_fra_stability_calm
+		value = {
+			value = "scope:journal_entry.scripted_bar_progress(ce_monarchists_bonapartist_stability_progress_bar)"
+			subtract = 500
+			divide = 50
+			min = 0
+		}
+	}
+	scaling_modifiers_while_active = {
+		modifier = nesnd_fra_stability_heat
+		value = {
+			value = "scope:journal_entry.scripted_bar_progress(ce_monarchists_bonapartist_stability_progress_bar)"
+			multiply = -1
+			add = 500
+			divide = 50
+			min = 0
+		}
+	}
+
 	immediate = {
 		# hidden_effect = {
 		# 	set_variable = ce_france_is_bonapartist
@@ -53,10 +75,7 @@
 
 			NOT = {
 				any_political_movement = {
-					OR = {
-						movement_is_liberal = yes
-						movement_is_socialist = yes
-					}
+					nesnd_fra_republican_movement = yes
 					is_insurrectionary = yes
 				}
 			}
@@ -79,47 +98,39 @@
 		conclusion_desc = je_standard_failure_conclusion_desc
 		trigger = {
 			nesnd_french_empire_politics_live = yes
-			nesnd_french_bonapartist_crown = yes
 			custom_tooltip = { text = nesnd_ui_not_ce_france_no_more_napoleon_tt NOT = { has_global_variable = ce_france_no_more_napoleon } }
+			# 自由派或社会主义类运动的革命打赢：新政权继承本日志，标记由 ce_code_on_actions.txt 的 nesnd_fra_mark_republican_uprising 写在起义国身上。
 			trigger_if = {
-				limit = {
-					NOT = { has_global_variable = ce_french_empire_has_made_choice }
-				}
-				custom_tooltip = {
-					text = ce_french_empire_has_made_choice_tt
-					game_date >= 1838.12.1
-				}
-			}
-			trigger_else_if = {
-				limit = {
-					NOT = { has_variable = ce_french_empire_stable_fail }
-				}
-				any_political_movement = {
-					OR = {
-						movement_is_liberal = yes
-						movement_is_socialist = yes
-					}
-					is_insurrectionary = yes
-				}
-				OR = {
-					any_civil_war = {
-						is_civil_war_type = revolution
-						civil_war_progress >= 0.75
-					}
-					capital = {
-						is_in_revolt = yes
-					}
-				}
-			}
-			trigger_else = {
+				limit = { has_variable = nesnd_fra_republican_uprising }
 				custom_tooltip = {
 					text = ce_je_auto_fail_tt
 					always = yes
 				}
 			}
+			trigger_else_if = {
+				limit = {
+					NOT = { has_global_variable = ce_french_empire_has_made_choice }
+				}
+				nesnd_french_bonapartist_crown = yes
+				custom_tooltip = {
+					text = ce_french_empire_has_made_choice_tt
+					game_date >= 1838.12.1
+				}
+			}
+			trigger_else = {
+				nesnd_french_bonapartist_crown = yes
+				custom_tooltip = {
+					text = ce_je_auto_fail_tt
+					has_variable = ce_french_empire_stable_fail
+				}
+			}
 		}
 		effect = {
-			trigger_event = { id = french_pretenders.6 popup = yes }
+			# 「临时政府」只用于不打内战的倒台：它流放在位君主、另立统治者并改法律。共和派打赢内战时新政府已经上台，不再弹它，只做下面的收尾（作者 2026-12-28）。
+			if = {
+				limit = { NOT = { has_variable = nesnd_fra_republican_uprising } }
+				trigger_event = { id = french_pretenders.6 popup = yes }
+			}
 			# if = {
 			# 	limit = {
 			# 		has_variable = fra_divided_monarchists_freeze
@@ -130,6 +141,10 @@
 			set_global_variable = ce_france_no_more_napoleon
 			set_global_variable = ce_french_empire_je_end # may be useful in the future
 			remove_variable = one_true_french_dynasty
+			if = {
+				limit = { has_variable = nesnd_fra_republican_uprising }
+				remove_variable = nesnd_fra_republican_uprising
+			}
 			ce_remove_all_french_empire_variable = yes
 		}
 	}
@@ -139,6 +154,8 @@
 		flags = { hidden invalid_outcome }
 		conclusion_desc = je_standard_failure_conclusion_desc
 		trigger = {
+			# 革命打赢的共和派走上面的失败结局。
+			NOT = { has_variable = nesnd_fra_republican_uprising }
 			OR = {
 				NOT = { nesnd_french_empire_politics_live = yes }
 				custom_tooltip = { text = nesnd_ui_ce_france_no_more_napoleon_tt has_global_variable = ce_france_no_more_napoleon }
@@ -338,12 +355,46 @@ je_ce_subpress_republican_movement = {
 				trigger_event = { id = fra_unrest.17 popup = yes }
 			}
 			hidden_effect = {
+				# 上个月抽到的事件若没能弹出，「行动进行中」标记会一直留着并挡住之后的全部事件和按钮：每月先清掉。
+				if = {
+					limit = { has_variable = ce_french_opposition_movement_var }
+					remove_variable = ce_french_opposition_movement_var
+				}
+				# 只在当月能弹出的事件里抽（写法照原版 00_west_america.txt 103 行）；「密室交易」「为共和主义发声」的事件本身要求共和呼声不低于 80。
 				random_list = {
 					200 = {}
 					10 = { ce_manual_trigger_fra_unrest_event_13_effect = yes }
-					10 = { ce_manual_trigger_fra_unrest_event_14_effect = yes }
-					10 = { ce_manual_trigger_fra_unrest_event_15_effect = yes }
-					10 = { ce_manual_trigger_fra_unrest_event_16_effect = yes }
+					10 = {
+						trigger = {
+							scope:journal_entry = { "scripted_bar_progress(ce_french_empire_republican_movement_progress_bar)" >= 80 }
+							nesnd_fra_unrest_officer_available = yes
+						}
+						ce_manual_trigger_fra_unrest_event_14_effect = yes
+					}
+					10 = {
+						trigger = {
+							scope:journal_entry = { "scripted_bar_progress(ce_french_empire_republican_movement_progress_bar)" >= 80 }
+							nesnd_fra_unrest_republican_ig_available = yes
+						}
+						ce_manual_trigger_fra_unrest_event_15_effect = yes
+					}
+					10 = {
+						trigger = { nesnd_fra_unrest_scandal_target_available = yes }
+						ce_manual_trigger_fra_unrest_event_16_effect = yes
+					}
+				}
+			}
+			# 法国不再参与人民之春时，收回本路线的修正。
+			if = {
+				limit = {
+					NOR = {
+						is_involved_in_journal_entry = je_springtime_of_the_peoples
+						has_journal_entry = je_springtime_of_the_peoples
+					}
+				}
+				if = {
+					limit = { has_modifier = nesnd_fra_spring_counter_revolution }
+					remove_modifier = nesnd_fra_spring_counter_revolution
 				}
 			}
 		}
@@ -398,6 +449,7 @@ je_ce_subpress_republican_movement = {
 
 	scripted_button = ce_french_freeze_republican_movement_with_institution_1
 	scripted_button = ce_french_freeze_republican_movement_with_institution_2
+	scripted_button = nesnd_fra_spring_limited_terror_button
 
 
 	weight = 100
@@ -425,6 +477,27 @@ je_ce_republican_movement = {
 	}
 
 	scripted_progress_bar = ce_french_empire_republican_movement_progress_bar
+
+	# 共和呼声满 100 时同样弹「共和派暴动」；这条路线上事件只扣 50 稳定度（作者 2026-12-28）。写法照镇压版的每月结算。
+	on_monthly_pulse = {
+		effect = {
+			if = {
+				limit = {
+					custom_tooltip = {
+						text = ce_french_empire_oreleans_progress_bar_100_tt
+						scope:journal_entry = {
+							"scripted_bar_progress(ce_french_empire_republican_movement_progress_bar)" >= 100
+						}
+					}
+				}
+				if = {
+					limit = { has_variable = ce_french_opposition_movement_var }
+					remove_variable = ce_french_opposition_movement_var
+				}
+				trigger_event = { id = fra_unrest.17 popup = yes }
+			}
+		}
+	}
 
 	outcome = {
 		header = ce_french_republican_victory_header
@@ -792,6 +865,23 @@ je_ce_orleans_dynasty_support = {
 			ce_calculate_french_empire_dynasty_from_characters_factors = { DYNASTY = orl IDEOLOGY = ideology_orleanist }
 			ce_calculate_french_empire_orl_movement_factors = yes
 			ce_calculate_french_empire_orl_anti_movement_factors = yes
+			# 法国不再参与人民之春时，收回本路线的修正。
+			if = {
+				limit = {
+					NOR = {
+						is_involved_in_journal_entry = je_springtime_of_the_peoples
+						has_journal_entry = je_springtime_of_the_peoples
+					}
+				}
+				if = {
+					limit = { has_modifier = nesnd_fra_spring_preaching }
+					remove_modifier = nesnd_fra_spring_preaching
+				}
+				every_political_movement = {
+					limit = { has_modifier = nesnd_fra_spring_preaching_orleanist }
+					remove_modifier = nesnd_fra_spring_preaching_orleanist
+				}
+			}
 		}
 	}
 
@@ -828,29 +918,9 @@ je_ce_orleans_dynasty_support = {
 			 has_journal_entry = je_ce_unstable_imperium
 			 has_law_or_variant = law_type:law_monarchy
 			 NOT = { ruler ?= { has_ideology = ideology:ideology_orleanist } }
-			OR = {
-				custom_tooltip = {
-					text = ce_je_auto_fail_tt
-					has_variable = ce_french_empire_stable_fail
-				}
-				AND = {
-					any_political_movement = {
-						OR = {
-							movement_is_liberal = yes
-							movement_is_socialist = yes
-						}
-						is_insurrectionary = yes
-					}
-					OR = {
-						any_civil_war = {
-							is_civil_war_type = revolution
-							civil_war_progress >= 0.75
-						}
-						capital = {
-							is_in_revolt = yes
-						}
-					}
-				}
+			custom_tooltip = {
+				text = ce_je_auto_fail_tt
+				has_variable = ce_french_empire_stable_fail
 			}
 		}
 		effect = {
@@ -858,6 +928,8 @@ je_ce_orleans_dynasty_support = {
 		}
 	}
 
+
+	scripted_button = nesnd_fra_spring_preaching_button
 
 	weight = 100
 
@@ -1122,6 +1194,31 @@ je_ce_bourbon_dynasty_support = {
 			ce_calculate_french_empire_dynasty_from_characters_factors = { DYNASTY = bor IDEOLOGY = ideology_legitimist }
 			ce_calculate_french_empire_bor_movement_factors = yes
 			ce_calculate_french_empire_bor_anti_movement_factors = yes
+			# 法国不再参与人民之春时，收回本路线的修正。
+			if = {
+				limit = {
+					NOR = {
+						is_involved_in_journal_entry = je_springtime_of_the_peoples
+						has_journal_entry = je_springtime_of_the_peoples
+					}
+				}
+				if = {
+					limit = { has_modifier = nesnd_fra_spring_white_terror }
+					remove_modifier = nesnd_fra_spring_white_terror
+				}
+				every_political_movement = {
+					limit = { has_modifier = nesnd_fra_spring_white_terror_legitimist }
+					remove_modifier = nesnd_fra_spring_white_terror_legitimist
+				}
+				every_interest_group = {
+					limit = { has_modifier = nesnd_fra_spring_white_terror_ig_support }
+					remove_modifier = nesnd_fra_spring_white_terror_ig_support
+				}
+				every_interest_group = {
+					limit = { has_modifier = nesnd_fra_spring_white_terror_ig_oppose }
+					remove_modifier = nesnd_fra_spring_white_terror_ig_oppose
+				}
+			}
 		}
 	}
 
@@ -1158,29 +1255,9 @@ je_ce_bourbon_dynasty_support = {
 			 has_journal_entry = je_ce_unstable_imperium
 			 has_law_or_variant = law_type:law_monarchy
 			 NOT = { ruler ?= { has_ideology = ideology:ideology_legitimist } }
-			OR = {
-				custom_tooltip = {
-					text = ce_je_auto_fail_tt
-					has_variable = ce_french_empire_stable_fail
-				}
-				AND = {
-					any_political_movement = {
-						OR = {
-							movement_is_liberal = yes
-							movement_is_socialist = yes
-						}
-						is_insurrectionary = yes
-					}
-					OR = {
-						any_civil_war = {
-							is_civil_war_type = revolution
-							civil_war_progress >= 0.75
-						}
-						capital = {
-							is_in_revolt = yes
-						}
-					}
-				}
+			custom_tooltip = {
+				text = ce_je_auto_fail_tt
+				has_variable = ce_french_empire_stable_fail
 			}
 		}
 		effect = {
@@ -1188,6 +1265,8 @@ je_ce_bourbon_dynasty_support = {
 		}
 	}
 
+
+	scripted_button = nesnd_fra_spring_purge_button
 
 	weight = 100
 
