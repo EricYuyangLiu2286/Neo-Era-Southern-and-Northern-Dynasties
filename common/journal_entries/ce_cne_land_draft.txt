@@ -41,7 +41,6 @@
 			hidden_trigger = { NOT = { nesnd_cne_reform_failed = yes } nesnd_reform_active = yes has_variable = nesnd_reform_v2 var:nesnd_reform_samples >= 3 var:nesnd_reform_workforce > 0 }
 			nesnd_reform_land_rights = yes
 			bureaucracy >= 0
-			is_at_war = no
 			NOT = { has_modifier = declared_bankruptcy }
 			custom_tooltip = { text = nesnd_cne_employment_condition nesnd_reform_employment_ready = yes }
 			custom_tooltip = { text = nesnd_cne_livelihood_condition var:nesnd_reform_starving <= 0.08 var:nesnd_reform_access >= 0.85 var:nesnd_reform_neglected_regions < 1 }
@@ -3527,9 +3526,17 @@ nesnd_cne_ra_revolts = {
     }
 
     # 方案 3.4 两池表：「每月无政变、无内战 +1，否则 −1」。原版 is_progressing 写的是 OR（有一样没有就算推进），这里照方案写成两样都没有。
+    # 内战只认革命与汉传承文化的分离，外族分离不算（作者 2026-12-28）。分离的文化照原版读 political_movement.culture。
     is_progressing = {
         NOT = { has_journal_entry = je_ip4_coup }
-        any_civil_war = { count = 0 }
+        NOT = {
+            any_civil_war = {
+                OR = {
+                    is_civil_war_type = revolution
+                    AND = { is_civil_war_type = secession political_movement.culture ?= { has_discrimination_trait = heritage_han } }
+                }
+            }
+        }
     }
 
     on_monthly_pulse = {
@@ -3585,7 +3592,17 @@ nesnd_cne_ra_revolts = {
                 text = no_ongoing_coup_tt
                 NOT = { has_journal_entry = je_ip4_coup }
             }
-            any_civil_war = { count = 0 }
+            custom_tooltip = {
+                text = nesnd_cne_no_han_civil_war_tt
+                NOT = {
+                    any_civil_war = {
+                        OR = {
+                            is_civil_war_type = revolution
+                            AND = { is_civil_war_type = secession political_movement.culture ?= { has_discrimination_trait = heritage_han } }
+                        }
+                    }
+                }
+            }
         }
         effect = {
             nesnd_cne_ra_gain = yes
