@@ -41,7 +41,6 @@
 		country_acceptance_state_religion_add = 30
 		country_acceptance_shared_religious_trait_group_add = -10
 		country_acceptance_no_shared_religious_trait_add = -25
-		country_authority_add = 200
 		interest_group_ig_devout_pol_str_mult = 0.3
 		country_state_religion_wages_mult = 0.1
 		country_non_state_religion_wages_mult = -0.1
@@ -135,6 +134,7 @@
 	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 100
 		country_acceptance_state_religion_add = 5
 		state_conversion_mult = 0.05
 	}
@@ -176,7 +176,6 @@ REPLACE:law_freedom_of_conscience = {
 		country_acceptance_shared_religious_trait_add = 15
 		country_acceptance_shared_religious_trait_group_add = 15
 		country_acceptance_no_shared_religious_trait_add = -10
-		country_authority_add = 100
 		interest_group_ig_devout_pol_str_mult = 0.15
 		country_state_religion_wages_mult = 0.05
 		country_non_state_religion_wages_mult = -0.05
@@ -275,6 +274,8 @@ REPLACE:law_freedom_of_conscience = {
 	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 60
+		country_authority_mult = 0.05
 		country_acceptance_no_shared_religious_trait_add = 5
 		state_loyalists_from_political_movements_mult = 0.02
 	}
@@ -413,7 +414,6 @@ REPLACE:law_state_atheism = {
 	modifier = {
 		interest_group_ig_devout_pol_str_mult = -0.5
 		state_conversion_mult = 0.25
-		country_authority_add = 200
 
 		country_acceptance_state_religion_add = 15
 		country_acceptance_shared_religious_trait_add = 0
@@ -520,30 +520,347 @@ REPLACE:law_state_atheism = {
 	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 100
 		country_acceptance_state_religion_add = 5
 		state_conversion_mult = 0.05
 	}
 }
 
-INJECT:law_caesaropapism = {
+REPLACE:law_caesaropapism = {
+	group = lawgroup_church_and_state
+	parent = law_state_religion # Inherits ideological stances from parent
+
+	icon = "gfx/interface/icons/law_icons/caesaropapism.dds"
+
+	progressiveness = -50
+
+	is_visible = {
+		OR = {
+			c:RUS ?= this
+			AND = {
+				exists = c:RUS
+				is_subject_of = c:RUS
+				country_is_subject_type_valid_for_caesaropapism = yes
+			}
+		}
+		NOT = {
+			has_law_or_variant = law_type:law_theocracy
+		}
+	}
+
+	on_activate = {
+		if = {
+			limit = {
+				has_modifier = antireligious_policies
+			}
+			remove_modifier = antireligious_policies
+		}
+		recalculate_pop_ig_support = yes
+	}
+
+	modifier = {
+		interest_group_ig_devout_pol_str_mult = 0.15
+		country_bureaucrats_pol_str_mult = 0.5
+		country_state_religion_wages_mult = 0.1
+		country_non_state_religion_wages_mult = -0.1
+
+		country_acceptance_state_religion_add = 25
+		country_acceptance_shared_religious_trait_add = 0
+		country_acceptance_shared_religious_trait_group_add = -10
+		country_acceptance_no_shared_religious_trait_add = -25
+
+		country_allow_conversion_violent_hostility_bool = yes
+		country_allow_conversion_cultural_erasure_bool = yes
+		country_allow_conversion_open_prejudice_bool = yes
+		country_allow_conversion_second_rate_citizen_bool = yes
+		country_allow_conversion_full_acceptance_bool = yes
+	}
+
+	can_impose = {
+		OR = {
+			AND = {
+				is_in_same_power_bloc = scope:target_country
+				AND = {
+					modifier:country_can_impose_same_lawgroup_church_and_state_in_power_bloc_bool = yes
+					has_law = scope:law
+				}
+			}
+			can_impose_law_default = yes
+		}
+	}
+
+	ai_will_do = {
+		exists = ruler
+		ruler = {
+			OR = {
+				has_ideology = ideology:ideology_theocrat
+				has_ideology = ideology:ideology_traditionalist
+			}
+		}
+	}
+
+	ai_enact_weight_modifier = { #Petitions
+		value = 0
+
+		if = {
+			limit = { ai_has_enact_weight_modifier_journal_entries = yes }
+			add = 750
+		}
+	}
+
+	ai_impose_chance = {
+		value = 0
+
+		if = {
+			limit = {
+				has_law = law_type:law_caesaropapism
+				power_bloc ?= { has_identity = identity:identity_religious }
+				religion = scope:target_country.religion
+			}
+
+			add = base_impose_law_weight
+
+			# Very important for religious blocs
+			if = {
+				limit = { scope:target_country = { has_law_or_variant = law_type:law_freedom_of_conscience } }
+				multiply = 2
+			}
+			else = {
+				multiply = 5
+			}
+		}
+	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 100
 		country_acceptance_state_religion_add = 5
 		country_bureaucrats_pol_str_add = 1
 	}
 }
 
-INJECT:law_people_of_the_book = {
+REPLACE:law_people_of_the_book = { # Other Muslim states
+	group = lawgroup_church_and_state
+	parent = law_state_religion # Inherits ideological stances from parent
+
+	icon = "gfx/interface/icons/law_icons/people_of_the_book.dds"
+
+	progressiveness = -50
+
+	requires_law_or = {
+		law_theocracy
+		law_monarchy
+		law_chiefdom
+	}
+
+	is_visible = {
+		country_is_islamic = yes
+		NOT = {
+			c:TUR ?= this # For the Ottoman Empire and its subjects
+		}
+	}
+
+	on_activate = {
+		if = {
+			limit = {
+				country_has_state_religion = rel:atheist
+			}
+			set_state_religion = root.country_definition.religion
+		}
+		if = {
+			limit = {
+				has_modifier = antireligious_policies
+			}
+			remove_modifier = antireligious_policies
+		}
+		recalculate_pop_ig_support = yes
+	}
+
+	modifier = {
+		interest_group_ig_devout_pol_str_mult = 0.3
+		state_conversion_mult = -0.50
+
+		state_conscription_rate_mult = -0.4
+
+		country_acceptance_state_religion_add = 25
+		country_acceptance_shared_religious_trait_add = 5
+		country_acceptance_shared_religious_trait_group_add = 5
+		country_acceptance_no_shared_religious_trait_add = -25
+
+		country_allow_conversion_violent_hostility_bool = yes
+		country_allow_conversion_cultural_erasure_bool = yes
+		country_allow_conversion_open_prejudice_bool = yes
+		country_allow_conversion_second_rate_citizen_bool = yes
+		country_allow_conversion_full_acceptance_bool = yes
+	}
+
+	tax_modifier_very_low = {
+		tax_heathen_add = 0.4
+	}
+
+	tax_modifier_low = {
+		tax_heathen_add = 0.45
+	}
+
+	tax_modifier_medium = {
+		tax_heathen_add = 0.5
+	}
+
+	tax_modifier_high = {
+		tax_heathen_add = 0.55
+	}
+
+	tax_modifier_very_high = {
+		tax_heathen_add = 0.6
+	}
+
+	can_impose = {
+		OR = {
+			AND = {
+				is_in_same_power_bloc = scope:target_country
+				AND = {
+					modifier:country_can_impose_same_lawgroup_church_and_state_in_power_bloc_bool = yes
+					has_law = scope:law
+				}
+			}
+			can_impose_law_default = yes
+		}
+	}
+
+	ai_will_do = {
+		exists = ruler
+		ruler = {
+			has_ideology = ideology:ideology_theocrat
+		}
+	}
+
+	ai_enact_weight_modifier = { #Petitions
+		value = 0
+
+		if = {
+			limit = { ai_has_enact_weight_modifier_journal_entries = yes }
+			add = 750
+		}
+	}
+
+	ai_impose_chance = {
+		value = 0 # Will not happen
+	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 100
 		country_acceptance_state_religion_add = 5
 		country_acceptance_shared_religious_trait_group_add = 5
 	}
 }
 
-INJECT:law_millet_system = {
+REPLACE:law_millet_system = { # Ottoman Empire
+	group = lawgroup_church_and_state
+	parent = law_state_religion # Inherits ideological stances from parent
+
+	icon = "gfx/interface/icons/law_icons/people_of_the_book.dds"
+
+	progressiveness = -50
+
+	requires_law_or = {
+		law_theocracy
+		law_monarchy
+		law_chiefdom
+	}
+
+	is_visible = {
+		c:TUR ?= this # For the Ottoman Empire and its subjects
+	}
+
+	on_activate = {
+		if = {
+			limit = {
+				country_has_state_religion = rel:atheist
+			}
+			set_state_religion = root.country_definition.religion
+		}
+		if = {
+			limit = {
+				has_modifier = antireligious_policies
+			}
+			remove_modifier = antireligious_policies
+		}
+		if = {
+			limit = {
+				NOR = {
+					c:TUR ?= this
+					country_has_state_religion = rel:sunni
+				}
+			}
+			deactivate_law = law_type:law_millet_system
+			activate_law = law_type:law_state_religion
+		}
+		recalculate_pop_ig_support = yes
+	}
+
+	modifier = {
+		interest_group_ig_devout_pol_str_mult = 0.3
+		state_conversion_mult = -0.50
+
+		state_conscription_rate_mult = -0.4
+
+		country_acceptance_state_religion_add = 25
+		country_acceptance_shared_religious_trait_add = 10
+		country_acceptance_shared_religious_trait_group_add = 10
+		country_acceptance_no_shared_religious_trait_add = -25
+
+		country_allow_conversion_violent_hostility_bool = yes
+		country_allow_conversion_cultural_erasure_bool = yes
+		country_allow_conversion_open_prejudice_bool = yes
+		country_allow_conversion_second_rate_citizen_bool = yes
+		country_allow_conversion_full_acceptance_bool = yes
+	}
+
+	tax_modifier_very_low = {
+		tax_heathen_add = 0.4
+	}
+
+	tax_modifier_low = {
+		tax_heathen_add = 0.45
+	}
+
+	tax_modifier_medium = {
+		tax_heathen_add = 0.5
+	}
+
+	tax_modifier_high = {
+		tax_heathen_add = 0.55
+	}
+
+	tax_modifier_very_high = {
+		tax_heathen_add = 0.6
+	}
+
+	can_impose = {
+		always = no
+	}
+
+	ai_will_do = {
+		exists = ruler
+		ruler = {
+			has_ideology = ideology:ideology_theocrat
+		}
+	}
+
+	ai_enact_weight_modifier = { #Petitions
+		value = 0
+
+		if = {
+			limit = { ai_has_enact_weight_modifier_journal_entries = yes }
+			add = 750
+		}
+	}
+
+	ai_impose_chance = {
+		value = 0 # Will not happen
+	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 100
 		country_acceptance_state_religion_add = 5
 		country_acceptance_shared_religious_trait_group_add = 5
 	}
@@ -591,7 +908,6 @@ law_nesnd_public_enlightenment = {
 		country_acceptance_shared_religious_trait_add = 20
 		country_acceptance_shared_religious_trait_group_add = 15
 		country_acceptance_no_shared_religious_trait_add = -10
-		country_authority_add = 75
 		interest_group_ig_devout_pol_str_mult = 0.1
 		country_state_religion_wages_mult = 0.05
 		country_non_state_religion_wages_mult = -0.05
@@ -604,6 +920,8 @@ law_nesnd_public_enlightenment = {
 	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 60
+		country_authority_mult = 0.05
 		country_acceptance_no_shared_religious_trait_add = 5
 		state_education_access_wealth_add = 0.001
 	}
@@ -706,7 +1024,6 @@ law_nesnd_state_canon = {
 		country_acceptance_shared_religious_trait_add = 10
 		country_acceptance_no_shared_religious_trait_add = -10
 		country_acceptance_shared_tradition_trait_add = 10
-		country_authority_add = 150
 		interest_group_ig_devout_pol_str_mult = 0.15
 		country_academics_pol_str_add = 5
 		country_state_religion_wages_mult = 0.1
@@ -720,6 +1037,7 @@ law_nesnd_state_canon = {
 	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 100
 		country_acceptance_state_religion_add = 5
 		country_acceptance_shared_religious_trait_add = -5
 		country_acceptance_shared_religious_trait_group_add = -5
@@ -818,7 +1136,6 @@ law_nesnd_state_canon_islamic = {
 		country_acceptance_shared_religious_trait_add = -5
 		country_acceptance_shared_religious_trait_group_add = 5
 		country_acceptance_no_shared_religious_trait_add = -25
-		country_authority_add = 150
 		interest_group_ig_devout_pol_str_mult = 0.2
 		country_state_religion_wages_mult = 0.05
 		country_non_state_religion_wages_mult = -0.05
@@ -831,6 +1148,7 @@ law_nesnd_state_canon_islamic = {
 	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 100
 		country_acceptance_state_religion_add = 5
 		country_acceptance_shared_religious_trait_add = -5
 		state_conversion_mult = 0.05
@@ -930,7 +1248,6 @@ law_nesnd_universal_church = {
 		country_acceptance_no_shared_religious_trait_add = -10
 		country_acceptance_shared_heritage_trait_add = -5
 		country_acceptance_no_shared_heritage_trait_add = 5
-		country_authority_add = 150
 		interest_group_ig_devout_pol_str_mult = 0.3
 		country_clergymen_pol_str_add = 5
 		country_state_religion_wages_mult = 0.1
@@ -944,6 +1261,7 @@ law_nesnd_universal_church = {
 	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 100
 		country_acceptance_state_religion_add = 5
 		country_acceptance_shared_religious_trait_add = -5
 		country_acceptance_shared_religious_trait_group_add = -5
@@ -1050,7 +1368,6 @@ law_nesnd_universal_values = {
 		country_acceptance_shared_religious_trait_add = 20
 		country_acceptance_shared_religious_trait_group_add = 20
 		country_acceptance_no_shared_religious_trait_add = -5
-		country_authority_add = 75
 		interest_group_ig_devout_pol_str_mult = 0.1
 		country_state_religion_wages_mult = 0.05
 		country_non_state_religion_wages_mult = -0.05
@@ -1063,6 +1380,8 @@ law_nesnd_universal_values = {
 	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 60
+		country_authority_mult = 0.05
 		country_acceptance_no_shared_religious_trait_add = 5
 		state_loyalists_from_political_movements_mult = 0.02
 	}
@@ -1173,7 +1492,6 @@ law_nesnd_deism = {
 		country_acceptance_shared_religious_trait_add = 15
 		country_acceptance_shared_religious_trait_group_add = 15
 		country_acceptance_no_shared_religious_trait_add = 15
-		country_authority_add = 50
 
 		country_allow_conversion_violent_hostility_bool = no
 		country_allow_conversion_cultural_erasure_bool = no
@@ -1183,6 +1501,8 @@ law_nesnd_deism = {
 	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 60
+		country_authority_mult = 0.05
 		interest_group_ig_intelligentsia_pol_str_mult = 0.03
 		state_radicals_from_political_movements_mult = -0.02
 	}
@@ -1268,7 +1588,6 @@ law_nesnd_social_ideology = {
 		recalculate_pop_ig_support = yes
 	}
 	modifier = {
-		country_authority_add = 100
 		state_radicals_and_loyalists_from_sol_change_mult = 0.15
 
 		country_allow_conversion_violent_hostility_bool = no
@@ -1279,6 +1598,7 @@ law_nesnd_social_ideology = {
 	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 100
 		interest_group_ig_trade_unions_pol_str_mult = 0.015
 		interest_group_ig_petty_bourgeoisie_pol_str_mult = 0.015
 		state_loyalists_from_political_movements_mult = 0.03
@@ -1508,7 +1828,6 @@ law_nesnd_cultural_unity = {
 		recalculate_pop_ig_support = yes
 	}
 	modifier = {
-		country_authority_add = 100
 		state_assimilation_mult = 0.25
 		country_acceptance_shared_heritage_trait_add = -5
 		country_acceptance_shared_language_trait_group_add = 5
@@ -1523,6 +1842,7 @@ law_nesnd_cultural_unity = {
 	}
 	institution = institution_nesnd_propaganda
 	institution_modifier = {
+		country_authority_add = 100
 		country_acceptance_shared_language_trait_add = 5
 		state_loyalists_from_political_movements_mult = 0.02
 	}
