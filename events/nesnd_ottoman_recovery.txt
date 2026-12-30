@@ -1129,21 +1129,44 @@ nesnd_ottoman_recovery.18 = {
     icon = "gfx/interface/icons/event_icons/event_protest.dds"
     duration = 3
     trigger = {
-        is_subject = no
-        exists = c:TUR
-        c:TUR = { is_country_alive = yes }
+        nesnd_ottoman_intervener_base = yes
+        trigger_if = {
+            limit = { exists = scope:nesnd_rus_protect_east_event }
+            nesnd_ottoman_east_intervener_candidate = yes
+        }
+        trigger_else_if = {
+            limit = { exists = scope:nesnd_rus_protect_rumelia_event }
+            nesnd_ottoman_balkan_intervener_candidate = yes
+        }
     }
     immediate = {
         c:TUR ?= { save_scope_as = nesnd_tur_country }
-        # nesnd_ottoman_rus_protect_east_due / _rumelia_due: _rus_ refers to the selected intervener (F3 Rule 9).
+        # Import only old pending notifications from earlier versions.
         if = {
-            limit = { has_variable = nesnd_ottoman_rus_protect_east_due }
+            limit = {
+                NOT = { exists = scope:nesnd_rus_protect_east_event }
+                NOT = { exists = scope:nesnd_rus_protect_rumelia_event }
+                has_variable = nesnd_ottoman_rus_protect_east_due
+            }
             save_scope_as = nesnd_rus_protect_east_event
             remove_variable = nesnd_ottoman_rus_protect_east_due
         }
         else_if = {
             limit = { has_variable = nesnd_ottoman_rus_protect_rumelia_due }
             remove_variable = nesnd_ottoman_rus_protect_rumelia_due
+        }
+    }
+    cancellation_trigger = {
+        OR = {
+            NOT = { scope:nesnd_tur_country ?= c:TUR }
+            AND = {
+                exists = scope:nesnd_rus_protect_east_event
+                NOT = { nesnd_ottoman_east_intervener_candidate = yes }
+            }
+            AND = {
+                NOT = { exists = scope:nesnd_rus_protect_east_event }
+                NOT = { nesnd_ottoman_balkan_intervener_candidate = yes }
+            }
         }
     }
     option = {
@@ -1473,7 +1496,13 @@ nesnd_ottoman_recovery.22 = {
         ruler ?= { save_scope_as = nesnd_ottoman_ruler }
         if = {
             limit = { nesnd_ottoman_prussian_mission_valid = yes }
-            c:PRU ?= { save_scope_as = nesnd_prussia_country }
+            random_scope_treaty = {
+                limit = { any_scope_article = { nesnd_ottoman_active_prussian_article = yes } }
+                random_scope_article = {
+                    limit = { nesnd_ottoman_active_prussian_article = yes }
+                    source_country = { save_scope_as = nesnd_prussia_country }
+                }
+            }
         }
         if = {
             limit = { nesnd_ottoman_qin_instructors_available = yes }
@@ -1481,10 +1510,15 @@ nesnd_ottoman_recovery.22 = {
         }
         ig:ig_devout ?= { save_scope_as = nesnd_autocracy_devout_ig }
     }
+    cancellation_trigger = { NOT = { has_journal_entry = nesnd_ottoman_autocracy } }
     option = {
         name = nesnd_ottoman_recovery.22.a
-        trigger = { exists = scope:nesnd_prussia_country }
-        default_option = yes
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_ottoman_active_mission_tt
+                nesnd_ottoman_mission_still_bound = yes
+            }
+        }
         scope:nesnd_prussia_country ?= {
             change_relations = {
                 country = root
@@ -1496,18 +1530,21 @@ nesnd_ottoman_recovery.22 = {
     }
     option = {
         name = nesnd_ottoman_recovery.22.b
-        trigger = { exists = scope:nesnd_qin_country }
+        trigger = {
+            hidden_trigger = {
+                scope:nesnd_qin_country ?= c:QE1
+                nesnd_ottoman_qin_instructors_available = yes
+            }
+        }
         scope:nesnd_qin_country ?= {
             change_relations = {
                 country = root
                 value = 30
             }
         }
-        scope:nesnd_prussia_country ?= {
-            change_relations = {
-                country = root
-                value = -30
-            }
+        if = {
+            limit = { nesnd_ottoman_mission_still_bound = yes }
+            scope:nesnd_prussia_country ?= { change_relations = { country = root value = -30 } }
         }
         custom_tooltip = {
             text = nesnd_ottoman_autocracy_bonus_barracks_gain_tt
@@ -1568,9 +1605,6 @@ nesnd_ottoman_recovery.22 = {
     }
     option = {
         name = nesnd_ottoman_recovery.22.c
-        trigger = {
-            NOT = { exists = scope:nesnd_prussia_country }
-        }
         default_option = yes
         ig:ig_armed_forces ?= {
             add_modifier = {

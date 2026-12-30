@@ -1,0 +1,1678 @@
+﻿# The Crown and national claims
+REPLACE:je_bavarocracy = {
+    group = je_group_historical_content
+    dlc = dlc014
+
+    activation_description = {
+        always = yes
+    }
+
+    icon = "gfx/interface/icons/event_icons/event_portrait.dds"
+
+    is_shown_in_lobby = {
+        has_dlc_feature = ip3_content #National Awakening
+        c:GRE ?= THIS
+    }
+
+    scripted_button = je_bavarocracy_convert_button
+
+    scripted_progress_bar = bavarocracy_progress_bar
+
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    transferable = no
+    weight = 10000
+
+    modifiers_while_active = {
+        modifier_foreign_administration
+    }
+
+    immediate = {
+        random_scope_character = {
+            limit = {
+                has_template = GRE_otto_von_wittelsbach
+            }
+            save_scope_as = king_otto_scope
+        }
+        set_variable = {
+            name = je_bavarocracy_timer_var
+            value = 0
+        }
+    }
+
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = {
+                    nesnd_gre_palace = yes
+                    NOT = { has_variable = nesnd_gre_officer_seen }
+                    NOT = { has_variable = nesnd_gre_bavarian_event_cooldown }
+                    scope:journal_entry = { "scripted_bar_progress(bavarocracy_progress_bar)" >= 50 }
+                    any_scope_character = { nesnd_gre_officer = yes }
+                }
+                trigger_event = { id = nesnd_gre.101 popup = yes }
+            }
+            else_if = {
+                limit = {
+                    nesnd_gre_palace = yes
+                    NOT = { has_variable = nesnd_gre_square_seen }
+                    NOT = { has_variable = nesnd_gre_bavarian_event_cooldown }
+                    scope:journal_entry = { "scripted_bar_progress(bavarocracy_progress_bar)" >= 70 }
+                    nesnd_gre_crowd = yes
+                    nesnd_gre_can_shoot = yes
+                }
+                trigger_event = { id = nesnd_gre.102 popup = yes }
+            }
+            if = {
+                limit = {
+                    scope:journal_entry = {
+                        "scripted_bar_progress(bavarocracy_progress_bar)" >= 80
+                    }
+                }
+                change_variable = {
+                    name = je_bavarocracy_timer_var
+                    add = 1
+                }
+            }
+        }
+    }
+
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            OR = {
+                NOT = {
+                    has_law = law_type:law_monarchy
+                }
+                c:GRE ?= {
+                    has_variable = ruler_selector_var
+                }
+            }
+        }
+        effect = {
+            scope:king_otto_scope ?= {
+                if = {
+                    limit = {
+                        is_immortal = yes
+                    }
+                    set_character_immortal = no
+                }
+            }
+            je_bavarocracy_cleanup = yes
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            OR = {
+                AND = {
+                    has_law_or_variant = law_type:law_autocracy
+                    institution_investment_level = {
+                        institution = institution_home_affairs
+                        value >= 1
+                    }
+                }
+                AND = {
+                    country_has_voting_franchise = yes
+                    has_law_or_variant = law_type:law_elected_bureaucrats
+                    OR = {
+                        has_law_or_variant = law_type:law_right_of_assembly
+                        has_law_or_variant = law_type:law_protected_speech
+                    }
+                }
+            }
+            government_legitimacy >= 75
+            custom_tooltip = {
+                text = je_bavarocracy_complete_tt
+                scope:journal_entry = {
+                    "scripted_bar_progress(bavarocracy_progress_bar)" < 10
+                }
+            }
+        }
+        effect = {
+            trigger_event = {
+                id = bavarocracy_events.1
+                popup = yes
+            }
+            hidden_effect = {
+                scope:king_otto_scope ?= {
+                    if = {
+                        limit = {
+                            is_immortal = yes
+                        }
+                        set_character_immortal = no
+                    }
+                }
+            }
+        }
+        event_outcome_desc = {
+            first_valid = {
+                triggered_desc = {
+                    desc = event_effects_bavarocracy_events.1_tt
+                }
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_gre_bavarian_months_tt
+                var:je_bavarocracy_timer_var >= 50
+            }
+        }
+        effect = {
+            trigger_event = {
+                id = bavarocracy_events.2
+                popup = yes
+            }
+            hidden_effect = {
+                scope:king_otto_scope ?= {
+                    if = {
+                        limit = {
+                            is_immortal = yes
+                        }
+                        set_character_immortal = no
+                    }
+                }
+            }
+            custom_tooltip = bavarocracy_fail_tt
+        }
+    }
+
+}
+
+REPLACE:je_greek_nationalism = {
+    group = je_group_historical_content
+    icon = "gfx/interface/icons/event_icons/event_military.dds"
+    activation_description = { always = yes }
+    is_shown_in_lobby = { c:GRE ?= this }
+    is_shown_when_inactive = {
+        nesnd_gre_country = yes
+        country_has_primary_culture = cu:greek
+        is_in_geographic_region = geographic_region_megali_greece
+        NOT = { has_variable = je_greek_nationalism_complete }
+    }
+    possible = {
+        has_technology_researched = nationalism
+        custom_tooltip = {
+            text = nesnd_gre_three_homelands_tt
+            any_scope_state = { is_greek_homeland = yes state_region = { is_homeland = cu:greek } count >= 3 }
+        }
+        is_diplomatic_play_committed_participant = no
+    }
+    scripted_button = nesnd_gre_ion_petition
+    scripted_button = nesnd_gre_propose_provincial_law
+    map_color = {
+        if = {
+            limit = {
+                OR = {
+                    c:GRE ?= { has_journal_entry = je_greek_nationalism has_variable = embrace_ambitious_agenda_var }
+                    c:BYZ ?= { has_journal_entry = je_greek_nationalism has_variable = embrace_ambitious_agenda_var }
+                }
+                is_byzantium_state_region = yes
+            }
+            value = { 170 90 190 }
+        }
+        else_if = {
+            limit = {
+                is_greek_homeland = yes
+                NOT = {
+                    OR = {
+                        c:GRE ?= { has_journal_entry = je_greek_nationalism has_variable = embrace_ambitious_agenda_var }
+                        c:BYZ ?= { has_journal_entry = je_greek_nationalism has_variable = embrace_ambitious_agenda_var }
+                    }
+                }
+            }
+            if = {
+                limit = { state_region = s:STATE_CRETE owner ?= { has_journal_entry = nesnd_gre_crete_accord } }
+                value = { 200 170 60 }
+            }
+            else_if = {
+                limit = { owner ?= { nesnd_gre_country = yes } }
+                value = { 60 160 200 }
+            }
+            else_if = {
+                limit = { OR = { state_region = s:STATE_IONIAN_ISLANDS state_region = s:STATE_THESSALIA } }
+                value = { 80 200 140 }
+            }
+            else = { value = { 150 150 185 } }
+        }
+    }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { has_variable = embrace_ambitious_agenda_var } desc = nesnd_gre_imperial_status }
+            triggered_desc = { trigger = { has_variable = embrace_megali_idea_var } desc = nesnd_gre_megali_status }
+            triggered_desc = { trigger = { has_variable = no_megali_idea_var } desc = nesnd_gre_limited_status }
+            triggered_desc = { desc = nesnd_gre.401.t }
+        }
+    }
+    immediate = {
+        set_variable = nesnd_gre_continuity
+        if = { limit = { NOT = { has_variable = ionian_islands_requirement_var } } set_variable = { name = ionian_islands_requirement_var value = 0 } }
+        nesnd_gre_count_land = yes
+        nesnd_gre_normalize = yes
+    }
+    on_monthly_pulse = {
+        effect = {
+            nesnd_gre_normalize = yes
+            nesnd_gre_count_land = yes
+        }
+        events = { greece.2 }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_country = no }
+        effect = { remove_variable = nesnd_gre_ballot }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            custom_tooltip = { text = nesnd_gre_limited_chosen_tt has_variable = no_megali_idea_var }
+            custom_tooltip = { text = nesnd_gre_limited_tt any_scope_state = {
+                    is_greek_homeland = yes state_region = { is_homeland = cu:greek any_scope_state = { count = all owner = root } } count >= 5
+            } }
+            is_at_war = no
+            government_legitimacy >= 50
+            custom_tooltip = { text = no_insurrectionary_movement_tt nesnd_gre_crowd = no }
+        }
+        effect = {
+            set_variable = je_greek_nationalism_complete
+            set_variable = nesnd_gre_limited_done
+            add_modifier = { name = greek_nationalism_success_1 days = very_long_modifier_time is_decaying = yes }
+        }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            custom_tooltip = { text = nesnd_gre_expansion_chosen_tt OR = { has_variable = embrace_megali_idea_var has_variable = embrace_ambitious_agenda_var } }
+            is_at_war = no
+            government_legitimacy >= 50
+            trigger_if = {
+                limit = { has_variable = embrace_ambitious_agenda_var }
+                is_subject = no
+                country_has_monarchy_law = yes
+                c:BYZ ?= this
+                any_state_region_in_historic_byzantium = { count = all any_scope_state = { count = all owner = root } }
+            }
+            trigger_else = {
+                custom_tooltip = {
+                    text = nesnd_gre_fourteen_tt
+                    any_state_region_in_megali_greece = {
+                        count = all
+                        OR = {
+                            this = s:STATE_CRETE
+                            any_scope_state = { count = all owner = root }
+                        }
+                    }
+                }
+                OR = {
+                    owns_entire_state_region = STATE_CRETE
+                    custom_tooltip = {
+                        text = nesnd_gre_accord_active_tt
+                        nesnd_gre_accord_live = yes
+                    }
+                }
+            }
+        }
+        effect = {
+            set_variable = je_greek_nationalism_complete
+            trigger_event = { id = greece.4 }
+        }
+        event_outcome_desc = { first_valid = {
+                triggered_desc = { trigger = { has_variable = embrace_ambitious_agenda_var } desc = nesnd_gre_result_3_tt }
+                triggered_desc = { desc = nesnd_gre_result_2_tt }
+        } }
+    }
+    weight = 100
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+REPLACE:je_balkan_national_awakenings = {
+    icon = "gfx/interface/icons/event_icons/event_map.dds"
+
+    group = je_group_internal_affairs
+    dlc = dlc014
+
+    activation_description = {
+        always = yes
+    }
+
+    is_shown_when_inactive = {
+        has_dlc_feature = ip3_content
+        is_in_geographic_region = geographic_region_balkans
+    }
+
+    possible = {
+        has_technology_researched = nationalism
+        NOT = {
+            has_law_or_variant = law_type:law_subjecthood
+        }
+        OR = {
+            is_subject_type = subject_type_protectorate
+            is_subject_type = subject_type_personal_union
+            is_subject = no
+        }
+    }
+
+    immediate = {
+        random_primary_culture = {
+            limit = { OR = { this = cu:greek root = { nesnd_gre_country = no } } }
+            save_scope_as = primary_culture_scope
+        }
+        if = {
+            limit = {
+                scope:primary_culture_scope ?= {
+                    culture_national_awakening_occurred = no
+                }
+            }
+            start_national_awakening = {
+                culture = scope:primary_culture_scope
+                months = 120
+                state_region = capital.state_region
+            }
+        }
+        set_variable = {
+            name = fervour_bar_var
+            value = 0
+        }
+        ig:ig_armed_forces ?= {
+            save_scope_as = armed_forces_ig
+        }
+        je:je_balkan_national_awakenings ?= {
+            add_modifier = {
+                name = support_separatism_nationalist_propaganda
+                multiplier = 5
+            }
+        }
+    }
+
+    on_weekly_pulse = {
+        effect = {
+            set_variable = {
+                name = fervour_bar_var
+                value = scope:primary_culture_scope.culture_current_fervor
+            }
+        }
+    }
+
+    on_monthly_pulse = {
+        random_events = {
+            60 = 0
+            1 = national_awakening.2
+            1 = national_awakening.3
+            1 = national_awakening.4
+            1 = national_awakening.5
+            1 = national_awakening.6
+            1 = national_awakening.7
+        }
+    }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            is_subject = no
+            NOT = {
+                has_law_or_variant = law_type:law_subjecthood
+            }
+            scope:primary_culture_scope ?= { culture_current_fervor >= 75 }
+        }
+        effect = {
+            trigger_event = {
+                id = national_awakening.1
+            }
+        }
+        event_outcome_desc = {
+            first_valid = {
+                triggered_desc = {
+                    trigger = { nesnd_gre_country = yes }
+                    desc = nesnd_gre_awake_result_tt
+                }
+                triggered_desc = {
+                    desc = event_effects_national_awakening.1_tt
+                }
+            }
+        }
+    }
+
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = {
+                    OR = {
+                        country_has_primary_culture = cu:slovene
+                        country_has_primary_culture = cu:croat
+                        country_has_primary_culture = cu:serb
+                        country_has_primary_culture = cu:bosniak
+                        country_has_primary_culture = cu:bulgarian
+                    }
+            }
+            custom_tooltip = {
+                text = has_formed_yugoslavia_tt
+                c:YUG ?= ROOT
+            }
+        }
+        effect = {
+            je_balkan_national_awakenings_cleanup = yes
+        }
+    }
+
+    current_value = {
+        value = var:fervour_bar_var
+    }
+
+    goal_add_value = {
+        add = 100
+    }
+
+    progressbar = yes
+
+    weight = 100
+
+    should_be_pinned_by_default_uninvolved_or_context = yes
+}
+
+nesnd_gre_aegean = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_sextant.dds"
+    group = je_group_historical_content
+    transferable = no
+    can_revolution_inherit = yes
+    weight = 100
+    is_shown_when_inactive = { nesnd_gre_country = yes total_population > 0 NOT = { has_variable = nesnd_gre_sea_done } }
+    possible = { hidden_trigger = { nesnd_gre_country = yes total_population > 0 NOT = { has_variable = nesnd_gre_sea_done } } }
+    immediate = { scope:journal_entry = { set_variable = { name = nesnd_gre_aegean_ports_base value = root.nesnd_gre_port_levels } } if = { limit = { NOT = { has_variable = nesnd_gre_sea_policy_seen } } set_variable = nesnd_gre_sea_policy_seen trigger_event = { id = nesnd_gre.201 } } }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_gre_aegean_ports_tt
+                trigger_if = {
+                    limit = { scope:journal_entry ?= { has_variable = nesnd_gre_aegean_ports_base } }
+                    nesnd_gre_port_levels >= { value = scope:journal_entry.var:nesnd_gre_aegean_ports_base add = 5 }
+                }
+                trigger_else = { always = no }
+            }
+            any_scope_state = {
+                is_coastal = yes
+                any_scope_building = {
+                    is_building_type = building_naval_fortification
+                    level >= 3
+                }
+            }
+            nesnd_gre_army_ready = yes
+            nesnd_gre_navy_ready = yes
+        }
+        effect = { set_variable = nesnd_gre_sea_done add_modifier = { name = nesnd_gre_sea_established years = 10 is_decaying = yes } }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_country = no }
+    }
+}
+
+nesnd_gre_shipyard_supply = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_ship_ribs.dds"
+    group = je_group_historical_content
+    transferable = no
+    can_revolution_inherit = yes
+    weight = 100
+    is_shown_when_inactive = { nesnd_gre_country = yes total_population > 0 NOT = { has_variable = nesnd_gre_shipyard_supply_done } }
+    possible = { hidden_trigger = { nesnd_gre_country = yes total_population > 0 NOT = { has_variable = nesnd_gre_shipyard_supply_done } } }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            any_scope_building = {
+                is_building_type = building_shipyard
+                level >= 2
+            }
+            market = {
+                mg:wood ?= { NOT = { market_goods_pricier > 0.2 } }
+                mg:fabric ?= { NOT = { market_goods_pricier > 0.2 } }
+            }
+        }
+        effect = { set_variable = nesnd_gre_shipyard_supply_done add_modifier = { name = nesnd_gre_shipyard_supplied years = 20 is_decaying = yes } }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_country = no }
+    }
+}
+
+nesnd_gre_protection = {
+    status_desc = { first_valid = {
+        triggered_desc = { trigger = { var:nesnd_gre_model_patron ?= overlord } desc = nesnd_gre_model_status }
+        triggered_desc = { trigger = { market = overlord.market } desc = nesnd_gre_protection_status }
+        triggered_desc = { desc = nesnd_gre_separate_market_status }
+    } }
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_bronze_shield.dds"
+    group = je_group_historical_content
+    transferable = no
+    can_revolution_inherit = yes
+    weight = 100
+    immediate = { set_variable = { name = nesnd_gre_patron value = overlord } }
+    scripted_button = nesnd_gre_ion_petition
+    scripted_button = nesnd_gre_ask_claim
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { OR = {
+            nesnd_gre_country = no is_subject = no
+            NOT = { is_direct_subject_of = var:nesnd_gre_patron }
+        } }
+        effect = {
+            remove_variable = nesnd_gre_patron
+        }
+    }
+}
+
+nesnd_gre_crete = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_labrys.dds"
+    group = je_group_historical_content
+    transferable = no
+    can_revolution_inherit = yes
+    weight = 100
+    is_shown_when_inactive = {
+        nesnd_gre_country = yes
+        has_claim = s:STATE_CRETE
+        c:EGY ?= { owns_entire_state_region = STATE_CRETE }
+        NOT = { has_variable = nesnd_gre_crete_done }
+    }
+    possible = {
+        hidden_trigger = { nesnd_gre_country = yes NOT = { has_variable = nesnd_gre_crete_done } }
+        has_claim = s:STATE_CRETE
+        c:EGY ?= { owns_entire_state_region = STATE_CRETE }
+    }
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = {
+                    c:EGY ?= { nesnd_gre_crete_repression = yes }
+                }
+                save_scope_as = nesnd_gre_greece
+                c:EGY = {
+                    trigger_event = { id = nesnd_gre.602 }
+                }
+            }
+        }
+    }
+    scripted_button = nesnd_gre_crete_exchange
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            OR = {
+                owns_entire_state_region = STATE_CRETE
+                has_journal_entry = nesnd_gre_crete_accord
+            }
+        }
+        effect = { set_variable = nesnd_gre_crete_done }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            OR = {
+                nesnd_gre_country = no
+                NOR = { has_claim = s:STATE_CRETE has_journal_entry = nesnd_gre_crete_accord owns_entire_state_region = STATE_CRETE }
+                NOR = { owns_entire_state_region = STATE_CRETE c:EGY ?= { owns_entire_state_region = STATE_CRETE } }
+            }
+        }
+    }
+}
+
+nesnd_gre_partner = {
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { exists = var:nesnd_gre_partner_site } desc = nesnd_gre_invest_status }
+            desc = nesnd_gre_invalid_status
+        }
+    }
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_block_tackle.dds"
+    group = je_group_historical_content
+    transferable = no
+    can_revolution_inherit = no
+    weight = 100
+    activation_description = { always = yes }
+    timeout = 1095
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = gold_positive
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = { nesnd_gre_partner_invest_done = yes }
+        effect = {
+            set_variable = { name = nesnd_gre_partner_result value = flag:fulfilled }
+            set_variable = { name = nesnd_gre_partner_result_pending months = 4 }
+            save_scope_value_as = { name = nesnd_gre_partner_result_serial value = var:nesnd_gre_partner_request_serial }
+            custom_tooltip = nesnd_gre_invest_success_tt
+            trigger_event = { id = nesnd_gre.802 }
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { NOT = { nesnd_gre_partner_invest_valid = yes } }
+        effect = { nesnd_gre_clear_partner = yes }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = blue_negative
+        flags = { timeout }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        effect = {
+            set_variable = { name = nesnd_gre_partner_result value = flag:failed }
+            set_variable = { name = nesnd_gre_partner_result_pending months = 4 }
+            save_scope_value_as = { name = nesnd_gre_partner_result_serial value = var:nesnd_gre_partner_request_serial }
+            custom_tooltip = nesnd_gre_invest_failure_tt
+            trigger_event = { id = nesnd_gre.802 }
+        }
+    }
+}
+
+# Settlement, citizenship and provincial government
+nesnd_gre_rumelia = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_gate_key.dds"
+    group = je_group_historical_content
+    can_revolution_inherit = yes
+    transferable = no
+    scripted_button = nesnd_gre_rumelia_govern
+    scripted_button = nesnd_gre_propose_law
+    immediate = { set_variable = { name = nesnd_gre_rumelia_initial_regions value = nesnd_gre_rumelia_regions } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { desc = nesnd_gre_rumelia_status }
+        }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = gold_positive
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = { nesnd_gre_rumelia_ready = yes }
+        effect = { nesnd_gre_rumelia_resolve = yes }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = blue_negative
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            custom_tooltip = { text = nesnd_gre_rumelia_lost_tt
+                OR = {
+                    has_variable = nesnd_gre_rumelia_lost_secession
+                    AND = { NOT = { has_variable = nesnd_gre_rumelia_secession } nesnd_gre_rumelia_regions < var:nesnd_gre_rumelia_initial_regions }
+                }
+            }
+        }
+        effect = {
+            nesnd_gre_rumelia_close = yes
+            add_modifier = { name = nesnd_gre_secession_failure years = 5 is_decaying = yes }
+        }
+    }
+}
+
+nesnd_gre_anatolia = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_register_book.dds"
+    group = je_group_historical_content
+    can_revolution_inherit = yes
+    transferable = no
+    scripted_button = nesnd_gre_anatolia_govern
+    scripted_button = nesnd_gre_propose_law
+    immediate = { set_variable = { name = nesnd_gre_anatolia_initial_regions value = nesnd_gre_anatolia_regions } }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { desc = nesnd_gre_anatolia_status }
+        }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = gold_positive
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = { nesnd_gre_anatolia_ready = yes }
+        effect = { nesnd_gre_anatolia_resolve = yes }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = blue_negative
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            custom_tooltip = { text = nesnd_gre_anatolia_lost_tt
+                OR = {
+                    has_variable = nesnd_gre_anatolia_lost_secession
+                    AND = { NOT = { has_variable = nesnd_gre_anatolia_secession } nesnd_gre_anatolia_regions < var:nesnd_gre_anatolia_initial_regions }
+                }
+            }
+        }
+        effect = {
+            nesnd_gre_anatolia_close = yes
+            add_modifier = { name = nesnd_gre_secession_failure years = 5 is_decaying = yes }
+        }
+    }
+}
+
+nesnd_gre_law_mandate = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_hourglass.dds"
+    group = je_group_historical_content
+    can_revolution_inherit = yes
+    transferable = no
+    timeout = 1825
+    scripted_button = nesnd_gre_introduce_bill
+    scripted_button = nesnd_gre_abandon_bill
+    immediate = {
+        var:nesnd_gre_law_target = { save_scope_as = gre_bill }
+    }
+    status_desc = {
+        first_valid = {
+            triggered_desc = { desc = nesnd_gre_law_mandate_status }
+        }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = gold_positive
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = { nesnd_gre_law_complete = yes }
+        effect = { nesnd_gre_reward_mandate = yes }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_law_void = yes }
+        effect = { nesnd_gre_clear_mandate = yes }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = blue_negative
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { NOT = { nesnd_gre_law_complete = yes } NOT = { nesnd_gre_law_void = yes } }
+            custom_tooltip = { text = nesnd_gre_law_abandoned_tt has_variable = nesnd_gre_law_abandoned }
+        }
+        effect = { nesnd_gre_fail_mandate_abandoned = yes }
+    }
+    outcome = {
+        flags = { timeout }
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = blue_negative
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = { nesnd_gre_fail_mandate_timeout = yes }
+    }
+}
+
+nesnd_gre_haven = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_olive_branch.dds"
+    group = je_group_historical_content
+    can_revolution_inherit = yes
+    transferable = no
+    is_shown_when_inactive = { nesnd_gre_country = yes }
+    possible = { hidden_trigger = { nesnd_gre_country = yes } }
+    scripted_button = nesnd_gre_choose_settlers
+    scripted_button = nesnd_gre_relocate_settlers
+    scripted_button = nesnd_gre_recognise_residents
+    scripted_button = nesnd_gre_petition_culture
+    scripted_button = nesnd_gre_propose_law
+    status_desc = {
+        first_valid = {
+            triggered_desc = { desc = nesnd_gre_haven_status }
+        }
+    }
+}
+
+# V. The lobby event starts exactly one of these two agendas.
+nesnd_gre_economy_1 = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_lighthouse.dds"
+    group = je_group_historical_content
+    can_revolution_inherit = yes
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    timeout = 7300
+    immediate = {
+        if = {
+            limit = { gdp > 0 }
+            scope:journal_entry = { set_variable = { name = nesnd_gre_gdp_start value = root.gdp } }
+        }
+    }
+    # Fallback for a first-day economy which has not been priced yet.
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = { gdp > 0 scope:journal_entry = { NOT = { has_variable = nesnd_gre_gdp_start } } }
+                scope:journal_entry = { set_variable = { name = nesnd_gre_gdp_start value = root.gdp } }
+            }
+        }
+    }
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_economy_1_status } } }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_country = no }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry = { has_variable = nesnd_gre_gdp_start } }
+            gdp >= nesnd_gre_economy_1_gdp_goal
+            country_has_building_type_levels = { target = bt:building_urban_center value >= 5 }
+            country_has_building_type_levels = { target = bt:building_port value >= 4 }
+        }
+        effect = {
+            add_modifier = { name = nesnd_gre_reward_economy_1 years = 20 is_decaying = yes }
+            add_modifier = { name = nesnd_gre_reward_reform years = 10 is_decaying = yes }
+            add_journal_entry = { type = nesnd_gre_economy_2 }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = {
+            custom_tooltip = nesnd_gre_economy_no_award_tt
+            add_journal_entry = { type = nesnd_gre_economy_2 }
+        }
+    }
+    weight = 1000
+}
+
+nesnd_gre_economy_2 = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_dispatch_case.dds"
+    group = je_group_historical_content
+    can_revolution_inherit = yes
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    timeout = 7300
+    immediate = {
+        if = {
+            limit = { gdp > 0 }
+            scope:journal_entry = { set_variable = { name = nesnd_gre_gdp_start value = root.gdp } }
+        }
+    }
+    # Fallback for a first-day economy which has not been priced yet.
+    on_monthly_pulse = {
+        effect = {
+            if = {
+                limit = { gdp > 0 scope:journal_entry = { NOT = { has_variable = nesnd_gre_gdp_start } } }
+                scope:journal_entry = { set_variable = { name = nesnd_gre_gdp_start value = root.gdp } }
+            }
+        }
+    }
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_economy_2_status } } }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_country = no }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = { scope:journal_entry = { has_variable = nesnd_gre_gdp_start } }
+            gdp >= nesnd_gre_economy_2_gdp_goal
+            OR = {
+                any_scope_building = {
+                    count >= 10
+                    is_subsistence_building = no
+                    is_government_funded = no
+                    levels_owned_by_country = { target = root value >= 2 }
+                }
+                AND = {
+                    OR = {
+                        custom_tooltip = {
+                            text = nesnd_gre_outbound_rights_tt
+                            any_country = {
+                                count >= 2
+                                NOT = { this = root }
+                                any_scope_treaty = {
+                                    binds = root
+                                    any_scope_article = { has_type = foreign_investment_rights target_country = root }
+                                }
+                            }
+                        }
+                        any_country = { country_is_colonial_or_company = yes is_subject_of = root }
+                    }
+                    custom_tooltip = {
+                        text = nesnd_gre_foreign_yield_tt
+                        nesnd_gre_economy_foreign_assets >= { value = gdp multiply = 0.10 }
+                    }
+                }
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_gre_reward_economy_2 years = 20 is_decaying = yes }
+            add_journal_entry = { type = nesnd_gre_economy_3 }
+            hidden_effect = { trigger_event = { id = nesnd_gre.505 } }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = {
+            custom_tooltip = nesnd_gre_economy_no_award_tt
+            add_journal_entry = { type = nesnd_gre_economy_3 }
+        }
+    }
+    weight = 1000
+}
+
+nesnd_gre_economy_3 = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_brass_globe.dds"
+    group = je_group_historical_content
+    can_revolution_inherit = yes
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    timeout = 18250
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_economy_3_status } } }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_country = no }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            OR = {
+                nesnd_gre_economy_domestic = yes
+                custom_tooltip = {
+                    text = nesnd_gre_economy_foreign_first_tt
+                    nesnd_gre_economy_leading_assets > 0
+                }
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_gre_reward_economy_3 years = 30 is_decaying = yes }
+            hidden_effect = { trigger_event = { id = nesnd_gre.506 } }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = {
+            custom_tooltip = nesnd_gre_economy_no_award_tt
+        }
+    }
+    weight = 1000
+}
+
+nesnd_gre_welfare_1 = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_fruit_basket.dds"
+    group = je_group_historical_content
+    can_revolution_inherit = yes
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    timeout = 7300
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_welfare_1_status } } }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_country = no }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            average_sol >= 15
+            country_has_building_group_levels = { type = bg_light_industry value >= 5 }
+        }
+        effect = {
+            add_modifier = { name = nesnd_gre_reward_welfare_1 years = 20 is_decaying = yes }
+            add_journal_entry = { type = nesnd_gre_welfare_2 }
+            hidden_effect = { trigger_event = { id = nesnd_gre.504 } }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = {
+            custom_tooltip = nesnd_gre_economy_no_award_tt
+            add_journal_entry = { type = nesnd_gre_welfare_2 }
+        }
+    }
+    weight = 1000
+}
+
+nesnd_gre_welfare_2 = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_oil_lamp.dds"
+    group = je_group_historical_content
+    can_revolution_inherit = yes
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    timeout = 7300
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_welfare_2_status } } }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_country = no }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            average_sol >= 20
+            institution_investment_level = { institution = institution_schools value >= 2 }
+            institution_investment_level = { institution = institution_health_system value >= 2 }
+            institution_investment_level = { institution = institution_social_security value >= 1 }
+        }
+        effect = {
+            add_modifier = { name = nesnd_gre_reward_welfare_2 years = 20 is_decaying = yes }
+            add_journal_entry = { type = nesnd_gre_welfare_3 }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = {
+            custom_tooltip = nesnd_gre_economy_no_award_tt
+            add_journal_entry = { type = nesnd_gre_welfare_3 }
+        }
+    }
+    weight = 1000
+}
+
+nesnd_gre_welfare_3 = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_lemon_bowl.dds"
+    group = je_group_historical_content
+    can_revolution_inherit = yes
+    transferable = no
+    should_be_pinned_by_default_uninvolved_or_context = yes
+    activation_description = { always = yes }
+    timeout = 18250
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_welfare_3_status } } }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_country = no }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            average_sol >= 30
+            country_has_building_group_levels = { type = bg_light_industry value >= 20 }
+            institution_investment_level = { institution = institution_schools value >= 4 }
+            institution_investment_level = { institution = institution_health_system value >= 4 }
+            institution_investment_level = { institution = institution_social_security value >= 3 }
+            custom_tooltip = {
+                text = nesnd_gre_low_prices_tt
+                nesnd_gre_affordable_count >= 2
+            }
+        }
+        effect = {
+            add_modifier = { name = nesnd_gre_reward_welfare_3 years = 30 is_decaying = yes }
+        }
+    }
+    outcome = {
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        flags = { timeout }
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = {
+            custom_tooltip = nesnd_gre_economy_no_award_tt
+        }
+    }
+    weight = 1000
+}
+
+nesnd_gre_crete_accord = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_olive_medal.dds"
+    group = je_group_historical_content
+    transferable = no
+    can_revolution_inherit = yes
+    weight = 100
+    modifiers_while_active = { nesnd_gre_crete_trade }
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_accord_status } } }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = nesnd_gre_accord_end
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_gre_accord_broken_tt
+                nesnd_gre_accord_live = no
+            }
+        }
+        effect = {
+            if = {
+                limit = {
+                    nesnd_gre_country = yes
+                    NOT = { owns_entire_state_region = STATE_CRETE }
+                    NOT = { has_claim = s:STATE_CRETE }
+                }
+                s:STATE_CRETE = { add_claim = root }
+            }
+        }
+    }
+}
+
+nesnd_gre_investment = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_harbour_plan.dds"
+    group = je_group_historical_content
+    can_revolution_inherit = no
+    transferable = no
+    should_be_pinned_by_default = no
+    is_shown_when_inactive = { nesnd_gre_country = yes }
+    possible = { hidden_trigger = { nesnd_gre_country = yes } }
+    immediate = { nesnd_gre_refresh_external_candidates = yes }
+    scripted_button = nesnd_gre_invite_investment
+    scripted_button = nesnd_gre_other_investor
+    status_desc = {
+        first_valid = {
+            triggered_desc = { trigger = { exists = var:nesnd_gre_investor var:nesnd_gre_investor = { has_journal_entry = nesnd_gre_partner } } desc = nesnd_gre_invest_host_status }
+            triggered_desc = { trigger = { exists = var:nesnd_gre_investor } desc = nesnd_gre_invest_wait_status }
+            triggered_desc = { trigger = { exists = var:nesnd_gre_invest_candidate exists = var:nesnd_gre_invest_site } desc = nesnd_gre_invest_candidate_status }
+            desc = nesnd_gre_invest_no_candidate_status
+        }
+    }
+}
+
+nesnd_gre_arsenals = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_cartridge_crate.dds"
+    group = je_group_historical_content
+    transferable = no
+    can_revolution_inherit = yes
+    weight = 100
+    is_shown_when_inactive = { nesnd_gre_country = yes total_population > 0 NOT = { has_variable = nesnd_gre_arms_done } nesnd_gre_arms_demand = yes }
+    possible = { hidden_trigger = { nesnd_gre_country = yes total_population > 0 NOT = { has_variable = nesnd_gre_arms_done } } nesnd_gre_arms_demand = yes }
+
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            any_scope_building = {
+                is_building_type = building_arms_industry
+                level >= 2
+                occupancy >= 0.75
+                state = { sg:small_arms ?= { state_goods_production >= 20 } }
+            }
+        }
+        effect = { set_variable = nesnd_gre_arms_done add_modifier = { name = nesnd_gre_arms_established years = 20 is_decaying = yes } }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_country = no }
+    }
+}
+
+nesnd_gre_common_market = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_trade_bale.dds"
+    group = je_group_historical_content
+    transferable = no
+    can_revolution_inherit = yes
+    weight = 80
+    immediate = { nesnd_gre_refresh_market_room = yes }
+    on_monthly_pulse = { effect = { nesnd_gre_refresh_market_room = yes } }
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_common_market_status } } }
+    scripted_button = nesnd_gre_expand_sulfur
+    scripted_button = nesnd_gre_expand_coal
+    scripted_button = nesnd_gre_expand_iron
+    scripted_button = nesnd_gre_expand_lead
+    scripted_button = nesnd_gre_expand_copper
+    scripted_button = nesnd_gre_expand_wood
+    scripted_button = nesnd_gre_expand_cotton
+    scripted_button = nesnd_gre_expand_dye
+    scripted_button = nesnd_gre_expand_sugar
+    scripted_button = nesnd_gre_expand_tobacco
+    scripted_button = nesnd_gre_expand_coffee
+    scripted_button = nesnd_gre_expand_tea
+    scripted_button = nesnd_gre_expand_tools
+    scripted_button = nesnd_gre_expand_clothes
+    scripted_button = nesnd_gre_expand_groceries
+    scripted_button = nesnd_gre_expand_glass
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { OR = { nesnd_gre_country = no is_subject = no NOT = { exists = var:nesnd_gre_patron } NOT = { is_direct_subject_of = var:nesnd_gre_patron } NOT = { market = overlord.market } } }
+        effect = { nesnd_gre_clear_market_room = yes }
+    }
+}
+
+nesnd_gre_industry_order = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_anvil.dds"
+    group = je_group_historical_content
+    transferable = no
+    can_revolution_inherit = yes
+    weight = 90
+    timeout = 3650
+    activation_description = { always = yes }
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_industry_order_status } } }
+    scripted_button = nesnd_gre_cancel_industry
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = {
+                nesnd_gre_order_valid = yes
+                scope:journal_entry ?= { NOT = { has_variable = has_been_abandoned } }
+            }
+            country_has_building_type_levels = {
+                target = var:nesnd_gre_order_type
+                value >= var:nesnd_gre_order_goal
+            }
+        }
+        effect = { nesnd_gre_reward_order = yes }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { nesnd_gre_order_valid = yes }
+            custom_tooltip = {
+                text = nesnd_gre_industry_abandoned_tt
+                scope:journal_entry ?= { has_variable = has_been_abandoned }
+            }
+        }
+        effect = { nesnd_gre_fail_order = yes }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_order_valid = no }
+        effect = { nesnd_gre_clear_order = yes }
+    }
+    outcome = {
+        flags = { timeout }
+        header = JOURNAL_ENTRY_TIMEOUT
+        effect_header = JOURNAL_ENTRY_ON_TIMEOUT
+        color = "blue_negative"
+        conclusion_desc = JOURNAL_ENTRY_TIMEOUT_CONCLUSION_DESC
+        effect = { nesnd_gre_fail_order = yes }
+    }
+}
+
+nesnd_gre_model_subject = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_gold_medal.dds"
+    group = je_group_historical_content
+    transferable = no
+    can_revolution_inherit = yes
+    weight = 100
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            is_subject = yes
+            overlord = { relations:root >= relations_threshold:amicable }
+            liberty_desire < 25
+            average_sol >= 13
+            OR = {
+                custom_tooltip = { text = nesnd_gre_supply_ready_tt has_variable = nesnd_gre_supply_done }
+                nesnd_gre_developed_industry = yes
+            }
+        }
+        effect = {
+            if = {
+                limit = { NOT = { has_variable = nesnd_gre_model_done } }
+                add_modifier = { name = nesnd_gre_model years = 10 is_decaying = yes }
+            }
+            set_variable = nesnd_gre_model_done
+            set_variable = { name = nesnd_gre_model_patron value = overlord }
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { OR = { nesnd_gre_country = no is_subject = no NOT = { exists = var:nesnd_gre_patron } NOT = { is_direct_subject_of = var:nesnd_gre_patron } } }
+    }
+}
+
+# II-E. National prosperity pays for plans. The goal is current holdings, not four historical flags.
+nesnd_gre_overseas = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_travel_trunk.dds"
+    group = je_group_foreign_affairs
+    transferable = no
+    can_revolution_inherit = yes
+    weight = 80
+    is_shown_when_inactive = {
+        nesnd_gre_country = yes
+        NOT = { has_variable = nesnd_gre_overseas_done }
+    }
+    possible = {
+        hidden_trigger = { nesnd_gre_country = yes total_population > 0 NOT = { has_variable = nesnd_gre_overseas_done } }
+        nesnd_gre_commerce_ready = yes
+    }
+    scripted_progress_bar = nesnd_gre_capital_bar
+    scripted_button = nesnd_gre_national_investment
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_overseas_status } } }
+    map_color = {
+        if = { limit = { region = sr:region_southern_europe } value = { 54 143 190 } }
+        if = { limit = { region = sr:region_nile_basin } value = { 213 169 74 } }
+        if = { limit = { region = sr:region_north_africa } value = { 153 113 180 } }
+        if = { limit = { region = sr:region_near_east } value = { 69 164 124 } }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            custom_tooltip = { text = nesnd_gre_goal_southern_europe_tt nesnd_gre_levels_southern_europe >= 10 }
+            custom_tooltip = { text = nesnd_gre_goal_nile_basin_tt nesnd_gre_levels_nile_basin >= 10 }
+            custom_tooltip = { text = nesnd_gre_goal_north_africa_tt nesnd_gre_levels_north_africa >= 10 }
+            custom_tooltip = { text = nesnd_gre_goal_near_east_tt nesnd_gre_levels_near_east >= 10 }
+        }
+        effect = {
+            set_variable = nesnd_gre_overseas_done
+            add_modifier = { name = nesnd_gre_overseas_business years = 20 is_decaying = yes }
+        }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = { nesnd_gre_country = no }
+    }
+}
+
+nesnd_gre_plan_southern_europe = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_wine_cask.dds"
+    group = je_group_foreign_affairs
+    can_revolution_inherit = yes
+    transferable = no
+    weight = 80
+    activation_description = { always = yes }
+    scripted_button = nesnd_gre_abandon_plan
+    immediate = {
+        add_involvement = { strategic_region = sr:region_southern_europe value = 1000 }
+    }
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_plan_southern_europe_status } } }
+    map_color = {
+        if = { limit = { region = sr:region_southern_europe } value = { 200 170 60 } }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { nesnd_gre_country = yes }
+            custom_tooltip = {
+                text = nesnd_gre_plan_abandoned_tt
+                scope:journal_entry ?= { has_variable = has_been_abandoned }
+            }
+        }
+        effect = { add_modifier = { name = nesnd_gre_abandoned_southern_europe years = 2 is_decaying = yes } }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = {
+                nesnd_gre_country = yes
+                scope:journal_entry ?= { NOT = { has_variable = has_been_abandoned } }
+            }
+            custom_tooltip = { text = nesnd_gre_goal_southern_europe_tt nesnd_gre_levels_southern_europe >= 10 }
+        }
+        effect = { custom_tooltip = nesnd_gre_plan_complete_tt }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            OR = {
+                nesnd_gre_country = no
+                AND = {
+                    NOT = { has_journal_entry = nesnd_gre_overseas }
+                    nesnd_gre_levels_southern_europe < 10
+                    scope:journal_entry ?= { NOT = { has_variable = has_been_abandoned } }
+                }
+            }
+        }
+    }
+}
+
+nesnd_gre_plan_nile_basin = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_cotton_bale.dds"
+    group = je_group_foreign_affairs
+    can_revolution_inherit = yes
+    transferable = no
+    weight = 80
+    activation_description = { always = yes }
+    scripted_button = nesnd_gre_abandon_plan
+    immediate = {
+        add_involvement = { strategic_region = sr:region_nile_basin value = 1000 }
+    }
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_plan_nile_basin_status } } }
+    map_color = {
+        if = { limit = { region = sr:region_nile_basin } value = { 200 170 60 } }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { nesnd_gre_country = yes }
+            custom_tooltip = {
+                text = nesnd_gre_plan_abandoned_tt
+                scope:journal_entry ?= { has_variable = has_been_abandoned }
+            }
+        }
+        effect = { add_modifier = { name = nesnd_gre_abandoned_nile_basin years = 2 is_decaying = yes } }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = {
+                nesnd_gre_country = yes
+                scope:journal_entry ?= { NOT = { has_variable = has_been_abandoned } }
+            }
+            custom_tooltip = { text = nesnd_gre_goal_nile_basin_tt nesnd_gre_levels_nile_basin >= 10 }
+        }
+        effect = { custom_tooltip = nesnd_gre_plan_complete_tt }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            OR = {
+                nesnd_gre_country = no
+                AND = {
+                    NOT = { has_journal_entry = nesnd_gre_overseas }
+                    nesnd_gre_levels_nile_basin < 10
+                    scope:journal_entry ?= { NOT = { has_variable = has_been_abandoned } }
+                }
+            }
+        }
+    }
+}
+
+nesnd_gre_plan_north_africa = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_date_basket.dds"
+    group = je_group_foreign_affairs
+    can_revolution_inherit = yes
+    transferable = no
+    weight = 80
+    activation_description = { always = yes }
+    scripted_button = nesnd_gre_abandon_plan
+    immediate = {
+        add_involvement = { strategic_region = sr:region_north_africa value = 1000 }
+    }
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_plan_north_africa_status } } }
+    map_color = {
+        if = { limit = { region = sr:region_north_africa } value = { 200 170 60 } }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { nesnd_gre_country = yes }
+            custom_tooltip = {
+                text = nesnd_gre_plan_abandoned_tt
+                scope:journal_entry ?= { has_variable = has_been_abandoned }
+            }
+        }
+        effect = { add_modifier = { name = nesnd_gre_abandoned_north_africa years = 2 is_decaying = yes } }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = {
+                nesnd_gre_country = yes
+                scope:journal_entry ?= { NOT = { has_variable = has_been_abandoned } }
+            }
+            custom_tooltip = { text = nesnd_gre_goal_north_africa_tt nesnd_gre_levels_north_africa >= 10 }
+        }
+        effect = { custom_tooltip = nesnd_gre_plan_complete_tt }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            OR = {
+                nesnd_gre_country = no
+                AND = {
+                    NOT = { has_journal_entry = nesnd_gre_overseas }
+                    nesnd_gre_levels_north_africa < 10
+                    scope:journal_entry ?= { NOT = { has_variable = has_been_abandoned } }
+                }
+            }
+        }
+    }
+}
+
+nesnd_gre_plan_near_east = {
+    icon = "gfx/interface/icons/event_icons/nesnd_gre_carpet_roll.dds"
+    group = je_group_foreign_affairs
+    can_revolution_inherit = yes
+    transferable = no
+    weight = 80
+    activation_description = { always = yes }
+    scripted_button = nesnd_gre_abandon_plan
+    immediate = {
+        add_involvement = { strategic_region = sr:region_near_east value = 1000 }
+    }
+    status_desc = { first_valid = { triggered_desc = { desc = nesnd_gre_plan_near_east_status } } }
+    map_color = {
+        if = { limit = { region = sr:region_near_east } value = { 200 170 60 } }
+    }
+    outcome = {
+        header = je_standard_failure_header
+        effect_header = je_standard_on_failure_header
+        color = "blue_negative"
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            hidden_trigger = { nesnd_gre_country = yes }
+            custom_tooltip = {
+                text = nesnd_gre_plan_abandoned_tt
+                scope:journal_entry ?= { has_variable = has_been_abandoned }
+            }
+        }
+        effect = { add_modifier = { name = nesnd_gre_abandoned_near_east years = 2 is_decaying = yes } }
+    }
+    outcome = {
+        header = je_standard_completion_header
+        effect_header = je_standard_on_completion_header
+        color = "gold_positive"
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            hidden_trigger = {
+                nesnd_gre_country = yes
+                scope:journal_entry ?= { NOT = { has_variable = has_been_abandoned } }
+            }
+            custom_tooltip = { text = nesnd_gre_goal_near_east_tt nesnd_gre_levels_near_east >= 10 }
+        }
+        effect = { custom_tooltip = nesnd_gre_plan_complete_tt }
+    }
+    outcome = {
+        flags = { hidden invalid_outcome }
+        conclusion_desc = je_standard_failure_conclusion_desc
+        trigger = {
+            OR = {
+                nesnd_gre_country = no
+                AND = {
+                    NOT = { has_journal_entry = nesnd_gre_overseas }
+                    nesnd_gre_levels_near_east < 10
+                    scope:journal_entry ?= { NOT = { has_variable = has_been_abandoned } }
+                }
+            }
+        }
+    }
+}

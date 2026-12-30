@@ -1,0 +1,699 @@
+﻿nesnd_gre_building_level = { value = level }
+
+# Settlement, citizenship and provincial government
+# script_values，国家域
+
+nesnd_gre_rumelia_regions = {
+    value = 0
+    if = {
+        limit = { owns_entire_state_region = STATE_ALBANIA }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_ATTICA }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_CRETE }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_EASTERN_THRACE }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_IONIAN_ISLANDS }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_MACEDONIA }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_NORTHERN_THRACE }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_PELOPONNESE }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_SKOPIA }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_THESSALIA }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_WESTERN_THRACE }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_WEST_AEGEAN_ISLANDS }
+        add = 1
+    }
+}
+
+nesnd_gre_anatolia_regions = {
+    value = 0
+    if = {
+        limit = { owns_entire_state_region = STATE_AYDIN }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_CYPRUS }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_EAST_AEGEAN_ISLANDS }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_HUDAVENDIGAR }
+        add = 1
+    }
+    if = {
+        limit = { owns_entire_state_region = STATE_TRABZON }
+        add = 1
+    }
+}
+
+# Growth and overseas investment
+
+nesnd_gre_economy_domestic_levels = {
+    value = 0
+    every_scope_state = {
+        every_scope_building = {
+            limit = {
+                OR = {
+                    is_building_type = building_nesnd_modern_consumer_goods
+                    is_building_type = building_automotive_industry
+                    is_building_type = building_nesnd_home_appliances
+                }
+                occupancy >= 0.75
+                building_has_goods_shortage = no
+            }
+            add = level
+        }
+    }
+}
+
+# Country -> GDP held by that country in all other living economies.
+nesnd_gre_economy_foreign_assets = {
+    value = 0
+    save_temporary_scope_as = nesnd_gre_investor
+    every_country = {
+        limit = {
+            is_country_alive = yes
+            NOT = { this = scope:nesnd_gre_investor }
+        }
+        add = "gdp_owned_by(scope:nesnd_gre_investor)"
+    }
+}
+
+# Only compare when relevant. The temporary number lives for this evaluation.
+# Any rival tied with or above Greece rules out sole leadership.
+nesnd_gre_economy_leading_assets = {
+    value = 0
+    if = {
+        limit = { has_journal_entry = nesnd_gre_economy_3 }
+        add = nesnd_gre_economy_foreign_assets
+        save_temporary_value_as = nesnd_gre_current_assets
+        if = {
+            limit = {
+                scope:nesnd_gre_current_assets > 0
+                any_country = {
+                    is_country_alive = yes
+                    NOT = { this = root }
+                    nesnd_gre_economy_foreign_assets >= scope:nesnd_gre_current_assets
+                }
+            }
+            value = 0
+        }
+    }
+}
+
+nesnd_gre_invest_grant_amount = {
+    value = gdp
+    multiply = 0.10
+    min = 10000
+    max = 500000
+}
+
+nesnd_gre_invest_stake_met = {
+    value = 0
+    if = { limit = { var:nesnd_gre_partner_site ?= { levels_owned_by_country = { target = prev value >= 1 } } } add = 1 }
+}
+
+nesnd_gre_rumelia_integrated = {
+    value = 0
+    every_scope_state = { limit = { nesnd_gre_rumelia_state = yes is_incorporated = yes } add = 1 }
+}
+
+nesnd_gre_anatolia_integrated = {
+    value = 0
+    every_scope_state = { limit = { nesnd_gre_anatolia_state = yes is_incorporated = yes } add = 1 }
+}
+
+# III-A. Snapshot the accepted target only. Read the current domestic total directly.
+nesnd_gre_order_current = {
+    value = 0
+    if = {
+        limit = { exists = var:nesnd_gre_order_type }
+        value = "country_has_building_type_levels(var:nesnd_gre_order_type)"
+    }
+}
+
+nesnd_gre_sulfur_room = {
+    value = 0
+    every_scope_state = {
+        limit = { can_construct_building = building_sulfur_mine }
+        add = {
+            value = "num_potential_resources(bt:building_sulfur_mine)"
+            every_scope_building = {
+                limit = { is_building_type = building_sulfur_mine }
+                subtract = level_after_queued_constructions
+            }
+            min = 0
+        }
+    }
+}
+
+nesnd_gre_sulfur_levels = { value = "country_has_building_type_levels(bt:building_sulfur_mine)" }
+
+nesnd_gre_sulfur_increase = {
+    value = nesnd_gre_sulfur_levels
+    if = { limit = { nesnd_gre_sulfur_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_coal_room = {
+    value = 0
+    every_scope_state = {
+        limit = { can_construct_building = building_coal_mine }
+        add = {
+            value = "num_potential_resources(bt:building_coal_mine)"
+            every_scope_building = {
+                limit = { is_building_type = building_coal_mine }
+                subtract = level_after_queued_constructions
+            }
+            min = 0
+        }
+    }
+}
+
+nesnd_gre_coal_levels = { value = "country_has_building_type_levels(bt:building_coal_mine)" }
+
+nesnd_gre_coal_increase = {
+    value = nesnd_gre_coal_levels
+    if = { limit = { nesnd_gre_coal_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_iron_room = {
+    value = 0
+    every_scope_state = {
+        limit = { can_construct_building = building_iron_mine }
+        add = {
+            value = "num_potential_resources(bt:building_iron_mine)"
+            every_scope_building = {
+                limit = { is_building_type = building_iron_mine }
+                subtract = level_after_queued_constructions
+            }
+            min = 0
+        }
+    }
+}
+
+nesnd_gre_iron_levels = { value = "country_has_building_type_levels(bt:building_iron_mine)" }
+
+nesnd_gre_iron_increase = {
+    value = nesnd_gre_iron_levels
+    if = { limit = { nesnd_gre_iron_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_lead_room = {
+    value = 0
+    every_scope_state = {
+        limit = { can_construct_building = building_lead_mine }
+        add = {
+            value = "num_potential_resources(bt:building_lead_mine)"
+            every_scope_building = {
+                limit = { is_building_type = building_lead_mine }
+                subtract = level_after_queued_constructions
+            }
+            min = 0
+        }
+    }
+}
+
+nesnd_gre_lead_levels = { value = "country_has_building_type_levels(bt:building_lead_mine)" }
+
+nesnd_gre_lead_increase = {
+    value = nesnd_gre_lead_levels
+    if = { limit = { nesnd_gre_lead_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_copper_room = {
+    value = 0
+    every_scope_state = {
+        limit = { can_construct_building = building_copper_mine }
+        add = {
+            value = "num_potential_resources(bt:building_copper_mine)"
+            every_scope_building = {
+                limit = { is_building_type = building_copper_mine }
+                subtract = level_after_queued_constructions
+            }
+            min = 0
+        }
+    }
+}
+
+nesnd_gre_copper_levels = { value = "country_has_building_type_levels(bt:building_copper_mine)" }
+
+nesnd_gre_copper_increase = {
+    value = nesnd_gre_copper_levels
+    if = { limit = { nesnd_gre_copper_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_wood_room = {
+    value = 0
+    every_scope_state = {
+        limit = { can_construct_building = building_logging_camp }
+        add = {
+            value = "num_potential_resources(bt:building_logging_camp)"
+            every_scope_building = {
+                limit = { is_building_type = building_logging_camp }
+                subtract = level_after_queued_constructions
+            }
+            min = 0
+        }
+    }
+}
+
+nesnd_gre_wood_levels = { value = "country_has_building_type_levels(bt:building_logging_camp)" }
+
+nesnd_gre_wood_increase = {
+    value = nesnd_gre_wood_levels
+    if = { limit = { nesnd_gre_wood_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_cotton_room = {
+    value = 0
+    every_scope_state = {
+        limit = { can_construct_building = building_cotton_plantation }
+        add = this.free_arable_land
+    }
+}
+
+nesnd_gre_cotton_levels = { value = "country_has_building_type_levels(bt:building_cotton_plantation)" }
+
+nesnd_gre_cotton_increase = {
+    value = nesnd_gre_cotton_levels
+    if = { limit = { nesnd_gre_cotton_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_dye_room = {
+    value = 0
+    every_scope_state = {
+        limit = { can_construct_building = building_dye_plantation }
+        add = this.free_arable_land
+    }
+}
+
+nesnd_gre_dye_levels = { value = "country_has_building_type_levels(bt:building_dye_plantation)" }
+
+nesnd_gre_dye_increase = {
+    value = nesnd_gre_dye_levels
+    if = { limit = { nesnd_gre_dye_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_sugar_room = {
+    value = 0
+    every_scope_state = {
+        limit = { can_construct_building = building_sugar_plantation }
+        add = this.free_arable_land
+    }
+}
+
+nesnd_gre_sugar_levels = { value = "country_has_building_type_levels(bt:building_sugar_plantation)" }
+
+nesnd_gre_sugar_increase = {
+    value = nesnd_gre_sugar_levels
+    if = { limit = { nesnd_gre_sugar_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_tobacco_room = {
+    value = 0
+    every_scope_state = {
+        limit = { can_construct_building = building_tobacco_plantation }
+        add = this.free_arable_land
+    }
+}
+
+nesnd_gre_tobacco_levels = { value = "country_has_building_type_levels(bt:building_tobacco_plantation)" }
+
+nesnd_gre_tobacco_increase = {
+    value = nesnd_gre_tobacco_levels
+    if = { limit = { nesnd_gre_tobacco_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_coffee_room = {
+    value = 0
+    every_scope_state = {
+        limit = { can_construct_building = building_coffee_plantation }
+        add = this.free_arable_land
+    }
+}
+
+nesnd_gre_coffee_levels = { value = "country_has_building_type_levels(bt:building_coffee_plantation)" }
+
+nesnd_gre_coffee_increase = {
+    value = nesnd_gre_coffee_levels
+    if = { limit = { nesnd_gre_coffee_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_tea_room = {
+    value = 0
+    every_scope_state = {
+        limit = { can_construct_building = building_tea_plantation }
+        add = this.free_arable_land
+    }
+}
+
+nesnd_gre_tea_levels = { value = "country_has_building_type_levels(bt:building_tea_plantation)" }
+
+nesnd_gre_tea_increase = {
+    value = nesnd_gre_tea_levels
+    if = { limit = { nesnd_gre_tea_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_tools_levels = { value = "country_has_building_type_levels(bt:building_tooling_workshop)" }
+
+nesnd_gre_tools_increase = {
+    value = nesnd_gre_tools_levels
+    if = { limit = { nesnd_gre_tools_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_clothes_levels = { value = "country_has_building_type_levels(bt:building_textile_mill)" }
+
+nesnd_gre_clothes_increase = {
+    value = nesnd_gre_clothes_levels
+    if = { limit = { nesnd_gre_clothes_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_groceries_levels = { value = "country_has_building_type_levels(bt:building_food_industry)" }
+
+nesnd_gre_groceries_increase = {
+    value = nesnd_gre_groceries_levels
+    if = { limit = { nesnd_gre_groceries_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+nesnd_gre_glass_levels = { value = "country_has_building_type_levels(bt:building_glassworks)" }
+
+nesnd_gre_glass_increase = {
+    value = nesnd_gre_glass_levels
+    if = { limit = { nesnd_gre_glass_levels = 0 } value = 10 }
+    else = { multiply = 0.20 ceiling = yes }
+}
+
+# II-E. Only the first ten whole levels in each region matter.
+# Building scope. The caller already verified ownership of at least one level.
+nesnd_gre_owned_levels_to_ten = {
+    value = 1
+    if = {
+        limit = { levels_owned_by_country = { target = root value >= 6 } }
+        value = 6
+        if = {
+            limit = { levels_owned_by_country = { target = root value >= 8 } }
+            value = 8
+            if = { limit = { levels_owned_by_country = { target = root value >= 10 } } value = 10 }
+            else_if = { limit = { levels_owned_by_country = { target = root value >= 9 } } value = 9 }
+        }
+        else_if = { limit = { levels_owned_by_country = { target = root value >= 7 } } value = 7 }
+    }
+    else_if = {
+        limit = { levels_owned_by_country = { target = root value >= 3 } }
+        value = 3
+        if = { limit = { levels_owned_by_country = { target = root value >= 5 } } value = 5 }
+        else_if = { limit = { levels_owned_by_country = { target = root value >= 4 } } value = 4 }
+    }
+    else_if = { limit = { levels_owned_by_country = { target = root value >= 2 } } value = 2 }
+}
+
+# Strategic region scope, root is Greece. Never count a Greek-owned domestic level a second time.
+nesnd_gre_plan_region_levels = {
+    value = 0
+    every_scope_state = {
+        if = {
+            limit = { owner = root }
+            every_scope_building = { add = level }
+        }
+        else = {
+            every_scope_building = {
+                limit = { levels_owned_by_country = { target = root value >= 1 } }
+                add = nesnd_gre_owned_levels_to_ten
+            }
+        }
+    }
+    max = 10
+}
+
+nesnd_gre_levels_southern_europe = {
+    value = 0
+    sr:region_southern_europe = { add = nesnd_gre_plan_region_levels }
+}
+
+nesnd_gre_levels_nile_basin = {
+    value = 0
+    sr:region_nile_basin = { add = nesnd_gre_plan_region_levels }
+}
+
+nesnd_gre_levels_north_africa = {
+    value = 0
+    sr:region_north_africa = { add = nesnd_gre_plan_region_levels }
+}
+
+nesnd_gre_levels_near_east = {
+    value = 0
+    sr:region_near_east = { add = nesnd_gre_plan_region_levels }
+}
+
+# Market goods scope. The ratio is 1 at base price, 0.80 at a 20% discount, etc.
+nesnd_gre_price_index = {
+    value = 1
+    if = { limit = { market_goods_pricier > 0 } add = market_goods_pricier }
+    else_if = { limit = { market_goods_cheaper > 0 } subtract = market_goods_cheaper }
+}
+
+# For each good compare 9 * sum(market price) with 10 * N * home price.
+# Each active market is visited once, even where several countries share it.
+
+nesnd_gre_affordable_clothes = {
+    value = 0
+    if = {
+        limit = { market.mg:clothes ?= { market_goods_buy_orders > 0 market_goods_sell_orders > 0 } }
+        value = market.mg:clothes.nesnd_gre_price_index
+        save_temporary_value_as = nesnd_gre_home_price
+        multiply = -1
+        every_market = {
+            limit = { NOT = { this = root.market } mg:clothes ?= { market_goods_buy_orders > 0 market_goods_sell_orders > 0 } }
+            add = { value = mg:clothes.nesnd_gre_price_index multiply = 9 subtract = { value = scope:nesnd_gre_home_price multiply = 10 } }
+        }
+        save_temporary_value_as = nesnd_gre_discount_margin
+        if = { limit = { scope:nesnd_gre_discount_margin >= 0 } value = 1 }
+        else = { value = 0 }
+    }
+}
+
+nesnd_gre_affordable_groceries = {
+    value = 0
+    if = {
+        limit = { market.mg:groceries ?= { market_goods_buy_orders > 0 market_goods_sell_orders > 0 } }
+        value = market.mg:groceries.nesnd_gre_price_index
+        save_temporary_value_as = nesnd_gre_home_price
+        multiply = -1
+        every_market = {
+            limit = { NOT = { this = root.market } mg:groceries ?= { market_goods_buy_orders > 0 market_goods_sell_orders > 0 } }
+            add = { value = mg:groceries.nesnd_gre_price_index multiply = 9 subtract = { value = scope:nesnd_gre_home_price multiply = 10 } }
+        }
+        save_temporary_value_as = nesnd_gre_discount_margin
+        if = { limit = { scope:nesnd_gre_discount_margin >= 0 } value = 1 }
+        else = { value = 0 }
+    }
+}
+
+nesnd_gre_affordable_furniture = {
+    value = 0
+    if = {
+        limit = { market.mg:furniture ?= { market_goods_buy_orders > 0 market_goods_sell_orders > 0 } }
+        value = market.mg:furniture.nesnd_gre_price_index
+        save_temporary_value_as = nesnd_gre_home_price
+        multiply = -1
+        every_market = {
+            limit = { NOT = { this = root.market } mg:furniture ?= { market_goods_buy_orders > 0 market_goods_sell_orders > 0 } }
+            add = { value = mg:furniture.nesnd_gre_price_index multiply = 9 subtract = { value = scope:nesnd_gre_home_price multiply = 10 } }
+        }
+        save_temporary_value_as = nesnd_gre_discount_margin
+        if = { limit = { scope:nesnd_gre_discount_margin >= 0 } value = 1 }
+        else = { value = 0 }
+    }
+}
+
+nesnd_gre_affordable_glass = {
+    value = 0
+    if = {
+        limit = { market.mg:glass ?= { market_goods_buy_orders > 0 market_goods_sell_orders > 0 } }
+        value = market.mg:glass.nesnd_gre_price_index
+        save_temporary_value_as = nesnd_gre_home_price
+        multiply = -1
+        every_market = {
+            limit = { NOT = { this = root.market } mg:glass ?= { market_goods_buy_orders > 0 market_goods_sell_orders > 0 } }
+            add = { value = mg:glass.nesnd_gre_price_index multiply = 9 subtract = { value = scope:nesnd_gre_home_price multiply = 10 } }
+        }
+        save_temporary_value_as = nesnd_gre_discount_margin
+        if = { limit = { scope:nesnd_gre_discount_margin >= 0 } value = 1 }
+        else = { value = 0 }
+    }
+}
+
+nesnd_gre_affordable_count = {
+    value = 0
+    add = nesnd_gre_affordable_clothes
+    add = nesnd_gre_affordable_groceries
+    add = nesnd_gre_affordable_furniture
+    add = nesnd_gre_affordable_glass
+}
+
+nesnd_gre_economy_1_gdp_base = {
+    value = gdp
+    if = {
+        limit = { je:nesnd_gre_economy_1 ?= { has_variable = nesnd_gre_gdp_start } }
+        value = je:nesnd_gre_economy_1.var:nesnd_gre_gdp_start
+    }
+}
+nesnd_gre_economy_1_gdp_goal = { value = nesnd_gre_economy_1_gdp_base multiply = 1.5 }
+
+nesnd_gre_economy_2_gdp_base = {
+    value = gdp
+    if = {
+        limit = { je:nesnd_gre_economy_2 ?= { has_variable = nesnd_gre_gdp_start } }
+        value = je:nesnd_gre_economy_2.var:nesnd_gre_gdp_start
+    }
+}
+nesnd_gre_economy_2_gdp_goal = { value = nesnd_gre_economy_2_gdp_base multiply = 2 }
+
+nesnd_gre_sulfur_premium = {
+    value = 0
+    market.mg:sulfur ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_coal_premium = {
+    value = 0
+    market.mg:coal ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_iron_premium = {
+    value = 0
+    market.mg:iron ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_lead_premium = {
+    value = 0
+    market.mg:lead ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_copper_premium = {
+    value = 0
+    market.mg:copper ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_wood_premium = {
+    value = 0
+    market.mg:wood ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_cotton_premium = {
+    value = 0
+    market.mg:fabric ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_dye_premium = {
+    value = 0
+    market.mg:dye ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_sugar_premium = {
+    value = 0
+    market.mg:sugar ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_tobacco_premium = {
+    value = 0
+    market.mg:tobacco ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_coffee_premium = {
+    value = 0
+    market.mg:coffee ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_tea_premium = {
+    value = 0
+    market.mg:tea ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_tools_premium = {
+    value = 0
+    market.mg:tools ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_clothes_premium = {
+    value = 0
+    market.mg:clothes ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_groceries_premium = {
+    value = 0
+    market.mg:groceries ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+nesnd_gre_glass_premium = {
+    value = 0
+    market.mg:glass ?= { add = nesnd_gre_price_index subtract = 1 }
+}
+
+# 「爱琴海上的王国」港口目标：开局存基准，照东洲 nesnd_hus_dongqing_ports_start 写法（作者 2026-12-29）。
+nesnd_gre_port_levels = {
+    value = 0
+    every_scope_state = {
+        every_scope_building = {
+            limit = { is_building_type = building_port }
+            add = level
+        }
+    }
+}
+
+nesnd_gre_aegean_ports_start = {
+    value = nesnd_gre_port_levels
+    if = {
+        limit = { je:nesnd_gre_aegean ?= { has_variable = nesnd_gre_aegean_ports_base } }
+        value = je:nesnd_gre_aegean.var:nesnd_gre_aegean_ports_base
+    }
+}
+
+nesnd_gre_aegean_ports_goal = { value = nesnd_gre_aegean_ports_start add = 5 }

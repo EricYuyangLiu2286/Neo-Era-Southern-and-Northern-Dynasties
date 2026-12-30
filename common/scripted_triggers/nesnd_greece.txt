@@ -1,0 +1,1394 @@
+﻿# The Crown and national claims
+# A foreign power which forms BYZ does not inherit Greece's negotiations.
+nesnd_gre_country = {
+    OR = {
+        c:GRE ?= this
+        AND = {
+            c:BYZ ?= this
+            OR = { was_formed_from = GRE has_variable = nesnd_gre_continuity has_variable = embrace_ambitious_agenda_var }
+        }
+    }
+}
+nesnd_gre_officer = {
+    culture = cu:south_german
+    is_character_alive = yes
+    is_ruler_of_own_country = no
+    is_heir_of_own_country = no
+    OR = { has_role = character_role_general has_role = character_role_admiral }
+}
+nesnd_gre_palace = {
+    c:GRE ?= this
+    has_journal_entry = je_bavarocracy
+    has_law_or_variant = law_type:law_monarchy
+    ruler ?= { has_template = GRE_otto_von_wittelsbach }
+    NOT = { has_variable = ruler_selector_var }
+}
+nesnd_gre_crowd = {
+    any_political_movement = { is_insurrectionary = yes }
+}
+nesnd_gre_square_revolution = {
+    is_civil_war_type = revolution
+    political_movement ?= {
+        is_insurrectionary = yes
+        OR = {
+            is_political_movement_type = movement_liberal
+            is_political_movement_type = movement_radical
+        }
+    }
+}
+nesnd_gre_can_shoot = {
+    any_civil_war = { nesnd_gre_square_revolution = yes }
+    capital ?= {
+        any_scope_pop = { is_pop_type = laborers }
+        any_scope_pop = { is_pop_type = soldiers }
+    }
+}
+# State region. All claim pathways respect the settlement with Egypt.
+nesnd_gre_open_region = {
+    NOT = {
+        this = s:STATE_CRETE
+        root = { has_journal_entry = nesnd_gre_crete_accord }
+    }
+}
+nesnd_gre_agenda_land = {
+    nesnd_gre_open_region = yes
+    OR = {
+        AND = {
+            root = { has_variable = embrace_ambitious_agenda_var }
+            is_in_geographic_region = geographic_region_historic_byzantium
+        }
+        AND = {
+            is_in_geographic_region = geographic_region_megali_greece
+            is_homeland = cu:greek
+        }
+    }
+}
+# State scope. Non-Greek awakenings keep vanilla behaviour.
+nesnd_gre_awakening_land = {
+    trigger_if = {
+        limit = { root = { nesnd_gre_country = yes } }
+        root = { OR = { has_variable = embrace_megali_idea_var has_variable = embrace_ambitious_agenda_var } }
+        state_region = {
+            nesnd_gre_open_region = yes
+            is_homeland = cu:greek
+            is_in_geographic_region = geographic_region_megali_greece
+        }
+    }
+    trigger_else = { is_homeland_of_country_cultures = root }
+}
+
+nesnd_gre_no_mandate = {
+    NOR = {
+        has_variable = nesnd_gre_agenda
+        has_variable = embrace_ambitious_agenda_var
+        has_variable = embrace_megali_idea_var
+        has_variable = no_megali_idea_var
+    }
+}
+
+nesnd_gre_ion_eligible = {
+    hidden_trigger = { c:GRE ?= this NOT = { has_variable = ionian_islands_decision_var } }
+    is_at_war = no
+    c:ION ?= {
+        is_at_war = no
+        is_subject = yes
+        num_states = 1
+        owns_entire_state_region = STATE_IONIAN_ISLANDS
+        relations:root >= relations_threshold:amicable
+        top_overlord ?= {
+            is_at_war = no
+            trigger_if = { limit = { NOT = { this = root } } relations:root >= relations_threshold:amicable }
+        }
+    }
+}
+# Ratification is bound to the people asked, including the actor of the original vanilla decision.
+nesnd_gre_ion_ratification_valid = {
+    c:GRE ?= this
+    is_at_war = no
+    c:ION ?= {
+        is_at_war = no
+        num_states = 1
+        owns_entire_state_region = STATE_IONIAN_ISLANDS
+        is_subject = yes
+        top_overlord ?= scope:ionian_overlord
+    }
+    trigger_if = {
+        limit = { exists = scope:nesnd_gre_ion_conference }
+        has_variable = nesnd_gre_special_ratification
+        nesnd_gre_ion_still_valid = yes
+    }
+    trigger_else = {
+        is_subject = no
+        c:ION ?= {
+            NOT = { is_subject_of = c:GRE }
+            "relations(c:GRE)" >= relations_threshold:amicable
+            top_overlord ?= {
+                NOT = { has_war_with = c:GRE }
+                "relations(c:GRE)" >= relations_threshold:amicable
+            }
+        }
+    }
+}
+nesnd_gre_ion_special = {
+    OR = {
+        is_subject = yes
+        c:ION ?= {
+            OR = {
+                is_player = yes
+                top_overlord ?= { is_player = yes }
+                is_subject_of = root
+            }
+        }
+    }
+}
+# Evaluate on Greece, even if an event is rooted at a signatory.
+nesnd_gre_ion_still_valid = {
+    has_variable = nesnd_gre_ion_pending
+    is_at_war = no
+    c:GRE ?= this
+    c:ION ?= {
+        num_states = 1
+        owns_entire_state_region = STATE_IONIAN_ISLANDS
+        is_at_war = no
+        is_subject = yes
+        "relations(c:GRE)" >= relations_threshold:amicable
+        top_overlord ?= {
+            this = c:GRE.var:nesnd_gre_ion_master
+            is_at_war = no
+            trigger_if = { limit = { NOT = { this = c:GRE } } "relations(c:GRE)" >= relations_threshold:amicable }
+        }
+    }
+    trigger_if = {
+        limit = { has_variable = nesnd_gre_ion_patron }
+        overlord ?= { this = c:GRE.var:nesnd_gre_ion_patron is_at_war = no }
+    }
+    trigger_else = { is_subject = no }
+}
+
+nesnd_gre_commerce_ready = {
+    country_has_building_type_levels = { target = bt:building_port value >= 4 }
+    any_scope_building = { is_building_type = building_trade_center level >= 3 }
+}
+
+nesnd_gre_navy_ready = {
+    navy_size >= 3
+}
+
+nesnd_gre_subject_track = {
+    is_subject = yes
+    hidden_trigger = { has_journal_entry = nesnd_gre_protection exists = var:nesnd_gre_patron is_direct_subject_of = var:nesnd_gre_patron }
+}
+
+# Country scope: use the engine permission after treaties and subject rights.
+
+nesnd_gre_subject_can_attack = {
+    is_subject = yes
+    aggressive_diplomatic_plays_permitted = yes
+}
+
+nesnd_gre_can_request_order = {
+    is_subject = yes
+    hidden_trigger = { exists = var:nesnd_gre_patron is_direct_subject_of = var:nesnd_gre_patron }
+    NOT = { has_war_with = overlord }
+    market = overlord.market
+    NOT = { has_journal_entry = nesnd_gre_industry_order }
+    NOT = { has_modifier = nesnd_gre_investment_failure }
+}
+
+nesnd_gre_order_valid = {
+    nesnd_gre_country = yes
+    exists = var:nesnd_gre_order_patron
+    is_direct_subject_of = var:nesnd_gre_order_patron
+    market = var:nesnd_gre_order_patron.market
+    exists = var:nesnd_gre_order_type
+    has_variable = nesnd_gre_order_goal
+}
+
+nesnd_gre_investor_finances = {
+    custom_tooltip = {
+        text = nesnd_gre_investor_finances_tt
+        OR = {
+            principal = 0
+            AND = {
+                credit > 1000000
+                scaled_debt < 0.25
+            }
+        }
+    }
+}
+
+# Investor country scope. HOST is the country asking for capital.
+
+nesnd_gre_investor_candidate = {
+    hidden_trigger = { total_population > 0 NOT = { this = $HOST$ } NOT = { has_variable = nesnd_gre_partner_kind } }
+    nesnd_gre_investor_finances = yes
+    country_rank >= rank_value:major_power
+    NOR = {
+        has_journal_entry = nesnd_gre_partner
+        has_war_with = $HOST$
+        is_diplomatic_play_enemy_of = $HOST$
+    }
+    hidden_trigger = { $HOST$ = { save_temporary_scope_as = nesnd_gre_candidate_host } }
+    "relations(scope:nesnd_gre_candidate_host)" >= 0
+    custom_tooltip = { text = nesnd_gre_access_tt nesnd_gre_invest_access = { HOST = scope:nesnd_gre_candidate_host } }
+}
+
+nesnd_gre_can_invest = {
+    custom_tooltip = {
+        text = nesnd_gre_investment_available_tt
+        NOT = { has_variable = nesnd_gre_invest_cooldown }
+        NOT = { has_variable = nesnd_gre_investor }
+    }
+    custom_tooltip = { text = nesnd_gre_shipyard_site_tt exists = var:nesnd_gre_invest_site }
+    var:nesnd_gre_invest_site ?= {
+        owner = root
+        is_building_type = building_shipyard
+        can_queue_building_levels = 1
+        state = { is_coastal = yes can_construct_building = building_shipyard }
+    }
+    custom_tooltip = { text = nesnd_gre_partner_found_tt exists = var:nesnd_gre_invest_candidate }
+    var:nesnd_gre_invest_candidate ?= { nesnd_gre_investor_candidate = { HOST = root } }
+}
+
+nesnd_gre_partner_invest_valid = {
+    exists = var:nesnd_gre_beneficiary
+    var:nesnd_gre_beneficiary = { total_population > 0 nesnd_gre_country = yes }
+    exists = var:nesnd_gre_partner_site
+    var:nesnd_gre_partner_site = { owner = prev.var:nesnd_gre_beneficiary }
+}
+
+nesnd_gre_partner_invest_done = {
+    hidden_trigger = { nesnd_gre_partner_invest_valid = yes }
+    var:nesnd_gre_partner_site = {
+        level >= prev.var:nesnd_gre_partner_level_goal
+        occupancy >= 0.75
+        building_has_goods_shortage = no
+        levels_owned_by_country = { target = prev value >= 1 }
+        state = {
+            OR = {
+                sg:clippers = { state_goods_production > 0 }
+                sg:steamers = { state_goods_production > 0 }
+            }
+        }
+    }
+}
+
+nesnd_gre_can_settle_crete = {
+    is_at_war = no
+    has_claim = s:STATE_CRETE
+    c:EGY ?= {
+        owns_entire_state_region = STATE_CRETE
+        is_at_war = no
+        relations:root > relations_threshold:poor
+    }
+    custom_tooltip = {
+        text = nesnd_gre_crete_offer_ready_tt
+        NOT = { has_variable = nesnd_gre_crete_cooldown }
+    }
+    OR = {
+        has_treaty_trade_privilege_with = { TARGET = c:EGY }
+        can_create_treaty = {
+            first_country = c:EGY
+            second_country = this
+            is_draft = no
+            binding_period = { years = 10 }
+            articles_to_create = {
+                { article = trade_privilege source_country = c:EGY target_country = this }
+            }
+        }
+    }
+}
+
+nesnd_gre_crete_repression = {
+    owns_entire_state_region = STATE_CRETE
+    hidden_trigger = { NOT = { has_variable = nesnd_gre_crete_shooting_seen } }
+    s:STATE_CRETE = {
+        any_scope_state = {
+            has_decree = decree_violent_suppression
+            turmoil >= 0.25
+            any_scope_pop = { culture = cu:greek }
+        }
+    }
+}
+
+# State-region scope; caller supplies the requesting Greece country via root.
+
+nesnd_gre_claim_candidate = {
+    is_homeland = cu:greek
+    OR = {
+        this = s:STATE_MACEDONIA
+        this = s:STATE_WESTERN_THRACE
+        this = s:STATE_EAST_AEGEAN_ISLANDS
+        AND = {
+            this = s:STATE_CRETE
+            root = {
+                NOT = { has_journal_entry = nesnd_gre_crete_accord }
+            }
+        }
+    }
+    root = {
+        NOT = { has_claim = prev }
+    }
+    custom_tooltip = { text = nesnd_gre_claim_outside_tt any_scope_state = {
+        owner = {
+            NOT = { this = root }
+            NOT = { this = root.top_overlord }
+            NOT = { is_subject_of = root.top_overlord }
+        }
+    } }
+}
+
+nesnd_gre_can_ask_claim = {
+    nesnd_gre_subject_track = yes
+    NOT = { has_war_with = overlord }
+    nesnd_gre_subject_can_attack = yes
+    has_technology_researched = nationalism
+    custom_tooltip = {
+        text = nesnd_gre_claim_available_tt
+        NOT = { has_variable = nesnd_gre_claim_cooldown }
+        any_state_region = { nesnd_gre_claim_candidate = yes }
+    }
+}
+
+# Settlement, citizenship and provincial government
+nesnd_gre_no_insurrection = {
+    NOT = {
+        any_political_movement = { is_insurrectionary = yes }
+    }
+}
+
+nesnd_gre_landing_valid = { owner = root is_incorporated = yes has_port_state = yes }
+
+nesnd_gre_resident_qualification = {
+    hidden_trigger = { exists = var:nesnd_gre_settler exists = var:nesnd_gre_landing }
+    var:nesnd_gre_landing = {
+        owner = root
+        is_incorporated = yes
+        culture_percent_state = { target = root.var:nesnd_gre_settler value >= 0.10 }
+    }
+    average_sol_for_culture = { target = var:nesnd_gre_settler value >= 15 }
+    country_average_culture_pop_acceptance = { culture = var:nesnd_gre_settler value >= 55 }
+    government_legitimacy >= 50
+    country_has_voting_franchise = yes
+}
+
+nesnd_gre_homeland_qualification = {
+    hidden_trigger = { exists = var:nesnd_gre_settler exists = var:nesnd_gre_landing }
+    var:nesnd_gre_settler = { is_primary_culture_of = root }
+    var:nesnd_gre_landing = {
+        owner = root
+        is_incorporated = yes
+        population_by_culture = { target = root.var:nesnd_gre_settler value >= 50000 }
+        culture_percent_state = { target = root.var:nesnd_gre_settler value >= 0.15 }
+        state_region = {
+            NOT = { is_homeland = root.var:nesnd_gre_settler }
+        }
+    }
+    average_sol_for_culture = { target = var:nesnd_gre_settler value >= 15 }
+}
+
+nesnd_gre_contact_ce_wuu = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:ce_wuu value > 0 }
+        }
+        any_country = {
+            c:USM ?= this
+            country_has_primary_culture = cu:ce_wuu
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_ce_wuu = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:ce_wuu }
+    nesnd_gre_contact_ce_wuu = yes
+    NOT = { country_has_primary_culture = cu:ce_wuu }
+}
+
+nesnd_gre_contact_min = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:min value > 0 }
+        }
+        any_country = {
+            c:USM ?= this
+            country_has_primary_culture = cu:min
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_min = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:min }
+    nesnd_gre_contact_min = yes
+    NOT = { country_has_primary_culture = cu:min }
+}
+
+nesnd_gre_contact_ce_laoqin = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:ce_laoqin value > 0 }
+        }
+        any_country = {
+            OR = { c:QE1 ?= this c:CNE ?= this }
+            country_has_primary_culture = cu:ce_laoqin
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_ce_laoqin = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:ce_laoqin }
+    nesnd_gre_contact_ce_laoqin = yes
+    NOT = { country_has_primary_culture = cu:ce_laoqin }
+}
+
+nesnd_gre_contact_ce_xiyu = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:ce_xiyu value > 0 }
+        }
+        any_country = {
+            c:QE1 ?= this
+            country_has_primary_culture = cu:ce_xiyu
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_ce_xiyu = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:ce_xiyu }
+    nesnd_gre_contact_ce_xiyu = yes
+    NOT = { country_has_primary_culture = cu:ce_xiyu }
+}
+
+nesnd_gre_contact_ce_xibei = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:ce_xibei value > 0 }
+        }
+        any_country = {
+            c:QE1 ?= this
+            country_has_primary_culture = cu:ce_xibei
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_ce_xibei = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:ce_xibei }
+    nesnd_gre_contact_ce_xibei = yes
+    NOT = { country_has_primary_culture = cu:ce_xibei }
+}
+
+nesnd_gre_contact_han = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:han value > 0 }
+        }
+        any_country = {
+            c:CNE ?= this
+            country_has_primary_culture = cu:han
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_han = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:han }
+    nesnd_gre_contact_han = yes
+    NOT = { country_has_primary_culture = cu:han }
+}
+
+nesnd_gre_contact_british = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:british value > 0 }
+        }
+        any_country = {
+            c:GBR ?= this
+            country_has_primary_culture = cu:british
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_british = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:british }
+    nesnd_gre_contact_british = yes
+    NOT = { country_has_primary_culture = cu:british }
+}
+
+nesnd_gre_contact_scottish = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:scottish value > 0 }
+        }
+        any_country = {
+            c:GBR ?= this
+            country_has_primary_culture = cu:scottish
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_scottish = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:scottish }
+    nesnd_gre_contact_scottish = yes
+    NOT = { country_has_primary_culture = cu:scottish }
+}
+
+nesnd_gre_contact_french = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:french value > 0 }
+        }
+        any_country = {
+            c:FRA ?= this
+            country_has_primary_culture = cu:french
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_french = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:french }
+    nesnd_gre_contact_french = yes
+    NOT = { country_has_primary_culture = cu:french }
+}
+
+nesnd_gre_contact_north_german = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:north_german value > 0 }
+        }
+        any_country = {
+            country_has_primary_culture = cu:north_german
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_north_german = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:north_german }
+    nesnd_gre_contact_north_german = yes
+    NOT = { country_has_primary_culture = cu:north_german }
+}
+
+nesnd_gre_contact_south_german = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:south_german value > 0 }
+        }
+        any_country = {
+            country_has_primary_culture = cu:south_german
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_south_german = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:south_german }
+    nesnd_gre_contact_south_german = yes
+    NOT = { country_has_primary_culture = cu:south_german }
+}
+
+nesnd_gre_contact_russian = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:russian value > 0 }
+        }
+        any_country = {
+            c:RUS ?= this
+            country_has_primary_culture = cu:russian
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_russian = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:russian }
+    nesnd_gre_contact_russian = yes
+    NOT = { country_has_primary_culture = cu:russian }
+}
+
+nesnd_gre_contact_yankee = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:yankee value > 0 }
+        }
+        any_country = {
+            c:USA ?= this
+            country_has_primary_culture = cu:yankee
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_yankee = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:yankee }
+    nesnd_gre_contact_yankee = yes
+    NOT = { country_has_primary_culture = cu:yankee }
+}
+
+nesnd_gre_contact_dixie = {
+    OR = {
+        scope:gre_landing = {
+            population_by_culture = { target = cu:dixie value > 0 }
+        }
+        any_country = {
+            c:USA ?= this
+            country_has_primary_culture = cu:dixie
+            market = root.market
+        }
+    }
+}
+
+nesnd_gre_patron_dixie = {
+    is_subject = yes
+    overlord = { country_has_primary_culture = cu:dixie }
+    nesnd_gre_contact_dixie = yes
+    NOT = { country_has_primary_culture = cu:dixie }
+}
+
+nesnd_gre_any_settler = {
+    OR = {
+        AND = { NOT = { country_has_primary_culture = cu:ce_wuu } nesnd_gre_contact_ce_wuu = yes }
+        AND = { NOT = { country_has_primary_culture = cu:min } nesnd_gre_contact_min = yes }
+        AND = { NOT = { country_has_primary_culture = cu:ce_laoqin } nesnd_gre_contact_ce_laoqin = yes }
+        AND = { NOT = { country_has_primary_culture = cu:ce_xiyu } nesnd_gre_contact_ce_xiyu = yes }
+        AND = { NOT = { country_has_primary_culture = cu:ce_xibei } nesnd_gre_contact_ce_xibei = yes }
+        AND = { NOT = { country_has_primary_culture = cu:han } nesnd_gre_contact_han = yes }
+        AND = { NOT = { country_has_primary_culture = cu:british } nesnd_gre_contact_british = yes }
+        AND = { NOT = { country_has_primary_culture = cu:scottish } nesnd_gre_contact_scottish = yes }
+        AND = { NOT = { country_has_primary_culture = cu:french } nesnd_gre_contact_french = yes }
+        AND = { NOT = { country_has_primary_culture = cu:north_german } nesnd_gre_contact_north_german = yes }
+        AND = { NOT = { country_has_primary_culture = cu:south_german } nesnd_gre_contact_south_german = yes }
+        AND = { NOT = { country_has_primary_culture = cu:russian } nesnd_gre_contact_russian = yes }
+        AND = { NOT = { country_has_primary_culture = cu:yankee } nesnd_gre_contact_yankee = yes }
+        AND = { NOT = { country_has_primary_culture = cu:dixie } nesnd_gre_contact_dixie = yes }
+    }
+}
+
+nesnd_gre_any_patron_settler = {
+    OR = {
+        nesnd_gre_patron_ce_wuu = yes
+        nesnd_gre_patron_min = yes
+        nesnd_gre_patron_ce_laoqin = yes
+        nesnd_gre_patron_ce_xiyu = yes
+        nesnd_gre_patron_ce_xibei = yes
+        nesnd_gre_patron_han = yes
+        nesnd_gre_patron_british = yes
+        nesnd_gre_patron_scottish = yes
+        nesnd_gre_patron_french = yes
+        nesnd_gre_patron_north_german = yes
+        nesnd_gre_patron_south_german = yes
+        nesnd_gre_patron_russian = yes
+        nesnd_gre_patron_yankee = yes
+        nesnd_gre_patron_dixie = yes
+    }
+}
+
+
+
+nesnd_gre_motion_valid = {
+    hidden_trigger = {
+        nesnd_gre_motion_current = yes
+        exists = scope:gre_petitioner
+        exists = scope:gre_patron
+        exists = scope:gre_nominee
+    }
+    scope:gre_petitioner = {
+        is_subject = yes
+        overlord = scope:gre_patron
+        liberty_desire < 50
+        "relations(scope:gre_patron)" >= relations_threshold:amicable
+    }
+    scope:gre_nominee = {
+        is_primary_culture_of = scope:gre_patron
+        NOT = { is_primary_culture_of = scope:gre_petitioner }
+    }
+}
+
+nesnd_gre_school_target = {
+    has_law_or_variant = law_type:law_public_schools
+    any_scope_state = {
+        nesnd_gre_case_state = yes
+        any_scope_pop = { has_ongoing_assimilation = yes }
+    }
+}
+
+nesnd_gre_suppression_target = {
+    hidden_trigger = { exists = scope:gre_local_state exists = scope:gre_local_culture }
+    scope:gre_local_state = {
+        population_by_culture = { target = scope:gre_local_culture value > 0 }
+        owner = root
+        turmoil >= 0.25
+        has_decree = decree_violent_suppression
+    }
+}
+
+nesnd_gre_rumelia_state = {
+    OR = {
+        state_region = s:STATE_ATTICA
+        state_region = s:STATE_PELOPONNESE
+        state_region = s:STATE_WEST_AEGEAN_ISLANDS
+        state_region = s:STATE_ALBANIA
+        state_region = s:STATE_CRETE
+        state_region = s:STATE_EASTERN_THRACE
+        state_region = s:STATE_IONIAN_ISLANDS
+        state_region = s:STATE_MACEDONIA
+        state_region = s:STATE_NORTHERN_THRACE
+        state_region = s:STATE_SKOPIA
+        state_region = s:STATE_THESSALIA
+        state_region = s:STATE_WESTERN_THRACE
+    }
+}
+
+nesnd_gre_rumelia_ready = {
+    custom_tooltip = { text = nesnd_gre_rumelia_territory_tt nesnd_gre_rumelia_regions >= 8 }
+    custom_tooltip = { text = nesnd_gre_rumelia_intact_tt nesnd_gre_rumelia_regions >= var:nesnd_gre_rumelia_initial_regions }
+    custom_tooltip = {
+        text = nesnd_gre_no_secession_tt
+        NOT = { has_variable = nesnd_gre_rumelia_secession }
+        NOT = { has_variable = nesnd_gre_rumelia_lost_secession }
+    }
+    custom_tooltip = {
+        text = nesnd_gre_rumelia_incorporated_tt
+        NOT = { any_scope_state = { nesnd_gre_rumelia_state = yes is_incorporated = no } }
+    }
+    custom_tooltip = {
+        text = nesnd_gre_rumelia_turmoil_tt
+        NOT = { any_scope_state = { nesnd_gre_rumelia_state = yes turmoil >= 0.1 } }
+    }
+    custom_tooltip = {
+        text = nesnd_gre_rumelia_governed_tt
+        NOT = { any_scope_state = {
+            nesnd_gre_rumelia_state = yes
+            any_scope_culture = {
+                NOT = { is_primary_culture_of = root }
+                prev = { state_average_culture_pop_acceptance = { culture = prev value < 40 } }
+            }
+        } }
+    }
+}
+
+nesnd_gre_anatolia_state = {
+    OR = {
+        state_region = s:STATE_AYDIN
+        state_region = s:STATE_CYPRUS
+        state_region = s:STATE_EAST_AEGEAN_ISLANDS
+        state_region = s:STATE_HUDAVENDIGAR
+        state_region = s:STATE_TRABZON
+    }
+}
+
+nesnd_gre_anatolia_ready = {
+    custom_tooltip = { text = nesnd_gre_anatolia_territory_tt nesnd_gre_anatolia_regions >= 3 }
+    custom_tooltip = { text = nesnd_gre_anatolia_intact_tt nesnd_gre_anatolia_regions >= var:nesnd_gre_anatolia_initial_regions }
+    custom_tooltip = {
+        text = nesnd_gre_no_secession_tt
+        NOT = { has_variable = nesnd_gre_anatolia_secession }
+        NOT = { has_variable = nesnd_gre_anatolia_lost_secession }
+    }
+    custom_tooltip = {
+        text = nesnd_gre_anatolia_incorporated_tt
+        NOT = { any_scope_state = { nesnd_gre_anatolia_state = yes is_incorporated = no } }
+    }
+    custom_tooltip = {
+        text = nesnd_gre_anatolia_turmoil_tt
+        NOT = { any_scope_state = { nesnd_gre_anatolia_state = yes turmoil >= 0.1 } }
+    }
+    custom_tooltip = {
+        text = nesnd_gre_anatolia_governed_tt
+        NOT = { any_scope_state = {
+            nesnd_gre_anatolia_state = yes
+            any_scope_culture = {
+                NOT = { is_primary_culture_of = root }
+                prev = { state_average_culture_pop_acceptance = { culture = prev value < 40 } }
+            }
+        } }
+    }
+}
+
+nesnd_gre_case_valid = {
+    hidden_trigger = {
+    OR = {
+        AND = { scope:gre_case = 1 has_journal_entry = nesnd_gre_rumelia }
+        AND = { scope:gre_case = 2 has_journal_entry = nesnd_gre_anatolia }
+    }
+    }
+}
+
+nesnd_gre_law_source = {
+    OR = {
+        custom_tooltip = { text = nesnd_gre_has_settlers_tt exists = var:nesnd_gre_settler }
+        has_journal_entry = nesnd_gre_haven
+        nesnd_gre_new_province_residents = yes
+        has_journal_entry = nesnd_gre_rumelia
+        has_journal_entry = nesnd_gre_anatolia
+    }
+}
+
+nesnd_gre_citizenship_need = {
+    any_scope_culture = {
+        NOT = { is_primary_culture_of = root }
+        root = {
+            country_average_culture_pop_acceptance = { culture = prev value < 60 }
+        }
+    }
+}
+
+nesnd_gre_religious_need = {
+    OR = {
+        any_scope_state = {
+            any_scope_pop = {
+                NOT = { religion = root.religion }
+            }
+        }
+        AND = {
+            OR = { has_journal_entry = nesnd_gre_rumelia has_journal_entry = nesnd_gre_anatolia }
+            has_law_or_variant = law_type:law_state_religion
+            NOT = { has_law_or_variant = law_type:law_public_schools }
+        }
+    }
+}
+
+nesnd_gre_candidate_migration_controls = {
+    nesnd_gre_law_source = yes
+    custom_tooltip = { text = nesnd_gre_law_cooldown_tt NOT = { has_variable = nesnd_gre_law_cooldown_1 } }
+    OR = { custom_tooltip = { text = nesnd_gre_has_settlers_tt exists = var:nesnd_gre_settler } has_journal_entry = nesnd_gre_haven is_subject = yes }
+    NOT = { has_law_or_variant = law_type:law_no_migration_controls }
+    has_law_or_variant = law_type:law_closed_borders
+    NOT = { has_law = law_type:law_migration_controls }
+    OR = {
+        is_enacting_law = law_type:law_migration_controls
+        AND = {
+            any_law = { type = law_type:law_migration_controls law_is_available = yes can_be_enacted = yes }
+            hidden_trigger = { OR = { is_ai = no "enactment_chance_for_law(law_type:law_migration_controls)" > 0.1 } }
+        }
+    }
+}
+
+nesnd_gre_candidate_no_migration_controls = {
+    nesnd_gre_law_source = yes
+    custom_tooltip = { text = nesnd_gre_law_cooldown_tt NOT = { has_variable = nesnd_gre_law_cooldown_1 } }
+    OR = { custom_tooltip = { text = nesnd_gre_has_settlers_tt exists = var:nesnd_gre_settler } has_journal_entry = nesnd_gre_haven is_subject = yes }
+    NOT = { has_law_or_variant = law_type:law_no_migration_controls }
+    NOT = { has_law = law_type:law_no_migration_controls }
+    OR = {
+        is_enacting_law = law_type:law_no_migration_controls
+        AND = {
+            any_law = { type = law_type:law_no_migration_controls law_is_available = yes can_be_enacted = yes }
+            hidden_trigger = { OR = { is_ai = no "enactment_chance_for_law(law_type:law_no_migration_controls)" > 0.1 } }
+        }
+    }
+}
+
+nesnd_gre_candidate_cultural_exclusion = {
+    nesnd_gre_law_source = yes
+    custom_tooltip = { text = nesnd_gre_law_cooldown_tt NOT = { has_variable = nesnd_gre_law_cooldown_2 } }
+    nesnd_gre_citizenship_need = yes
+    NOT = { has_law_or_variant = law_type:law_multicultural }
+    NOT = { has_law_or_variant = law_type:law_cultural_exclusion }
+    NOT = { has_law = law_type:law_cultural_exclusion }
+    OR = {
+        is_enacting_law = law_type:law_cultural_exclusion
+        AND = {
+            any_law = { type = law_type:law_cultural_exclusion law_is_available = yes can_be_enacted = yes }
+            hidden_trigger = { OR = { is_ai = no "enactment_chance_for_law(law_type:law_cultural_exclusion)" > 0.1 } }
+        }
+    }
+}
+
+nesnd_gre_candidate_multicultural = {
+    nesnd_gre_law_source = yes
+    custom_tooltip = { text = nesnd_gre_law_cooldown_tt NOT = { has_variable = nesnd_gre_law_cooldown_2 } }
+    nesnd_gre_citizenship_need = yes
+    NOT = { has_law_or_variant = law_type:law_multicultural }
+    NOT = { has_law = law_type:law_multicultural }
+    OR = {
+        is_enacting_law = law_type:law_multicultural
+        AND = {
+            any_law = { type = law_type:law_multicultural law_is_available = yes can_be_enacted = yes }
+            hidden_trigger = { OR = { is_ai = no "enactment_chance_for_law(law_type:law_multicultural)" > 0.1 } }
+        }
+    }
+}
+
+nesnd_gre_candidate_freedom_of_conscience = {
+    nesnd_gre_law_source = yes
+    custom_tooltip = { text = nesnd_gre_law_cooldown_tt NOT = { has_variable = nesnd_gre_law_cooldown_3 } }
+    nesnd_gre_religious_need = yes
+    NOT = { has_law_or_variant = law_type:law_total_separation }
+    NOT = { has_law = law_type:law_nesnd_secularisation }
+    NOT = { has_law_or_variant = law_type:law_freedom_of_conscience }
+    NOT = { has_law = law_type:law_freedom_of_conscience }
+    OR = {
+        is_enacting_law = law_type:law_freedom_of_conscience
+        AND = {
+            any_law = { type = law_type:law_freedom_of_conscience law_is_available = yes can_be_enacted = yes }
+            hidden_trigger = { OR = { is_ai = no "enactment_chance_for_law(law_type:law_freedom_of_conscience)" > 0.1 } }
+        }
+    }
+}
+
+nesnd_gre_candidate_nesnd_public_enlightenment = {
+    nesnd_gre_law_source = yes
+    custom_tooltip = { text = nesnd_gre_law_cooldown_tt NOT = { has_variable = nesnd_gre_law_cooldown_3 } }
+    nesnd_gre_religious_need = yes
+    NOT = { has_law_or_variant = law_type:law_total_separation }
+    NOT = { has_law = law_type:law_nesnd_secularisation }
+    NOT = { has_law_or_variant = law_type:law_freedom_of_conscience }
+    NOT = { has_law = law_type:law_nesnd_public_enlightenment }
+    OR = {
+        is_enacting_law = law_type:law_nesnd_public_enlightenment
+        AND = {
+            any_law = { type = law_type:law_nesnd_public_enlightenment law_is_available = yes can_be_enacted = yes }
+            hidden_trigger = { OR = { is_ai = no "enactment_chance_for_law(law_type:law_nesnd_public_enlightenment)" > 0.1 } }
+        }
+    }
+}
+
+nesnd_gre_candidate_nesnd_universal_values = {
+    nesnd_gre_law_source = yes
+    custom_tooltip = { text = nesnd_gre_law_cooldown_tt NOT = { has_variable = nesnd_gre_law_cooldown_3 } }
+    nesnd_gre_religious_need = yes
+    NOT = { has_law_or_variant = law_type:law_total_separation }
+    NOT = { has_law = law_type:law_nesnd_secularisation }
+    NOT = { has_law_or_variant = law_type:law_freedom_of_conscience }
+    NOT = { has_law = law_type:law_nesnd_universal_values }
+    OR = {
+        is_enacting_law = law_type:law_nesnd_universal_values
+        AND = {
+            any_law = { type = law_type:law_nesnd_universal_values law_is_available = yes can_be_enacted = yes }
+            hidden_trigger = { OR = { is_ai = no "enactment_chance_for_law(law_type:law_nesnd_universal_values)" > 0.1 } }
+        }
+    }
+}
+
+nesnd_gre_candidate_total_separation = {
+    nesnd_gre_law_source = yes
+    custom_tooltip = { text = nesnd_gre_law_cooldown_tt NOT = { has_variable = nesnd_gre_law_cooldown_3 } }
+    nesnd_gre_religious_need = yes
+    NOT = { has_law_or_variant = law_type:law_total_separation }
+    NOT = { has_law = law_type:law_nesnd_secularisation }
+    NOT = { has_law = law_type:law_total_separation }
+    OR = {
+        is_enacting_law = law_type:law_total_separation
+        AND = {
+            any_law = { type = law_type:law_total_separation law_is_available = yes can_be_enacted = yes }
+            hidden_trigger = { OR = { is_ai = no "enactment_chance_for_law(law_type:law_total_separation)" > 0.1 } }
+        }
+    }
+}
+
+nesnd_gre_candidate_nesnd_deism = {
+    nesnd_gre_law_source = yes
+    custom_tooltip = { text = nesnd_gre_law_cooldown_tt NOT = { has_variable = nesnd_gre_law_cooldown_3 } }
+    nesnd_gre_religious_need = yes
+    NOT = { has_law_or_variant = law_type:law_total_separation }
+    NOT = { has_law = law_type:law_nesnd_secularisation }
+    NOT = { has_law = law_type:law_nesnd_deism }
+    OR = {
+        is_enacting_law = law_type:law_nesnd_deism
+        AND = {
+            any_law = { type = law_type:law_nesnd_deism law_is_available = yes can_be_enacted = yes }
+            hidden_trigger = { OR = { is_ai = no "enactment_chance_for_law(law_type:law_nesnd_deism)" > 0.1 } }
+        }
+    }
+}
+
+nesnd_gre_candidate_nesnd_secularisation = {
+    nesnd_gre_law_source = yes
+    custom_tooltip = { text = nesnd_gre_law_cooldown_tt NOT = { has_variable = nesnd_gre_law_cooldown_3 } }
+    nesnd_gre_religious_need = yes
+    NOT = { has_law_or_variant = law_type:law_total_separation }
+    NOT = { has_law = law_type:law_nesnd_secularisation }
+    NOT = { has_law = law_type:law_nesnd_secularisation }
+    OR = {
+        is_enacting_law = law_type:law_nesnd_secularisation
+        AND = {
+            any_law = { type = law_type:law_nesnd_secularisation law_is_available = yes can_be_enacted = yes }
+            hidden_trigger = { OR = { is_ai = no "enactment_chance_for_law(law_type:law_nesnd_secularisation)" > 0.1 } }
+        }
+    }
+}
+
+nesnd_gre_candidate_public_schools = {
+    nesnd_gre_law_source = yes
+    custom_tooltip = { text = nesnd_gre_law_cooldown_tt NOT = { has_variable = nesnd_gre_law_cooldown_4 } }
+    nesnd_gre_law_source = yes
+    NOT = { has_law_or_variant = law_type:law_public_schools }
+    has_technology_researched = empiricism
+    NOT = { has_law = law_type:law_public_schools }
+    OR = {
+        is_enacting_law = law_type:law_public_schools
+        AND = {
+            any_law = { type = law_type:law_public_schools law_is_available = yes can_be_enacted = yes }
+            hidden_trigger = { OR = { is_ai = no "enactment_chance_for_law(law_type:law_public_schools)" > 0.1 } }
+        }
+    }
+}
+
+nesnd_gre_law_candidate = {
+    OR = {
+        nesnd_gre_candidate_migration_controls = yes
+        nesnd_gre_candidate_no_migration_controls = yes
+        nesnd_gre_rights_candidate = yes
+        nesnd_gre_candidate_public_schools = yes
+    }
+}
+
+nesnd_gre_law_complete = {
+    hidden_trigger = { exists = var:nesnd_gre_law_target }
+    has_law = var:nesnd_gre_law_target.type
+}
+
+nesnd_gre_law_void = {
+    NOT = { nesnd_gre_law_complete = yes }
+    OR = {
+        NOT = { exists = var:nesnd_gre_law_target }
+        var:nesnd_gre_law_target = { law_is_available = no }
+        NOT = { nesnd_gre_law_source = yes }
+    }
+}
+
+nesnd_gre_case_unsettled = {
+    hidden_trigger = {
+    OR = {
+        AND = {
+            scope:gre_case = 1
+            NOT = { has_variable = nesnd_gre_rumelia_policy_used }
+        }
+        AND = {
+            scope:gre_case = 2
+            NOT = { has_variable = nesnd_gre_anatolia_policy_used }
+        }
+    }
+    }
+}
+
+# Growth and overseas investment
+
+nesnd_gre_economy_domestic = {
+    has_technology_researched = vacuum_canning
+    has_technology_researched = combustion_engine
+    has_technology_researched = telephone
+    custom_tooltip = { text = nesnd_gre_economy_domestic_fifteen_tt nesnd_gre_economy_domestic_levels >= 15 }
+    "goods_production_rank(g:clothes)" = 1
+    "goods_production_rank(g:glass)" = 1
+    "goods_production_rank(g:groceries)" = 1
+}
+
+nesnd_gre_landing_invitation_valid = {
+    nesnd_gre_landing_valid = yes
+    OR = {
+        root = { is_ai = no }
+        AND = { state_unemployment_rate < 0.05 turmoil < 0.10 }
+    }
+}
+
+# NESND_SOCIETY_REVIEW_FIXES_V1
+
+
+
+# Current Egyptian eligibility, without the historical once-only marker.
+nesnd_gre_crete_current_repression = {
+    c:EGY ?= this
+    owns_entire_state_region = STATE_CRETE
+    s:STATE_CRETE = { any_scope_state = {
+            owner = root
+            has_decree = decree_violent_suppression
+            turmoil >= 0.25
+            any_scope_pop = { culture = cu:greek }
+    } }
+}
+# Foreign-country scope: answer only the request occupying this slot.
+nesnd_gre_partner_offer_matches = {
+    has_variable = nesnd_gre_offer_pending
+    has_variable = nesnd_gre_partner_request_serial
+    var:nesnd_gre_partner_request_serial = scope:nesnd_gre_partner_request_serial
+    var:nesnd_gre_beneficiary ?= scope:nesnd_gre_greece
+}
+nesnd_gre_partner_result_matches = {
+    has_variable = nesnd_gre_partner_result
+    has_variable = nesnd_gre_partner_result_pending
+    var:nesnd_gre_partner_request_serial = scope:nesnd_gre_partner_result_serial
+}
+nesnd_gre_partner_beneficiary_alive = {
+    exists = var:nesnd_gre_beneficiary
+    var:nesnd_gre_beneficiary = { total_population > 0 nesnd_gre_country = yes }
+}
+
+nesnd_gre_motion_current = {
+    scope:gre_petitioner ?= {
+        nesnd_gre_country = yes
+        has_variable = nesnd_gre_motion_pending
+        var:nesnd_gre_motion_number ?= scope:gre_motion_number
+        var:nesnd_gre_motion_patron ?= scope:gre_patron
+        var:nesnd_gre_motion_nominee ?= scope:gre_nominee
+        overlord ?= scope:gre_patron
+    }
+}
+
+nesnd_gre_accord_live = {
+    has_journal_entry = nesnd_gre_crete_accord
+    c:EGY ?= { owns_entire_state_region = STATE_CRETE }
+    je:nesnd_gre_crete_accord.target ?= {
+        has_journal_entry = nesnd_gre_crete_accord
+        relations:root > relations_threshold:poor
+        trigger_if = {
+            limit = { root = c:EGY }
+            nesnd_gre_country = yes
+        }
+        trigger_else = {
+            this = c:EGY
+            root = { nesnd_gre_country = yes }
+        }
+    }
+}
+
+# Only for the AI of increase_relations. Before signature, work towards cordial relations.
+# Keep the ordinary costs, diplomatic relevance and ability to pursue a hostile policy.
+nesnd_gre_crete_rapprochement = {
+    OR = {
+        AND = {
+            has_journal_entry = nesnd_gre_crete
+            c:EGY ?= scope:target_country
+        }
+        AND = {
+            c:EGY ?= this
+            scope:target_country ?= { has_journal_entry = nesnd_gre_crete }
+        }
+    }
+    c:EGY ?= { owns_entire_state_region = STATE_CRETE }
+    is_at_war = no
+    scope:target_country = {
+        is_at_war = no
+        relations:root > relations_threshold:cold
+        relations:root < relations_threshold:cordial
+    }
+    NOR = {
+        is_diplomatic_play_enemy_of = scope:target_country
+        has_diplomatic_pact = { who = scope:target_country type = rivalry }
+        scope:target_country = { has_diplomatic_pact = { who = root type = rivalry } }
+    }
+    trigger_if = {
+        limit = { c:EGY ?= this }
+        scope:target_country = { nesnd_gre_crete_trade_prospect = yes }
+    }
+    trigger_else = { nesnd_gre_crete_trade_prospect = yes }
+}
+
+# Greek side. Keep the full treaty test at the offer and response, not at first contact.
+nesnd_gre_crete_trade_prospect = {
+    has_claim = s:STATE_CRETE
+    OR = {
+        has_treaty_trade_privilege_with = { TARGET = c:EGY }
+        AND = {
+            is_junior_in_customs_union = no
+            country_has_isolationism = no
+            c:EGY ?= {
+                is_junior_in_customs_union = no
+                country_has_isolationism = no
+            }
+        }
+    }
+}
+
+nesnd_gre_accord_partner = {
+    has_journal_entry = nesnd_gre_crete_accord
+    je:nesnd_gre_crete_accord.target ?= scope:target_country
+    nesnd_gre_accord_live = yes
+}
+
+nesnd_gre_invest_access = {
+    OR = {
+        nesnd_gre_existing_invest_access = { HOST = $HOST$ }
+        can_create_treaty = {
+            first_country = $HOST$
+            second_country = this
+            is_draft = no
+            binding_period = { years = 3 }
+            articles_to_create = {
+                { article = foreign_investment_rights source_country = $HOST$ target_country = this }
+            }
+        }
+    }
+}
+
+nesnd_gre_existing_invest_access = {
+    OR = {
+        has_treaty_foreign_investment_rights_with = { TARGET = $HOST$ }
+        $HOST$ = { is_subject_of = prev }
+        AND = {
+            $HOST$ = { is_subject = yes }
+            has_treaty_foreign_investment_rights_with = { TARGET = $HOST$.top_overlord }
+        }
+        AND = {
+            exists = power_bloc
+            $HOST$ = { power_bloc ?= prev.power_bloc }
+            country_rank > $HOST$.country_rank
+            power_bloc = { nesnd_wc_lower_rank_investment = yes }
+        }
+    }
+}
+
+nesnd_gre_case_state = {
+    OR = {
+        AND = { root = { scope:gre_case = 1 } nesnd_gre_rumelia_state = yes }
+        AND = { root = { scope:gre_case = 2 } nesnd_gre_anatolia_state = yes }
+    }
+}
+
+nesnd_gre_new_province_residents = {
+    any_scope_state = {
+        NOR = { state_region = s:STATE_ATTICA state_region = s:STATE_PELOPONNESE state_region = s:STATE_WEST_AEGEAN_ISLANDS }
+        any_scope_culture = { NOT = { is_primary_culture_of = root } }
+    }
+}
+
+nesnd_gre_army_ready = {
+    army_size >= 10
+    has_technology_researched = napoleonic_warfare
+    any_scope_building = { filter = { is_building_type = building_barrack }
+        NOR = { building_has_goods_shortage = yes has_active_production_method = pm_no_organization }
+        percent = 1
+    }
+    NOT = { any_military_formation = {
+        is_army = yes
+        any_combat_unit = { has_unit_type = unit_type:combat_unit_type_irregular_infantry }
+    } }
+}
+
+
+
+nesnd_gre_arms_demand = {
+    has_technology_researched = gunsmithing
+    market = { mg:small_arms ?= { market_goods_buy_orders >= 10 market_goods_pricier > 0.10 } }
+}
+
+nesnd_gre_developed_industry = {
+    any_scope_building = {
+        level >= 3
+        occupancy >= 0.75
+        weekly_profit > 0
+        OR = {
+            is_building_type = building_shipyard
+            is_building_type = building_arms_industry
+            is_building_type = building_sulfur_mine
+            is_building_type = building_tobacco_plantation
+            is_building_type = building_textile_mill
+            is_building_type = building_food_industry
+            is_building_type = building_glassworks
+            is_building_type = building_tooling_workshop
+            is_building_type = building_steel_mill
+        }
+    }
+}
+
+
+
+# II-E. Same country-scope candidate in the button and in every random_list branch.
+nesnd_gre_plan_candidate = {
+    NOT = { has_journal_entry = nesnd_gre_plan_$AREA$ }
+    nesnd_gre_levels_$AREA$ < 10
+}
+
+nesnd_gre_can_draw_plan = {
+    hidden_trigger = {
+        nesnd_gre_country = yes
+        has_journal_entry = nesnd_gre_overseas
+        NOT = { has_variable = nesnd_gre_overseas_done }
+    }
+    custom_tooltip = {
+        text = nesnd_gre_capital_25_tt
+        je:nesnd_gre_overseas ?= { "scripted_bar_progress(nesnd_gre_capital_bar)" >= 25 }
+    }
+    custom_tooltip = {
+        text = nesnd_gre_plan_available_tt
+        OR = {
+            nesnd_gre_plan_candidate = { AREA = southern_europe }
+            nesnd_gre_plan_candidate = { AREA = nile_basin }
+            nesnd_gre_plan_candidate = { AREA = north_africa }
+            nesnd_gre_plan_candidate = { AREA = near_east }
+        }
+    }
+}
+
+nesnd_gre_rights_candidate = {
+    OR = {
+        nesnd_gre_candidate_cultural_exclusion = yes
+        nesnd_gre_candidate_multicultural = yes
+        nesnd_gre_candidate_freedom_of_conscience = yes
+        nesnd_gre_candidate_nesnd_public_enlightenment = yes
+        nesnd_gre_candidate_nesnd_universal_values = yes
+        nesnd_gre_candidate_total_separation = yes
+        nesnd_gre_candidate_nesnd_deism = yes
+        nesnd_gre_candidate_nesnd_secularisation = yes
+    }
+}
+nesnd_gre_ai_wants_bill = {
+    OR = {
+        AND = {
+            has_journal_entry = nesnd_gre_law_mandate
+            var:nesnd_gre_law_target ?= scope:law
+        }
+        # Do not supplant a specific mandate or displace a working institution.
+        AND = {
+            OR = { has_journal_entry = nesnd_gre_welfare_2 has_journal_entry = nesnd_gre_welfare_3 }
+            NOT = { has_journal_entry = nesnd_gre_law_mandate }
+            OR = {
+                AND = {
+                    has_journal_entry = nesnd_gre_welfare_3
+                    has_law_or_variant = law_type:law_child_labor_allowed
+                    NOT = { institution_investment_level = { institution = institution_schools value >= 4 } }
+                    OR = {
+                        scope:law.type = law_type:law_restricted_child_labor
+                        scope:law.type = law_type:law_compulsory_primary_school
+                    }
+                }
+                AND = {
+                    has_law_or_variant = law_type:law_no_schools
+                    OR = {
+                        scope:law.type = law_type:law_community_schools
+                        scope:law.type = law_type:law_religious_schools
+                        scope:law.type = law_type:law_private_schools
+                        scope:law.type = law_type:law_public_schools
+                    }
+                }
+                AND = {
+                    has_law_or_variant = law_type:law_no_health_system
+                    OR = {
+                        scope:law.type = law_type:law_charitable_health_system
+                        scope:law.type = law_type:law_private_health_insurance
+                        scope:law.type = law_type:law_public_health_insurance
+                    }
+                }
+                AND = {
+                    has_law_or_variant = law_type:law_no_social_security
+                    OR = {
+                        scope:law.type = law_type:law_poor_laws
+                        scope:law.type = law_type:law_wage_subsidies
+                        scope:law.type = law_type:law_old_age_pension
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,915 @@
+﻿# The Crown and national claims
+nesnd_gre_choose_agenda = {
+    remove_variable = no_megali_idea_var
+    remove_variable = embrace_megali_idea_var
+    remove_variable = embrace_ambitious_agenda_var
+    set_variable = { name = nesnd_gre_agenda value = flag:$SIDE$ }
+    if = { limit = { var:nesnd_gre_agenda = flag:imperial } set_variable = embrace_ambitious_agenda_var }
+    else_if = { limit = { var:nesnd_gre_agenda = flag:megali } set_variable = embrace_megali_idea_var }
+    else = { set_variable = no_megali_idea_var }
+}
+# Import old saves once. Legacy migration does not charge infamy or create claims.
+nesnd_gre_normalize = {
+    if = {
+        limit = {
+            OR = { has_variable = embrace_ambitious_agenda_var var:nesnd_gre_agenda ?= flag:imperial }
+            NOT = { has_game_rule = plausible_formable_nations }
+            has_law_or_variant = law_type:law_monarchy
+        }
+        nesnd_gre_choose_agenda = { SIDE = imperial }
+        set_variable = nesnd_gre_paid_imperial
+        set_variable = nesnd_gre_paid_megali
+    }
+    else_if = {
+        limit = {
+            OR = {
+                has_variable = embrace_ambitious_agenda_var has_variable = embrace_megali_idea_var
+                var:nesnd_gre_agenda ?= flag:imperial var:nesnd_gre_agenda ?= flag:megali
+            }
+        }
+        nesnd_gre_choose_agenda = { SIDE = megali }
+        set_variable = nesnd_gre_paid_megali
+    }
+    else_if = {
+        limit = { OR = { has_variable = no_megali_idea_var var:nesnd_gre_agenda ?= flag:limited } }
+        nesnd_gre_choose_agenda = { SIDE = limited }
+    }
+    else_if = {
+        limit = { NOT = { has_variable = nesnd_gre_ballot } }
+        set_variable = { name = nesnd_gre_ballot days = 150 }
+        trigger_event = { id = nesnd_gre.401 popup = yes }
+    }
+}
+nesnd_gre_count_land = {
+    set_variable = { name = greek_homeland_states_owned_var value = 0 }
+    set_variable = { name = byzantium_states_owned_var value = 0 }
+    every_scope_state = {
+        limit = {
+            OR = { is_greek_homeland = yes is_byzantium_state_region = yes }
+            state_region = { any_scope_state = { count = all owner = root } }
+        }
+        if = {
+            limit = { is_greek_homeland = yes state_region = { is_homeland = cu:greek } }
+            root = { change_variable = { name = greek_homeland_states_owned_var add = 1 } }
+        }
+        if = {
+            limit = { is_byzantium_state_region = yes }
+            root = { change_variable = { name = byzantium_states_owned_var add = 1 } }
+        }
+    }
+}
+nesnd_gre_add_claim = {
+    if = {
+        limit = {
+            NOT = { owns_entire_state_region = $REGION$ }
+            NOT = { has_claim = s:$REGION$ }
+            s:$REGION$ = { nesnd_gre_open_region = yes }
+        }
+        s:$REGION$ = { add_claim = root }
+    }
+}
+nesnd_gre_relations = {
+    if = {
+        limit = {
+            c:TUR ?= { OR = {
+                    owns_entire_state_region = STATE_MACEDONIA
+                    owns_entire_state_region = STATE_WESTERN_THRACE
+                    owns_entire_state_region = STATE_EAST_AEGEAN_ISLANDS
+                    owns_entire_state_region = STATE_CRETE
+            } }
+        }
+        change_relations = { country = c:TUR value = $TURKEY$ }
+    }
+    if = {
+        limit = { exists = c:RUS any_scope_state = { region = sr:region_balkans has_claim_by = c:RUS } }
+        change_relations = { country = c:RUS value = $RUSSIA$ }
+    }
+}
+nesnd_gre_take_megali = {
+    if = {
+        limit = { NOT = { has_variable = nesnd_gre_paid_megali } }
+        nesnd_gre_add_claim = { REGION = STATE_MACEDONIA }
+        nesnd_gre_add_claim = { REGION = STATE_WESTERN_THRACE }
+        nesnd_gre_add_claim = { REGION = STATE_EAST_AEGEAN_ISLANDS }
+        nesnd_gre_add_claim = { REGION = STATE_CRETE }
+        nesnd_gre_relations = { TURKEY = -30 RUSSIA = 30 }
+        change_infamy = 10
+        set_variable = nesnd_gre_paid_megali
+    }
+    nesnd_gre_choose_agenda = { SIDE = megali }
+}
+nesnd_gre_ion_clear = {
+    remove_variable = nesnd_gre_ion_pending
+    if = {
+        limit = { has_variable = nesnd_gre_special_ratification exists = c:ION }
+        remove_variable = ionian_islands_decision_var
+        remove_variable = nesnd_gre_special_ratification
+    }
+    remove_variable = nesnd_gre_ion_master
+    remove_variable = nesnd_gre_ion_patron
+    remove_variable = nesnd_gre_ion_waiting
+    remove_variable = nesnd_gre_master_yes
+    remove_variable = nesnd_gre_patron_yes
+    remove_variable = nesnd_gre_island_yes
+}
+nesnd_gre_ask_signatory = {
+    set_variable = { name = nesnd_gre_ion_waiting value = $PARTY$ }
+    $PARTY$ ?= { trigger_event = { id = nesnd_gre.402 days = 1 popup = yes } }
+}
+nesnd_gre_ion_step = {
+    if = { limit = { nesnd_gre_ion_still_valid = no } nesnd_gre_ion_clear = yes }
+    else_if = {
+        limit = { NOT = { has_variable = nesnd_gre_master_yes } }
+        nesnd_gre_ask_signatory = { PARTY = var:nesnd_gre_ion_master }
+    }
+    else_if = {
+        limit = { has_variable = nesnd_gre_ion_patron NOT = { has_variable = nesnd_gre_patron_yes } }
+        nesnd_gre_ask_signatory = { PARTY = var:nesnd_gre_ion_patron }
+    }
+    else_if = {
+        limit = { NOT = { has_variable = nesnd_gre_island_yes } }
+        nesnd_gre_ask_signatory = { PARTY = c:ION }
+    }
+    else = {
+        set_variable = ionian_islands_decision_var
+        set_variable = nesnd_gre_special_ratification
+        trigger_event = { id = greece.3 popup = yes }
+    }
+}
+
+nesnd_gre_take_order = {
+    set_variable = { name = nesnd_gre_order_patron value = var:nesnd_gre_patron }
+    set_variable = { name = nesnd_gre_order_type value = bt:$TYPE$ }
+    set_variable = { name = nesnd_gre_order_goal value = { value = $BASE$ add = $EXTRA$ } }
+    add_journal_entry = { type = nesnd_gre_industry_order }
+}
+
+nesnd_gre_clear_order = {
+    remove_variable = nesnd_gre_order_type
+    remove_variable = nesnd_gre_order_goal
+    remove_variable = nesnd_gre_order_patron
+}
+
+nesnd_gre_reward_order = {
+    set_variable = nesnd_gre_supply_done
+    if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_sulfur_mine }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_sulfur_expansion } remove_modifier = nesnd_gre_sulfur_expansion } }
+        add_modifier = { name = nesnd_gre_sulfur_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_coal_mine }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_coal_expansion } remove_modifier = nesnd_gre_coal_expansion } }
+        add_modifier = { name = nesnd_gre_coal_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_iron_mine }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_iron_expansion } remove_modifier = nesnd_gre_iron_expansion } }
+        add_modifier = { name = nesnd_gre_iron_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_lead_mine }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_lead_expansion } remove_modifier = nesnd_gre_lead_expansion } }
+        add_modifier = { name = nesnd_gre_lead_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_copper_mine }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_copper_expansion } remove_modifier = nesnd_gre_copper_expansion } }
+        add_modifier = { name = nesnd_gre_copper_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_logging_camp }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_wood_expansion } remove_modifier = nesnd_gre_wood_expansion } }
+        add_modifier = { name = nesnd_gre_wood_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_cotton_plantation }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_cotton_expansion } remove_modifier = nesnd_gre_cotton_expansion } }
+        add_modifier = { name = nesnd_gre_cotton_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_dye_plantation }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_dye_expansion } remove_modifier = nesnd_gre_dye_expansion } }
+        add_modifier = { name = nesnd_gre_dye_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_sugar_plantation }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_sugar_expansion } remove_modifier = nesnd_gre_sugar_expansion } }
+        add_modifier = { name = nesnd_gre_sugar_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_tobacco_plantation }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_tobacco_expansion } remove_modifier = nesnd_gre_tobacco_expansion } }
+        add_modifier = { name = nesnd_gre_tobacco_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_coffee_plantation }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_coffee_expansion } remove_modifier = nesnd_gre_coffee_expansion } }
+        add_modifier = { name = nesnd_gre_coffee_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_tea_plantation }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_tea_expansion } remove_modifier = nesnd_gre_tea_expansion } }
+        add_modifier = { name = nesnd_gre_tea_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_tooling_workshop }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_tools_expansion } remove_modifier = nesnd_gre_tools_expansion } }
+        add_modifier = { name = nesnd_gre_tools_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_textile_mill }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_clothes_expansion } remove_modifier = nesnd_gre_clothes_expansion } }
+        add_modifier = { name = nesnd_gre_clothes_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_food_industry }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_groceries_expansion } remove_modifier = nesnd_gre_groceries_expansion } }
+        add_modifier = { name = nesnd_gre_groceries_expansion years = 5 is_decaying = yes }
+    }
+    else_if = {
+        limit = { var:nesnd_gre_order_type ?= bt:building_glassworks }
+        hidden_effect = { if = { limit = { has_modifier = nesnd_gre_glass_expansion } remove_modifier = nesnd_gre_glass_expansion } }
+        add_modifier = { name = nesnd_gre_glass_expansion years = 5 is_decaying = yes }
+    }
+    nesnd_gre_clear_order = yes
+}
+
+nesnd_gre_clear_partner = {
+    var:nesnd_gre_beneficiary ?= { remove_variable = nesnd_gre_investor }
+    var:nesnd_gre_partner_site ?= { state = { if = { limit = { has_modifier = nesnd_gre_invest_construction } remove_modifier = nesnd_gre_invest_construction } } }
+    remove_variable = nesnd_gre_partner_kind
+    remove_variable = nesnd_gre_beneficiary
+    remove_variable = nesnd_gre_partner_site
+    remove_variable = nesnd_gre_partner_level_goal
+    remove_variable = nesnd_gre_partner_level_base
+    remove_variable = nesnd_gre_invest_grant
+    remove_variable = nesnd_gre_offer_pending
+    remove_variable = nesnd_gre_partner_result
+    remove_variable = nesnd_gre_partner_result_pending
+}
+
+# Greece scope; called once each month by the main country tick.
+
+nesnd_gre_external_tick = {
+    nesnd_gre_refresh_external_candidates = yes
+    if = {
+        limit = { has_variable = nesnd_gre_model_patron NOT = { is_direct_subject_of = var:nesnd_gre_model_patron } }
+        if = { limit = { has_modifier = nesnd_gre_model } remove_modifier = nesnd_gre_model }
+        remove_variable = nesnd_gre_model_patron
+    }
+
+
+    if = {
+        limit = {
+            nesnd_gre_country = yes is_subject = yes
+            NOT = { has_journal_entry = nesnd_gre_protection }
+            NOT = { has_variable = nesnd_gre_subject_line_started }
+        }
+        add_journal_entry = { type = nesnd_gre_protection }
+        set_variable = nesnd_gre_subject_line_started
+    }
+    if = {
+        limit = {
+            nesnd_gre_country = yes is_subject = yes market = overlord.market
+            has_journal_entry = nesnd_gre_protection
+            exists = var:nesnd_gre_patron
+            is_direct_subject_of = var:nesnd_gre_patron
+            NOT = { has_journal_entry = nesnd_gre_common_market }
+        }
+        add_journal_entry = { type = nesnd_gre_common_market }
+    }
+    if = {
+        limit = {
+            nesnd_gre_country = yes is_subject = yes
+            has_journal_entry = nesnd_gre_protection
+            exists = var:nesnd_gre_patron
+            is_direct_subject_of = var:nesnd_gre_patron
+            NOT = { has_variable = nesnd_gre_model_done }
+            NOT = { has_journal_entry = nesnd_gre_model_subject }
+        }
+        add_journal_entry = { type = nesnd_gre_model_subject }
+    }
+
+
+
+}
+
+# Country scope. Stable, inspectable monthly proposals; human buttons use these exact objects.
+
+nesnd_gre_refresh_external_candidates = {
+    save_scope_as = nesnd_gre_greece
+    if = {
+        limit = { has_variable = nesnd_gre_investor OR = { NOT = { exists = var:nesnd_gre_investor } var:nesnd_gre_investor ?= { total_population <= 0 } } }
+        remove_variable = nesnd_gre_investor
+    }
+    if = {
+        limit = { NOT = { has_variable = nesnd_gre_investor } }
+        remove_variable = nesnd_gre_invest_site
+        ordered_scope_building = {
+            limit = {
+                is_building_type = building_shipyard
+                can_queue_building_levels = 1
+                state = { is_coastal = yes can_construct_building = building_shipyard }
+            }
+            order_by = this.level
+            position = 0
+            max = 1
+            save_scope_as = nesnd_gre_offer_site
+            scope:nesnd_gre_greece = { set_variable = { name = nesnd_gre_invest_site value = scope:nesnd_gre_offer_site } }
+        }
+        if = {
+            limit = {
+                OR = {
+                    NOT = { exists = var:nesnd_gre_invest_candidate }
+                    var:nesnd_gre_invest_candidate ?= { NOT = { nesnd_gre_investor_candidate = { HOST = scope:nesnd_gre_greece } } }
+                }
+            }
+            remove_variable = nesnd_gre_invest_candidate
+            ordered_country = {
+                limit = { nesnd_gre_investor_candidate = { HOST = scope:nesnd_gre_greece } }
+                order_by = "relations(scope:nesnd_gre_greece)"
+                position = 0
+                max = 1
+                save_scope_as = nesnd_gre_offer_partner
+                scope:nesnd_gre_greece = { set_variable = { name = nesnd_gre_invest_candidate value = scope:nesnd_gre_offer_partner } }
+            }
+        }
+    }
+}
+
+# Settlement, citizenship and provincial government
+# 国家域。一案只调用一组。各组是不同的备选效果。
+
+nesnd_gre_welcome_sinosphere = {
+    add_culture_acceptance_modifier = { culture = cu:ce_chu multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ce_laoqin multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ce_liaodong multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ce_sichuan multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ce_wuu multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ce_xibei multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ce_xinan multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ce_xiyu multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ce_yuannan multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ce_zhonghua multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:hakka multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:han multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:japanese multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:korean multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:manchu multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:miao multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:min multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:nesnd_aixue multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:nesnd_dayuan multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:nesnd_east_kunlun multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:nesnd_jp_ou multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:nesnd_jp_saigoku multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:nesnd_jp_togoku multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:nesnd_nanyang multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = {
+        culture = cu:nesnd_north_dongzhou_white
+        multiplier = 20
+        years = 20
+    }
+    add_culture_acceptance_modifier = {
+        culture = cu:nesnd_north_kunlun
+        multiplier = 20
+        years = 20
+    }
+    add_culture_acceptance_modifier = {
+        culture = cu:nesnd_qe1_conversion_cohort
+        multiplier = 20
+        years = 20
+    }
+    add_culture_acceptance_modifier = {
+        culture = cu:nesnd_south_dongzhou_white
+        multiplier = 20
+        years = 20
+    }
+    add_culture_acceptance_modifier = {
+        culture = cu:nesnd_south_kunlun
+        multiplier = 20
+        years = 20
+    }
+    add_culture_acceptance_modifier = { culture = cu:nesnd_tianzhu multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:nesnd_west_kunlun multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:nesnd_yin multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:nesnd_yinjia multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ryukyuan multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:tibetan multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:vietnamese multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:yi multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:yue multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:zhuang multiplier = 20 years = 20 }
+}
+
+nesnd_gre_welcome_russosphere = {
+    add_culture_acceptance_modifier = { culture = cu:bashkir multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:east_german multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:kalmyk multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:russian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:tatar multiplier = 20 years = 20 }
+}
+
+nesnd_gre_welcome_europe = {
+    add_culture_acceptance_modifier = { culture = cu:abkhazian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:albanian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:alemannic multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:amazonic multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:anglo_canadian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:aragonese multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:argentine multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:armenian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ashkenazi multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:asturleonese multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:australian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:bashkir multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:basque multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:boer multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:bolivian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:bosniak multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:brazilian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:breton multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:british multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:bulgarian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:byelorussian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:cajun multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:caribeno multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:catalan multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:caucasian_turk multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:central_american multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:chechen multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:chilean multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:chuvash multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:circassian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:colombian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:corsican multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:crimean_tatar multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:croat multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:czech multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:dagestani multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:danish multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:dixie multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:dutch multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:east_german multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ecuadorian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:estonian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:finnish multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:flemish multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:franco_canadian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:francoprovencal multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:french multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:galician multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:georgian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:greek multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:hungarian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:iberian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:icelandic multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:irish multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:karelian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:latvian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:lithuanian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:maltese multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:mari multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:mexican multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:mordvin multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = {
+        culture = cu:nesnd_north_dongzhou_white
+        multiplier = 20
+        years = 20
+    }
+    add_culture_acceptance_modifier = {
+        culture = cu:nesnd_south_dongzhou_white
+        multiplier = 20
+        years = 20
+    }
+    add_culture_acceptance_modifier = { culture = cu:nordestino multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:north_andean multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:north_caucasian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:north_german multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:north_italian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:norwegian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:occitan multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ossetian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:paraguayan multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:paulista multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:peruvian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:platinean multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:polish multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:portuguese multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:romanian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:russian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:sami multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:scottish multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:scottish_gaelic multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:serb multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:slovak multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:slovene multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:sorb multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:south_andean multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:south_german multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:south_italian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:spanish multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:sulista multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:swedish multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:szekely multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:tatar multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:udmurt multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:ukrainian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:uruguayan multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:venezuelan multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:wallonian multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:welsh multiplier = 20 years = 20 }
+    add_culture_acceptance_modifier = { culture = cu:yankee multiplier = 20 years = 20 }
+}
+
+nesnd_gre_bind_settlers = {
+    var:nesnd_gre_settler ?= { save_scope_as = gre_settler }
+    var:nesnd_gre_landing ?= { save_scope_as = gre_landing }
+}
+
+nesnd_gre_settler_selected = {
+    set_variable = { name = nesnd_gre_settler value = scope:gre_settler }
+    set_variable = { name = nesnd_gre_landing value = scope:gre_landing }
+    set_variable = { name = nesnd_gre_settlement_used value = yes }
+    remove_variable = nesnd_gre_settler_page
+    remove_variable = nesnd_gre_settler_pending
+    scope:gre_landing = {
+        if = {
+            limit = {
+                NOT = { has_cultural_community = scope:gre_settler }
+            }
+            add_cultural_community = scope:gre_settler
+        }
+    }
+}
+
+nesnd_gre_clear_motion = {
+    remove_variable = nesnd_gre_motion_pending
+    remove_variable = nesnd_gre_motion_patron
+    remove_variable = nesnd_gre_motion_nominee
+}
+
+nesnd_gre_rumelia_bind = { save_scope_value_as = { name = gre_case value = 1 } }
+
+nesnd_gre_rumelia_resolve = {
+    if = {
+        limit = { NOT = { has_variable = nesnd_gre_rumelia_resolved } }
+        set_variable = { name = nesnd_gre_rumelia_resolved value = yes }
+        add_modifier = { name = nesnd_gre_rumelia_settlement years = 20 is_decaying = yes }
+        every_scope_state = {
+            limit = { nesnd_gre_rumelia_state = yes is_incorporated = yes }
+            add_modifier = { name = nesnd_gre_national_investment_state years = 10 is_decaying = yes }
+        }
+    }
+    remove_variable = nesnd_gre_rumelia_active
+    remove_variable = nesnd_gre_rumelia_initial_regions
+}
+
+nesnd_gre_rumelia_close = {
+    remove_variable = nesnd_gre_rumelia_active
+    set_variable = { name = nesnd_gre_rumelia_closed value = yes }
+}
+
+nesnd_gre_anatolia_bind = { save_scope_value_as = { name = gre_case value = 2 } }
+
+nesnd_gre_anatolia_resolve = {
+    if = {
+        limit = { NOT = { has_variable = nesnd_gre_anatolia_resolved } }
+        set_variable = { name = nesnd_gre_anatolia_resolved value = yes }
+        add_modifier = { name = nesnd_gre_anatolia_settlement years = 20 is_decaying = yes }
+        every_scope_state = {
+            limit = { nesnd_gre_anatolia_state = yes is_incorporated = yes }
+            add_modifier = { name = nesnd_gre_national_investment_state years = 10 is_decaying = yes }
+        }
+    }
+    remove_variable = nesnd_gre_anatolia_active
+    remove_variable = nesnd_gre_anatolia_initial_regions
+}
+
+nesnd_gre_anatolia_close = {
+    remove_variable = nesnd_gre_anatolia_active
+    set_variable = { name = nesnd_gre_anatolia_closed value = yes }
+}
+
+nesnd_gre_society_secession_start = {
+    if = { limit = { has_journal_entry = nesnd_gre_rumelia scope:target ?= { any_scope_state = { nesnd_gre_rumelia_state = yes } } }
+        set_variable = { name = nesnd_gre_rumelia_secession value = scope:target }
+    }
+    if = { limit = { has_journal_entry = nesnd_gre_anatolia scope:target ?= { any_scope_state = { nesnd_gre_anatolia_state = yes } } }
+        set_variable = { name = nesnd_gre_anatolia_secession value = scope:target }
+    }
+}
+
+nesnd_gre_society_secession_end = {
+    if = { limit = { var:nesnd_gre_rumelia_secession ?= scope:target }
+        remove_variable = nesnd_gre_rumelia_secession
+        if = { limit = { scope:target ?= { any_scope_state = { nesnd_gre_rumelia_state = yes } } }
+            set_variable = { name = nesnd_gre_rumelia_lost_secession value = scope:target }
+        }
+    }
+    if = { limit = { var:nesnd_gre_anatolia_secession ?= scope:target }
+        remove_variable = nesnd_gre_anatolia_secession
+        if = { limit = { scope:target ?= { any_scope_state = { nesnd_gre_anatolia_state = yes } } }
+            set_variable = { name = nesnd_gre_anatolia_lost_secession value = scope:target }
+        }
+    }
+}
+
+nesnd_gre_start_mandate = {
+    if = {
+        limit = { exists = scope:gre_imperial_session }
+        set_variable = nesnd_gre_imperial_civil_rights_seen
+        add_modifier = { name = nesnd_gre_provincial_expense years = 5 is_decaying = yes }
+        add_radicals = { culture = cu:greek interest_group = ig:ig_petty_bourgeoisie value = 0.1 }
+        ig:ig_devout = {
+            add_modifier = { name = nesnd_gre_church_opposition years = 5 is_decaying = yes }
+        }
+    }
+    set_variable = { name = nesnd_gre_law_active value = yes }
+    set_variable = { name = nesnd_gre_law_target value = scope:gre_bill }
+    remove_variable = nesnd_gre_law_pending
+    random_interest_group = {
+        limit = {
+            law_stance = { law = scope:gre_bill.type value > neutral }
+        }
+        save_scope_as = gre_law_supporter
+    }
+    if = {
+        limit = { exists = scope:gre_law_supporter }
+        set_variable = { name = nesnd_gre_law_supporter value = scope:gre_law_supporter }
+    }
+    add_journal_entry = { type = nesnd_gre_law_mandate target = scope:gre_bill }
+}
+
+nesnd_gre_clear_mandate = {
+    remove_variable = nesnd_gre_law_active
+    remove_variable = nesnd_gre_law_target
+    remove_variable = nesnd_gre_law_direction
+    remove_variable = nesnd_gre_law_supporter
+    remove_variable = nesnd_gre_law_abandoned
+}
+
+nesnd_gre_reward_mandate = {
+    if = {
+        limit = {
+            var:nesnd_gre_law_direction = 1
+            NOT = { has_variable = nesnd_gre_law_rewarded_1 }
+        }
+        set_variable = { name = nesnd_gre_law_rewarded_1 value = yes }
+        add_modifier = { name = nesnd_gre_law_migration years = 10 is_decaying = yes }
+    }
+    if = {
+        limit = {
+            var:nesnd_gre_law_direction = 2
+            NOT = { has_variable = nesnd_gre_law_rewarded_2 }
+        }
+        set_variable = { name = nesnd_gre_law_rewarded_2 value = yes }
+        add_modifier = { name = nesnd_gre_law_registration years = 10 is_decaying = yes }
+    }
+    if = {
+        limit = {
+            var:nesnd_gre_law_direction = 3
+            NOT = { has_variable = nesnd_gre_law_rewarded_3 }
+        }
+        set_variable = { name = nesnd_gre_law_rewarded_3 value = yes }
+        var:nesnd_gre_law_supporter ?= {
+            add_modifier = { name = nesnd_gre_law_support years = 5 is_decaying = yes }
+        }
+    }
+    if = {
+        limit = {
+            var:nesnd_gre_law_direction = 4
+            NOT = { has_variable = nesnd_gre_law_rewarded_4 }
+        }
+        set_variable = { name = nesnd_gre_law_rewarded_4 value = yes }
+        every_scope_state = {
+            limit = { is_incorporated = yes }
+            add_modifier = { name = nesnd_gre_law_schooling years = 5 is_decaying = yes }
+        }
+    }
+    nesnd_gre_clear_mandate = yes
+}
+
+nesnd_gre_fail_mandate_abandoned = {
+    if = {
+        limit = { var:nesnd_gre_law_direction = 1 }
+        set_variable = { name = nesnd_gre_law_cooldown_1 value = yes months = 12 }
+    }
+    if = {
+        limit = { var:nesnd_gre_law_direction = 2 }
+        set_variable = { name = nesnd_gre_law_cooldown_2 value = yes months = 12 }
+    }
+    if = {
+        limit = { var:nesnd_gre_law_direction = 3 }
+        set_variable = { name = nesnd_gre_law_cooldown_3 value = yes months = 12 }
+    }
+    if = {
+        limit = { var:nesnd_gre_law_direction = 4 }
+        set_variable = { name = nesnd_gre_law_cooldown_4 value = yes months = 12 }
+    }
+    var:nesnd_gre_law_supporter ?= {
+        add_modifier = { name = nesnd_gre_law_failure years = 5 is_decaying = yes multiplier = 1.5 }
+    }
+    nesnd_gre_clear_mandate = yes
+}
+
+nesnd_gre_fail_mandate_timeout = {
+    if = {
+        limit = { var:nesnd_gre_law_direction = 1 }
+        set_variable = { name = nesnd_gre_law_cooldown_1 value = yes months = 12 }
+    }
+    if = {
+        limit = { var:nesnd_gre_law_direction = 2 }
+        set_variable = { name = nesnd_gre_law_cooldown_2 value = yes months = 12 }
+    }
+    if = {
+        limit = { var:nesnd_gre_law_direction = 3 }
+        set_variable = { name = nesnd_gre_law_cooldown_3 value = yes months = 12 }
+    }
+    if = {
+        limit = { var:nesnd_gre_law_direction = 4 }
+        set_variable = { name = nesnd_gre_law_cooldown_4 value = yes months = 12 }
+    }
+    if = {
+        limit = { is_enacting_law = var:nesnd_gre_law_target.type }
+        var:nesnd_gre_law_supporter ?= {
+            if = {
+                limit = { is_powerful = yes }
+                add_modifier = {
+                    name = nesnd_gre_law_failure
+                    years = 5
+                    is_decaying = yes
+                    multiplier = { add = 1.5 divide = { add = 1 add = ROOT.enactment_phase } }
+                }
+            }
+            else = {
+                add_modifier = {
+                    name = nesnd_gre_law_failure
+                    years = 5
+                    is_decaying = yes
+                    multiplier = { add = 1 divide = { add = 1 add = ROOT.enactment_phase } }
+                }
+            }
+        }
+    }
+    else = {
+        var:nesnd_gre_law_supporter ?= {
+            if = {
+                limit = { is_powerful = yes }
+                add_modifier = { name = nesnd_gre_law_failure years = 5 is_decaying = yes multiplier = 1.5 }
+            }
+            else = {
+                add_modifier = { name = nesnd_gre_law_failure years = 5 is_decaying = yes }
+            }
+        }
+    }
+    nesnd_gre_clear_mandate = yes
+}
+
+nesnd_gre_society_tick = {
+    if = {
+        limit = {
+            has_variable = nesnd_gre_anatolia_closed
+            nesnd_gre_anatolia_regions >= var:nesnd_gre_anatolia_initial_regions
+            NOT = { var:nesnd_gre_anatolia_lost_secession ?= { any_scope_state = { nesnd_gre_anatolia_state = yes } } }
+        }
+        remove_variable = nesnd_gre_anatolia_closed
+        remove_variable = nesnd_gre_anatolia_lost_secession
+        remove_variable = nesnd_gre_anatolia_initial_regions
+    }
+    if = {
+        limit = {
+            has_variable = nesnd_gre_rumelia_closed
+            nesnd_gre_rumelia_regions >= var:nesnd_gre_rumelia_initial_regions
+            NOT = { var:nesnd_gre_rumelia_lost_secession ?= { any_scope_state = { nesnd_gre_rumelia_state = yes } } }
+        }
+        remove_variable = nesnd_gre_rumelia_closed
+        remove_variable = nesnd_gre_rumelia_lost_secession
+        remove_variable = nesnd_gre_rumelia_initial_regions
+    }
+    if = {
+        limit = {
+            has_variable = nesnd_gre_motion_patron
+            OR = {
+                NOT = { has_variable = nesnd_gre_motion_pending }
+                is_subject = no
+                NOT = { overlord ?= var:nesnd_gre_motion_patron }
+            }
+        }
+        nesnd_gre_clear_motion = yes
+    }
+    if = {
+        limit = {
+            exists = var:nesnd_gre_settler
+            NOT = { var:nesnd_gre_settler = cu:greek }
+            NOT = { has_variable = nesnd_gre_recognition_refused }
+            NOT = { has_variable = nesnd_gre_recognised }
+            var:nesnd_gre_settler = { is_primary_culture_of = root }
+        }
+        set_variable = { name = nesnd_gre_recognised value = yes }
+    }
+    if = {
+        limit = {
+            has_variable = nesnd_gre_recognised
+            NOT = { has_variable = nesnd_gre_homeland_used }
+            NOT = { has_variable = nesnd_gre_homeland_pending }
+            nesnd_gre_homeland_qualification = yes
+        }
+        nesnd_gre_bind_settlers = yes
+        trigger_event = { id = nesnd_gre.503 }
+    }
+    if = { limit = { nesnd_gre_rumelia_regions >= 8 NOT = { has_journal_entry = nesnd_gre_rumelia } NOT = { has_variable = nesnd_gre_rumelia_pending } NOT = { has_variable = nesnd_gre_rumelia_resolved } NOT = { has_variable = nesnd_gre_rumelia_closed } }
+        set_variable = { name = nesnd_gre_rumelia_pending value = yes months = 4 }
+        trigger_event = { id = nesnd_gre.704 }
+    }
+    if = { limit = { has_journal_entry = nesnd_gre_rumelia NOT = { has_variable = nesnd_gre_rumelia_bloodshed } }
+        random_scope_state = {
+            limit = { nesnd_gre_rumelia_state = yes turmoil >= 0.25 has_decree = decree_violent_suppression any_scope_culture = { NOT = { is_primary_culture_of = root } } }
+            save_scope_as = gre_local_state
+            random_scope_culture = { limit = { NOT = { is_primary_culture_of = root } } save_scope_as = gre_local_culture }
+            root = {
+                save_scope_value_as = { name = gre_case value = 1 }
+                trigger_event = { id = nesnd_gre.702 }
+            }
+        }
+    }
+    if = { limit = { nesnd_gre_anatolia_regions >= 3 NOT = { has_journal_entry = nesnd_gre_anatolia } NOT = { has_variable = nesnd_gre_anatolia_pending } NOT = { has_variable = nesnd_gre_anatolia_resolved } NOT = { has_variable = nesnd_gre_anatolia_closed } }
+        set_variable = { name = nesnd_gre_anatolia_pending value = yes months = 4 }
+        trigger_event = { id = nesnd_gre.705 }
+    }
+    if = { limit = { has_journal_entry = nesnd_gre_anatolia NOT = { has_variable = nesnd_gre_anatolia_bloodshed } }
+        random_scope_state = {
+            limit = { nesnd_gre_anatolia_state = yes turmoil >= 0.25 has_decree = decree_violent_suppression any_scope_culture = { NOT = { is_primary_culture_of = root } } }
+            save_scope_as = gre_local_state
+            random_scope_culture = { limit = { NOT = { is_primary_culture_of = root } } save_scope_as = gre_local_culture }
+            root = {
+                save_scope_value_as = { name = gre_case value = 2 }
+                trigger_event = { id = nesnd_gre.702 }
+            }
+        }
+    }
+    if = {
+        limit = {
+            c:BYZ ?= this
+            NOR = {
+                has_variable = nesnd_gre_imperial_civil_rights_seen
+                has_variable = nesnd_gre_law_pending
+                has_journal_entry = nesnd_gre_law_mandate
+            }
+            nesnd_gre_rights_candidate = yes
+        }
+        trigger_event = { id = nesnd_gre.703 }
+    }
+}
+
+nesnd_gre_submit_claim = {
+    save_scope_as = nesnd_gre_greece
+    s:$REGION$ = { save_scope_as = nesnd_gre_claim_region }
+    set_variable = { name = nesnd_gre_claim_cooldown months = 12 }
+    overlord = { trigger_event = { id = nesnd_gre.303 } }
+}
+
+# Executed only in the selected branch. No eligible area means no debit.
+nesnd_gre_fund_plan = {
+    je:nesnd_gre_overseas = { add_progress = { name = nesnd_gre_capital_bar value = -25 } }
+    add_journal_entry = { type = nesnd_gre_plan_$AREA$ }
+}
+
+nesnd_gre_refresh_market_room = {
+    set_variable = { name = nesnd_gre_sulfur_available value = nesnd_gre_sulfur_room }
+    set_variable = { name = nesnd_gre_coal_available value = nesnd_gre_coal_room }
+    set_variable = { name = nesnd_gre_iron_available value = nesnd_gre_iron_room }
+    set_variable = { name = nesnd_gre_lead_available value = nesnd_gre_lead_room }
+    set_variable = { name = nesnd_gre_copper_available value = nesnd_gre_copper_room }
+    set_variable = { name = nesnd_gre_wood_available value = nesnd_gre_wood_room }
+    set_variable = { name = nesnd_gre_cotton_available value = nesnd_gre_cotton_room }
+    set_variable = { name = nesnd_gre_dye_available value = nesnd_gre_dye_room }
+    set_variable = { name = nesnd_gre_sugar_available value = nesnd_gre_sugar_room }
+    set_variable = { name = nesnd_gre_tobacco_available value = nesnd_gre_tobacco_room }
+    set_variable = { name = nesnd_gre_coffee_available value = nesnd_gre_coffee_room }
+    set_variable = { name = nesnd_gre_tea_available value = nesnd_gre_tea_room }
+}
+
+nesnd_gre_clear_market_room = {
+    remove_variable = nesnd_gre_sulfur_available
+    remove_variable = nesnd_gre_coal_available
+    remove_variable = nesnd_gre_iron_available
+    remove_variable = nesnd_gre_lead_available
+    remove_variable = nesnd_gre_copper_available
+    remove_variable = nesnd_gre_wood_available
+    remove_variable = nesnd_gre_cotton_available
+    remove_variable = nesnd_gre_dye_available
+    remove_variable = nesnd_gre_sugar_available
+    remove_variable = nesnd_gre_tobacco_available
+    remove_variable = nesnd_gre_coffee_available
+    remove_variable = nesnd_gre_tea_available
+}
+
+nesnd_gre_fail_order = {
+    if = {
+        limit = { nesnd_gre_order_valid = yes }
+        add_modifier = { name = nesnd_gre_investment_failure years = 3 }
+    }
+    nesnd_gre_clear_order = yes
+}
