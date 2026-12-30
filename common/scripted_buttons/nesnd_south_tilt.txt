@@ -58,6 +58,8 @@ nesnd_south_side_wu_button = {
             je:nesnd_south_succession_board ?= { add_progress = { name = nesnd_board_compact_bar value = -20 } }
             remove_variable = nesnd_ming_player_intent
             set_variable = { name = nesnd_side_cooldown months = 12 }
+            # 朝廷改忠南府：诸藩的「缓和局势」一并撤回（作者 2026-12-31）。
+            every_in_global_list = { variable = nesnd_tilt_countries nesnd_south_calm_cancel = yes }
         }
     }
 }
@@ -82,5 +84,40 @@ nesnd_south_appease_button = {
             }
             set_variable = { name = nesnd_appease_cooldown months = 6 }
         }
+    }
+}
+
+# 「缓和局势」（作者 2026-12-31）：藩国帮忠于朱明的朝廷拖住易代。按下给 c:USM 的 ce_usm_delaying_factor 加 1，朝廷的易代压力条
+# 据此每月 −0.25（见 nesnd_board_pressure_bar 的 nesnd_south_pressure_src_calm 项），本国挂「利益输送」；再按一次取消。
+# 朝廷不忠于朱明、或本藩忠心偏向南府达 12 时不能按，已生效的由每月 nesnd_south_calm_check 撤回。
+# 电脑只按不撤，负债超过信用限额 5% 不按，超过 10% 才撤（作者 2026-12-31）。
+nesnd_south_calm_button = {
+    name = nesnd_south_calm_button desc = nesnd_south_calm_button_desc
+    visible = { NOT = { has_global_variable = nesnd_south_locked } NOT = { has_variable = nesnd_south_calm_active } }
+    possible = {
+        custom_tooltip = { text = nesnd_south_calm_usm_ming_tt c:USM ?= { nesnd_board_stance_value = 1 } }
+        custom_tooltip = { text = nesnd_south_calm_not_wu_tt NOT = { nesnd_tilt_zone_wu = yes } }
+    }
+    ai_chance = { value = 0 if = { limit = { nesnd_south_calm_ai_wants = yes } value = 100 } }
+    effect = {
+        custom_tooltip = nesnd_south_calm_tt
+        add_modifier = { name = nesnd_south_calm_graft }
+        hidden_effect = {
+            set_variable = nesnd_south_calm_active
+            c:USM ?= {
+                if = { limit = { NOT = { has_variable = ce_usm_delaying_factor } } set_variable = { name = ce_usm_delaying_factor value = 0 } }
+                change_variable = { name = ce_usm_delaying_factor add = 1 }
+            }
+        }
+    }
+}
+nesnd_south_calm_cancel_button = {
+    name = nesnd_south_calm_cancel_button desc = nesnd_south_calm_cancel_button_desc
+    visible = { has_variable = nesnd_south_calm_active }
+    ai_chance = { value = 0 if = { limit = { nesnd_south_calm_ai_quits = yes } value = 100 } }
+    effect = {
+        custom_tooltip = nesnd_south_calm_cancel_tt
+        if = { limit = { has_modifier = nesnd_south_calm_graft } remove_modifier = nesnd_south_calm_graft }
+        hidden_effect = { nesnd_south_calm_cancel = yes }
     }
 }
