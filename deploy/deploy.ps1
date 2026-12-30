@@ -120,13 +120,18 @@ function Read-Records {
     $items = @(); foreach ($x in $parsed) { $items += $x }
     return [pscustomobject]@{ Exists = $true; Text = $text; Items = $items }
 }
+function Get-RecordField($Record, [string]$Name) {
+    if ($null -eq $Record) { return $null }
+    $field = $Record.PSObject.Properties[$Name]
+    if ($null -ne $field) { return $field.Value }
+}
 function Get-VersionState {
     $src = Read-Text (Join-Path $SOURCE $VERSION_FILE)
     $tgt = Read-Text (Join-Path $TARGET $VERSION_FILE)
     $rec = Read-Records
-    $last = $null; if ($rec.Items.Count -gt 0) { $last = [string]$rec.Items[-1].version }
+    $last = $null; if ($rec.Items.Count -gt 0) { $last = [string](Get-RecordField $rec.Items[-1] 'version') }
     if ($null -eq $src -and $null -eq $tgt -and $rec.Items.Count -eq 0) { $state = 'first' }
-    elseif ($src -and $tgt -and $last -and $src -ceq $tgt -and $tgt -ceq $last) { $state = 'ok' }
+    elseif ($src -cmatch '^[a-f0-9]{32}$' -and $tgt -and $last -and $src -ceq $tgt -and $tgt -ceq $last) { $state = 'ok' }
     else { $state = 'mismatch' }
     return [pscustomobject]@{ State = $state; Source = $src; Target = $tgt; Last = $last; Records = $rec }
 }
@@ -139,9 +144,9 @@ function Show-Versions($V, [int]$Count = 5) {
     if ($items.Count -gt 0) {
         Say "  最近 $([Math]::Min($Count, $items.Count)) 条记录（共 $($items.Count) 条，最新在下）："
         foreach ($r in ($items | Select-Object -Last $Count)) {
-            $uc = $r.PSObject.Properties['uncommitted_files']   # 2026-11-20 起才有这一项
-            $ucText = $(if ($uc -and [int]$uc.Value -gt 0) { "  部署时未提交 $($uc.Value) 个" } elseif ($uc -and [int]$uc.Value -lt 0) { '  部署时未能读取 Git 状态' } else { '' })
-            Say ("    {0}  {1}  HEAD {2}  {3} 个文件{4}" -f $r.deployed_at, $r.version, $r.source_git_head, $r.file_count, $ucText)
+            $uc = Get-RecordField $r 'uncommitted_files'   # 2026-11-20 起才有这一项
+            $ucText = $(if ($uc -and [int]$uc -gt 0) { "  部署时未提交 $($uc) 个" } elseif ($uc -and [int]$uc -lt 0) { '  部署时未能读取 Git 状态' } else { '' })
+            Say ("    {0}  {1}  HEAD {2}  {3} 个文件{4}" -f (Get-RecordField $r 'deployed_at'), (Get-RecordField $r 'version'), (Get-RecordField $r 'source_git_head'), (Get-RecordField $r 'file_count'), $ucText)
         }
     }
 }
@@ -151,12 +156,12 @@ function Show-MismatchWarning($V) {
     Say '上次部署之后，MOD 文件夹可能被直接修改过，或者上次部署没有完成。' Red
     Say '继续部署会删掉 MOD 文件夹里的这些改动。本次没有删除任何东西。' Red
     Show-Versions $V 5
-    Say '请先查看 MOD 文件夹与 update_record.json，决定如何处理；确认 MOD 文件夹里没有需要保留的改动后，才可运行 deploy.bat force。' Yellow
+    Say '代理按源目录 AGENTS.md 的会话部署许可判断能否执行 deploy.bat force。此提示不授予许可。' Yellow
 }
 function Write-VersionCheck($V) {
     switch ($V.State) {
         'ok' { Say "版本号一致：$($V.Target)" Green }
-        'first' { Say '首次部署：两边都还没有版本号，update_record.json 尚无记录（例外，允许部署）。' Yellow }
+        'first' { Say '首次部署：两边都还没有版本号，update_record.json 尚无记录（代理按 AGENTS.md 的会话部署许可处理）。' Yellow }
         default { Say '版本号不一致。' Red }
     }
 }
@@ -239,12 +244,12 @@ function Show-Uncommitted([bool]$AfterDeploy) {
     foreach ($x in ($u | Select-Object -First 20)) { Say ("    {0}  {1}" -f $(if ($x.Deployed) { '已部署' } else { '未部署' }), $x.Rel) Yellow }
     if ($u.Count -gt 20) { Say "    ……另有 $($u.Count - 20) 个，运行 git status 查看全部。" Yellow }
     if ($AfterDeploy) { Say '任务做完后提交：本任务的改动，以及已部署的别处改动（按来源分开提交，写明来源）；交付时写明提交号，或写明还有哪些文件没有提交、为什么。' Yellow }
-    else { Say '这些都是项目改动，不回退。已部署的，交付时一并提交（写明来源）；会话日志仍标「进行中」且未部署的留给那个会话；来路不明的先告诉作者。' Yellow }
+    else { Say '这些都是项目改动，不回退。已部署的，交付时一并提交（写明来源）；核实仍在修改且未部署的留给原会话；来路不明的先告诉作者。' Yellow }
 }
 
 # ---------- 本地化位置 ----------
 # 作者 2026-11-22：MOD 的本地化 yml 只放 localization/<语言>/replace/。这里列出放在 replace 之外的 yml。
-# 只醒目提醒、不改退出码：check 的非零退出码专指版本号不一致或尚未部署，代理见到就停止一切工作，不能混用。
+# 只醒目提醒、不改退出码：check 的非零退出码专指版本号不一致或尚未部署，代理按 AGENTS.md 判断是否获准强制部署，不能混用。
 function Show-LocOutsideReplace([string]$Root = $SOURCE) {
     $base = Join-Path $Root 'localization'
     if (-not (Test-Path -LiteralPath $base -PathType Container)) { return }
@@ -389,7 +394,7 @@ function Invoke-Deploy([bool]$Force) {
 
     $script:Step = 'e'
     $script:TargetState = '正在清空（部分文件可能已删除）'
-    $script:RerunHint = '版本号已无法对上，常规部署会在第 d 步停止。确认 MOD 文件夹里没有需要保留的改动后，运行 deploy.bat force。'
+    $script:RerunHint = '版本号已无法对上，常规部署会在第 d 步停止。代理按 AGENTS.md 的会话部署许可处理，未获准不部署。'
     $prefix = $TARGET.TrimEnd('\') + '\'
     # 先删版本号文件：之后任何中断都会在下次第 d 步表现为版本号不一致
     $tv = Join-Path $TARGET $VERSION_FILE
@@ -450,7 +455,7 @@ function Invoke-Deploy([bool]$Force) {
     do {
         $bytes = New-Object byte[] 16; $rng.GetBytes($bytes)
         $ver = ([BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant()
-    } while ($v.Records.Items | Where-Object { [string]$_.version -eq $ver })
+    } while ($v.Records.Items | Where-Object { [string](Get-RecordField $_ 'version') -eq $ver })
     [IO.File]::WriteAllText((Join-Path $TARGET $VERSION_FILE), "$ver`n", $UTF8)
     $script:TargetState = '运行文件已就绪；MOD 文件夹版本号已写入，源目录版本号与记录尚未写入'
     [IO.File]::WriteAllText((Join-Path $SOURCE $VERSION_FILE), "$ver`n", $UTF8)

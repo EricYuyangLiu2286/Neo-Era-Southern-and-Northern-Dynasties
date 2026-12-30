@@ -1,12 +1,12 @@
 # 工程技能适配
 
-在 NESND 使用 Matt Pocock 的诊断、规格、任务拆分、实现、审查或研究技能前读取本页。当前用户要求决定范围和授权。NESND 技能提供游戏领域约束，Matt 技能提供工程方法。
+在 NESND 使用 Matt Pocock 的诊断、规格、任务拆分、实现、审查或研究技能前读取本页。当前用户要求决定范围和授权。项目入口提供游戏领域约束，Matt 技能提供工程方法。
 
 ## 职责与资料入口
 
 | 工作 | 入口与适配 |
 | --- | --- |
-| 当前游戏语法、scope、地图/历史/人物/制度、原设计保护 | [NESND 技能](<C:/Users/Eric Liu/.codex/skills/nesnd-victoria3/SKILL.md>)。先核本机源码与版本 |
+| 当前游戏语法、scope、地图/历史/人物/制度、原设计保护 | [NESND 资料索引](<C:/Users/Eric Liu/.codex/skills/nesnd-victoria3/README.md>)。先核本机源码与版本 |
 | 诊断与回归 | `diagnosing-bugs`。采用下述双层反馈，不把 Python 模型当游戏执行 |
 | 规格、任务、领域术语 | 使用当前已安装的 `domain-modeling`，规格与拆分按本地任务约定实施。依 [任务约定](issue-tracker.md) 引用已有 WORK 计划 |
 | 审查 | `code-review` 的 Standards 与 Spec 两轴。每项都绑定实际差异和依据 |
