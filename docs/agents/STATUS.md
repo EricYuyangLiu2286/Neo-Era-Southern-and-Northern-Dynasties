@@ -2,7 +2,7 @@
 
 这是项目唯一的“当前”入口。只写现在的情况；历史放 `docs/agents/history/`。维护规则见文末。
 
-更新于 2026-12-19。当前跟进远南六批联调与实测、小国「国内争议」日志重做与科技/资源开发 AI 演进、中华帝国地权革命重做与双支线实施、法国后继内容和登莱原生路线。此前收口的任务中，已交付的标 completed，未实施的任务 08 原始欠账、南朝立场 01–07 标 rejected。
+更新于 2026-12-31。欧洲日志线二稿与希腊第五版 2026-12-30 全部收批，已提交并部署（欧洲 2d822ae1、希腊 72150dd0 + c6e1ddb8、作者手改 3f3bfddf；部署 1ca20e48），实机由作者验看，后续修正归「欧洲分国设计可行性复审」会话。此前：当前跟进远南六批联调与实测、小国「国内争议」日志重做与科技/资源开发 AI 演进、中华帝国地权革命重做与双支线实施、法国后继内容和登莱原生路线。此前收口的任务中，已交付的标 completed，未实施的任务 08 原始欠账、南朝立场 01–07 标 rejected。
 
 ## 基线
 
@@ -26,9 +26,11 @@
 
 ## 未完成
 
-2026-12-29 [希腊第五版 NOTE](<D:/Users/Eric Liu/Documents/Paradox Interactive/Victoria 3/nesnd-workbench/reports/2026-12-29-greece-journal-plan/NOTE.md>)。续作先比对该页实施表与正式源。军事求援已撤回，克里特易主由和解案失效恢复宣称。暂缓部署和提交。
+2026-12-30 [希腊第五版 NOTE](<D:/Users/Eric Liu/Documents/Paradox Interactive/Victoria 3/nesnd-workbench/reports/2026-12-29-greece-journal-plan/NOTE.md>)「审核批次记录」。九批审核收批，已提交 72150dd0、c6e1ddb8 并随 e6c6c51c／1ca20e48 部署。军事求援已撤回，克里特易主由和解案失效恢复宣称。剩实机待确认五项（NOTE 记录节），由作者进游戏看。
 
-2026-12-29 [宣传和行政法院试作](../../.scratch/laws-institutions/issues/01-institutions.md) 已写入正式源，未部署。两组法律、两项机构、科技与双语已通过游戏外核对，开局负担和变体立法待实测。
+2026-12-30 [欧洲日志线二稿](<D:/Users/Eric Liu/Documents/Paradox Interactive/Victoria 3/nesnd-workbench/reports/2026-12-29-europe-journal-plan-v2/施工提示词/00-批次表.md>)。普鲁士内政与德国、关税同盟与军事扩张、意大利与法国保护体系、法国与巴达维亚、美洲五线与门槛批、信贷景气、中英文字、34 枚图标全部完成，已提交 2d822ae1 并部署。只剩作者实机。
+
+2026-12-29 [宣传和行政法院试作](../../.scratch/laws-institutions/issues/01-institutions.md) 已提交 3f8fe969，随 2026-12-30 部署 e6c6c51c 进入 MOD 文件夹。两组法律、两项机构、科技与双语已通过游戏外核对，开局负担和变体立法待实测。
 
 2026-12-18 轻工业新增食品深加工厂和家电厂，分别由真空装罐和电话解锁。telephones 显示电子元件，radios 显示电话机，通讯和休闲仍按原键。财富 20 起采用农业试案，已知服务需求下降。两种新品按科技启用 AI 高供应倾向，市场无供应、无同厂且具备消费与关键投入时首厂加 2500，同国在建不加分。工艺 AI 沿用原版。STATIC_PASS，待实机核对断电、切回手工时的传送带、名贵商品显示与供需。见工作台 reports/2026-12-18-auto-profit/实施候选-现代消费品与家电/验收报告.md。
 
