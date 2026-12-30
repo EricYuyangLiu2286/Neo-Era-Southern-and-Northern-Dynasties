@@ -1,21 +1,429 @@
-﻿on_monthly_pulse_country = { on_actions = { nesnd_prussian_monthly } }
-nesnd_prussian_monthly = { trigger = { OR = { has_modifier = nesnd_prussian_joint_staff nesnd_prussian_identity = yes } } effect = { nesnd_prussia_maintenance = yes } }
-# Was on_weekly_pulse_country, which the engine never fires (2026-11-17).
-on_monthly_pulse_country = { on_actions = { nesnd_europe_america_weekly } }
-# Historical name: this hook runs MONTHLY, not weekly.
-nesnd_europe_america_weekly = {
-    trigger = { OR = { c:AUS ?= this was_formed_from = AUS c:USA ?= this was_formed_from = USA } }
-    effect = {
-        if = { limit = { OR = { c:AUS ?= this was_formed_from = AUS } } nesnd_austria_maintenance = yes }
-        if = { limit = { OR = { c:USA ?= this was_formed_from = USA } } nesnd_usa_maintenance = yes }
+﻿# Was on_weekly_pulse_country, which the engine never fires (2026-11-17).
+on_monthly_pulse_country = {
+    on_actions = {
+        nesnd_europe_america_weekly
     }
 }
-on_diplomatic_play_started = { on_actions = { nesnd_europe_new_play } }
-nesnd_europe_new_play = { effect = { nesnd_europe_play_started = yes } }
-on_wargoal_enforced = { on_actions = { nesnd_europe_goal_result } }
-nesnd_europe_goal_result = { effect = { nesnd_europe_wargoal = yes } }
-on_war_end = { on_actions = { nesnd_europe_end_play } }
-nesnd_europe_end_play = { effect = { nesnd_europe_play_ended = yes } }
+# Historical name: this hook runs MONTHLY, not weekly.
+nesnd_europe_america_weekly = {
+    trigger = {
+        OR = {
+            c:FRM ?= this
+            was_formed_from = FRM
+            c:USA ?= this
+            was_formed_from = USA
+        }
+    }
+    effect = {
+        if = {
+            limit = {
+                OR = {
+                    c:FRM ?= this
+                    was_formed_from = FRM
+                }
+            }
+            if = {
+                limit = {
+                    has_variable = nesnd_frm_nationalist_parliament
+                    NOT = { has_variable = nesnd_frm_bismarck_event_cooldown }
+                    NOT = {
+                        has_variable = nesnd_frm_bismarck_exiled
+                    }
+                    any_scope_character = {
+                        has_template = PRU_otto_von_bismarck
+                        is_interest_group_leader = yes
+                        interest_group = {
+                            is_in_government = no
+                        }
+                    }
+                }
+                random_scope_character = {
+                    limit = {
+                        has_template = PRU_otto_von_bismarck
+                        is_interest_group_leader = yes
+                        interest_group = {
+                            is_in_government = no
+                        }
+                    }
+                    save_scope_as = nesnd_frm_bismarck
+                }
+                set_variable = { name = nesnd_frm_bismarck_event_cooldown value = yes months = 4 }
+                trigger_event = {
+                    id = nesnd_rhine.404
+                }
+            }
+            if = {
+                limit = {
+                    game_date >= 1843.1.1
+                    country_has_voting_franchise = yes
+                    NOT = {
+                        has_variable = nesnd_frm_jahrbucher_decided
+                    }
+                }
+                set_variable = nesnd_frm_jahrbucher_decided
+                trigger_event = {
+                    id = nesnd_rhine.21
+                    popup = yes
+                }
+            }
+            if = {
+                limit = {
+                    game_date >= 1848.1.1
+                    has_variable = nesnd_frm_jahrbucher_allowed
+                    NOT = {
+                        has_variable = nesnd_frm_marx_decided
+                    }
+                    any_scope_character = {
+                        has_template = agitator_karl_marx
+                    }
+                }
+                set_variable = nesnd_frm_marx_decided
+                trigger_event = {
+                    id = nesnd_rhine.22
+                    popup = yes
+                }
+            }
+            if = {
+                limit = {
+                    NOT = {
+                        has_variable = nesnd_frm_commune_decided
+                    }
+                    p:x11C0A0 = {
+                        owner = root
+                        state = {
+                            turmoil >= 0.20
+                        }
+                    }
+                    any_political_movement = {
+                        is_political_movement_type = movement_communist
+                    }
+                }
+                set_variable = nesnd_frm_commune_decided
+                trigger_event = {
+                    id = nesnd_rhine.24
+                    popup = yes
+                }
+            }
+        }
+        if = {
+            limit = {
+                OR = {
+                    c:USA ?= this
+                    was_formed_from = USA
+                }
+            }
+            nesnd_usa_maintenance = yes
+        }
+    }
+}
+on_diplomatic_play_started = {
+    on_actions = {
+        nesnd_europe_new_play
+    }
+}
+nesnd_europe_new_play = {
+    effect = {
+        nesnd_europe_play_started = yes
+        if = {
+            limit = {
+                scope:target ?= {
+                    OR = {
+                        c:LOM ?= this
+                        was_formed_from = LOM
+                        c:SAR ?= this
+                        was_formed_from = SAR
+                        c:SIC ?= this
+                        was_formed_from = SIC
+                        c:PAP ?= this
+                        was_formed_from = PAP
+                        c:PAR ?= this
+                        was_formed_from = PAR
+                        c:MOD ?= this
+                        was_formed_from = MOD
+                        c:TUS ?= this
+                        was_formed_from = TUS
+                    }
+                }
+            }
+            scope:target = {
+                every_scope_treaty = {
+                    every_scope_article = {
+                        limit = {
+                            is_directed = yes
+                            OR = {
+                                has_type = guarantee_independence
+                                has_type = support_independence
+                            }
+                            target_country ?= scope:target
+                            source_country ?= {
+                                has_journal_entry = nesnd_austrian_italy
+                                OR = {
+                                    c:AUS ?= this
+                                    was_formed_from = AUS
+                                }
+                            }
+                        }
+                        source_country = {
+                            if = {
+                                limit = {
+                                    exists = var:nesnd_aus_case_target
+                                    NOT = {
+                                        var:nesnd_aus_case_target ?= scope:target
+                                    }
+                                }
+                                var:nesnd_aus_case_target ?= {
+                                    remove_variable = nesnd_aus_case_states
+                                    remove_variable = nesnd_aus_case_overlord
+                                    remove_variable = nesnd_aus_case_autonomy
+                                }
+                            }
+                        }
+                        scope:target = {
+                            set_variable = {
+                                name = nesnd_aus_case_states
+                                value = num_states
+                            }
+                            if = {
+                                limit = {
+                                    is_subject = yes
+                                }
+                                set_variable = {
+                                    name = nesnd_aus_case_overlord
+                                    value = overlord
+                                }
+                                set_variable = {
+                                    name = nesnd_aus_case_autonomy
+                                    value = nesnd_aus_autonomy_level
+                                }
+                            }
+                            else = {
+                                remove_variable = nesnd_aus_case_overlord
+                                remove_variable = nesnd_aus_case_autonomy
+                            }
+                        }
+                        source_country = {
+                            set_variable = {
+                                name = nesnd_aus_case_target
+                                value = scope:target
+                            }
+                            set_variable = {
+                                name = nesnd_aus_case_side
+                                value = 1
+                            }
+                            remove_variable = nesnd_aus_case_independence
+                        }
+                    }
+                }
+            }
+        }
+        if = {
+            limit = {
+                OR = {
+                    is_diplomatic_play_type = dp_independence
+                    is_diplomatic_play_type = dp_increase_autonomy
+                }
+                scope:initiator ?= {
+                    OR = {
+                        c:LOM ?= this
+                        was_formed_from = LOM
+                        c:SAR ?= this
+                        was_formed_from = SAR
+                        c:SIC ?= this
+                        was_formed_from = SIC
+                        c:PAP ?= this
+                        was_formed_from = PAP
+                        c:PAR ?= this
+                        was_formed_from = PAR
+                        c:MOD ?= this
+                        was_formed_from = MOD
+                        c:TUS ?= this
+                        was_formed_from = TUS
+                    }
+                }
+            }
+            scope:initiator = {
+                every_scope_treaty = {
+                    every_scope_article = {
+                        limit = {
+                            is_directed = yes
+                            has_type = support_independence
+                            target_country ?= scope:initiator
+                            source_country ?= {
+                                has_journal_entry = nesnd_austrian_italy
+                                OR = {
+                                    c:AUS ?= this
+                                    was_formed_from = AUS
+                                }
+                            }
+                        }
+                        source_country = {
+                            if = {
+                                limit = {
+                                    exists = var:nesnd_aus_case_target
+                                    NOT = {
+                                        var:nesnd_aus_case_target ?= scope:initiator
+                                    }
+                                }
+                                var:nesnd_aus_case_target ?= {
+                                    remove_variable = nesnd_aus_case_states
+                                    remove_variable = nesnd_aus_case_overlord
+                                    remove_variable = nesnd_aus_case_autonomy
+                                }
+                            }
+                        }
+                        scope:initiator = {
+                            set_variable = {
+                                name = nesnd_aus_case_states
+                                value = num_states
+                            }
+                            if = {
+                                limit = {
+                                    is_subject = yes
+                                }
+                                set_variable = {
+                                    name = nesnd_aus_case_overlord
+                                    value = overlord
+                                }
+                                set_variable = {
+                                    name = nesnd_aus_case_autonomy
+                                    value = nesnd_aus_autonomy_level
+                                }
+                            }
+                            else = {
+                                remove_variable = nesnd_aus_case_overlord
+                                remove_variable = nesnd_aus_case_autonomy
+                            }
+                        }
+                        source_country = {
+                            set_variable = {
+                                name = nesnd_aus_case_target
+                                value = scope:initiator
+                            }
+                            set_variable = {
+                                name = nesnd_aus_case_side
+                                value = 0
+                            }
+                            if = {
+                                limit = {
+                                    root = {
+                                        is_diplomatic_play_type = dp_independence
+                                    }
+                                }
+                                set_variable = nesnd_aus_case_independence
+                            }
+                            else = {
+                                remove_variable = nesnd_aus_case_independence
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+on_wargoal_enforced = {
+    on_actions = {
+        nesnd_europe_goal_result
+    }
+}
+nesnd_europe_goal_result = {
+    effect = {
+        nesnd_europe_wargoal = yes
+        if = {
+            limit = {
+                scope:target ?= {
+                    OR = {
+                        c:FRA ?= this
+                        c:FRM ?= this
+                        was_formed_from = FRM
+                        c:LOM ?= this
+                        was_formed_from = LOM
+                        c:SAR ?= this
+                        was_formed_from = SAR
+                        c:NET ?= this
+                        was_formed_from = NET
+                    }
+                }
+            }
+            c:FRA ?= {
+                nesnd_fra_core_loss_check = yes
+            }
+        }
+    }
+}
+on_diplo_play_back_down = {
+    on_actions = {
+        nesnd_europe_back_down
+    }
+}
+nesnd_europe_back_down = {
+    effect = {
+        if = {
+            limit = {
+                scope:actor ?= c:FRA
+            }
+            c:FRA ?= {
+                nesnd_fra_core_loss_check = yes
+            }
+        }
+        every_country = {
+            limit = {
+                OR = {
+                    c:AUS ?= this
+                    was_formed_from = AUS
+                }
+                has_journal_entry = nesnd_austrian_italy
+                has_variable = nesnd_aus_case_target
+                OR = {
+                    AND = {
+                        var:nesnd_aus_case_side = 1
+                        root.target ?= var:nesnd_aus_case_target
+                    }
+                    AND = {
+                        var:nesnd_aus_case_side = 0
+                        root.initiator ?= var:nesnd_aus_case_target
+                    }
+                }
+            }
+            nesnd_aus_settle_case = {
+                WAR = no
+            }
+        }
+    }
+}
+on_war_end = {
+    on_actions = {
+        nesnd_europe_end_play
+    }
+}
+nesnd_europe_end_play = {
+    effect = {
+        nesnd_europe_play_ended = yes
+        every_country = {
+            limit = {
+                OR = {
+                    c:AUS ?= this
+                    was_formed_from = AUS
+                }
+                has_journal_entry = nesnd_austrian_italy
+                has_variable = nesnd_aus_case_target
+                OR = {
+                    AND = {
+                        var:nesnd_aus_case_side = 1
+                        scope:target ?= var:nesnd_aus_case_target
+                    }
+                    AND = {
+                        var:nesnd_aus_case_side = 0
+                        scope:actor ?= var:nesnd_aus_case_target
+                    }
+                }
+            }
+            nesnd_aus_settle_case = {
+                WAR = yes
+            }
+        }
+    }
+}
 
 # Let countries formed later in the region open the same first-stage journals.
 on_yearly_pulse_country = { on_actions = { nesnd_british_na_yearly } }
@@ -40,4 +448,101 @@ nesnd_settlement_race_opening = {
         nesnd_america_post_slavery_question = yes
     }
     effect = { add_contextless_journal_entry = nesnd_settlement_race }
+}
+
+on_revolution_start = {
+    on_actions = {
+        nesnd_prussian_budget_mark_rebel
+        nesnd_german_constitution_mark_rebel
+    }
+}
+
+nesnd_prussian_budget_mark_rebel = {
+    trigger = {
+        has_journal_entry = nesnd_prussian_army_budget
+    }
+    effect = {
+        scope:target ?= {
+            set_variable = nesnd_prussian_budget_rebel
+        }
+    }
+}
+nesnd_german_constitution_mark_rebel = {
+    trigger = {
+        has_journal_entry = nesnd_german_constitution
+    }
+    effect = {
+        scope:target ?= {
+            set_variable = nesnd_german_constitution_rebel
+        }
+    }
+}
+on_civil_war_won = {
+    on_actions = {
+        nesnd_prussian_budget_civil_war_won
+        nesnd_german_constitution_civil_war_won
+    }
+}
+
+nesnd_prussian_budget_civil_war_won = {
+    trigger = {
+        has_variable = nesnd_prussian_budget_rebel
+    }
+    effect = {
+        if = {
+            limit = {
+                has_journal_entry = nesnd_prussian_army_budget
+            }
+            set_variable = nesnd_prussian_budget_overthrown
+        }
+        remove_variable = nesnd_prussian_budget_rebel
+    }
+}
+
+nesnd_german_constitution_civil_war_won = {
+    trigger = {
+        has_variable = nesnd_german_constitution_rebel
+    }
+    effect = {
+        if = {
+            limit = {
+                has_journal_entry = nesnd_german_constitution
+            }
+            set_variable = nesnd_german_constitution_overthrown
+        }
+        remove_variable = nesnd_german_constitution_rebel
+    }
+}
+
+on_law_activated = {
+    on_actions = {
+        nesnd_rhine_tariff_vote
+    }
+}
+nesnd_rhine_tariff_vote = {
+    trigger = {
+        exists = owner
+        OR = {
+            type = law_type:law_free_trade
+            type = law_type:law_protectionism
+        }
+        owner = {
+            has_journal_entry = nesnd_rhine_zollverein
+            je:nesnd_rhine_zollverein = {
+                NOT = {
+                    has_variable = nesnd_rhine_tariff_voted
+                }
+            }
+        }
+    }
+    effect = {
+        owner = {
+            je:nesnd_rhine_zollverein = {
+                set_variable = nesnd_rhine_tariff_voted
+            }
+            trigger_event = {
+                id = nesnd_rhine.31
+            }
+        }
+    }
 }

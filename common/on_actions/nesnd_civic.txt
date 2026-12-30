@@ -6,10 +6,25 @@ nesnd_c2_independent_sichuan_teacher = {
 }
 
 # nesnd_civic_italian_compat.txt
-on_character_death = { on_actions = { nesnd_c2_garibaldi_death } }
+on_character_death = {
+    on_actions = {
+        nesnd_c2_garibaldi_death
+        nesnd_it_mazzini_death
+    }
+}
 nesnd_c2_garibaldi_death = { trigger = { has_template = garibaldi_character_template } effect = { set_global_variable = nesnd_c2_garibaldi_seen set_global_variable = nesnd_c2_garibaldi_dead } }
-on_game_started_after_lobby = { on_actions = { nesnd_c2_garibaldi_audit } }
-on_monthly_pulse = { on_actions = { nesnd_c2_garibaldi_audit } }
+on_game_started_after_lobby = {
+    on_actions = {
+        nesnd_c2_garibaldi_audit
+        nesnd_it_open_revival
+    }
+}
+on_monthly_pulse = {
+    on_actions = {
+        nesnd_c2_garibaldi_audit
+        nesnd_it_open_revival
+    }
+}
 nesnd_c2_garibaldi_audit = {
     trigger = {
         NOT = { has_global_variable = nesnd_c2_garibaldi_retired }
@@ -49,4 +64,126 @@ on_character_death = { on_actions = { nesnd_ming_royal_death } }
 nesnd_ming_royal_death = {
     trigger = { is_target_in_global_variable_list = { name = nesnd_ming_royals target = this } }
     effect = { remove_list_global_variable = { name = nesnd_ming_royals target = this } }
+}
+
+on_state_owner_change = {
+    on_actions = {
+        nesnd_it_rome_acquired
+    }
+}
+
+nesnd_it_rome_acquired = {
+    trigger = {
+        state_region = s:STATE_LAZIO
+        owner ?= {
+            c:ITA ?= this
+            has_journal_entry = nesnd_it_lazio
+            owns_entire_state_region = STATE_LAZIO
+        }
+    }
+    effect = {
+        owner = {
+            je:nesnd_it_lazio = {
+                set_variable = nesnd_it_held_rome
+            }
+        }
+    }
+}
+
+on_character_creation = {
+    on_actions = {
+        nesnd_it_mazzini_created
+        nesnd_it_garibaldi_created
+    }
+}
+
+nesnd_it_mazzini_death = {
+    trigger = {
+        global_var:nesnd_it_mazzini_char ?= this
+    }
+    effect = {
+        set_global_variable = nesnd_it_mazzini_dead
+    }
+}
+
+nesnd_it_mazzini_created = {
+    trigger = {
+        has_template = agitator_giuseppe_mazzini
+        NOT = { has_global_variable = nesnd_it_mazzini_char }
+        owner ?= {
+            OR = {
+                c:LOM ?= this
+                was_formed_from = LOM
+            }
+        }
+    }
+    effect = {
+        set_variable = mazzini_var
+        set_global_variable = nesnd_it_mazzini_seen
+        set_global_variable = { name = nesnd_it_mazzini_char value = this }
+    }
+}
+
+nesnd_it_garibaldi_created = {
+    trigger = { has_template = garibaldi_character_template }
+    effect = {
+        set_global_variable = { name = nesnd_it_garibaldi_char value = this }
+    }
+}
+
+nesnd_it_open_revival = {
+    trigger = {
+        NOT = {
+            has_global_variable = nesnd_it_revival_started
+        }
+        OR = {
+            has_global_variable = nesnd_it_mazzini_seen
+            has_global_variable = nesnd_c2_garibaldi_seen
+            any_country = {
+                nesnd_it_member = yes
+                nesnd_it_national = yes
+            }
+        }
+    }
+    effect = {
+        set_global_variable = nesnd_it_revival_started
+        add_contextless_journal_entry = nesnd_it_revival
+    }
+}
+
+on_country_formed = { on_actions = { nesnd_it_formed } }
+nesnd_it_formed = {
+    trigger = {
+        nesnd_it_member = yes
+        NOT = { is_involved_in_journal_entry = nesnd_it_revival }
+    }
+    effect = {
+        random_country = {
+            limit = { is_involved_in_journal_entry = nesnd_it_revival }
+            je:nesnd_it_revival ?= {
+                add_involved_country = root
+            }
+        }
+    }
+}
+
+on_country_released_as_independent = { on_actions = { nesnd_it_released } }
+on_country_released_as_own_subject = { on_actions = { nesnd_it_released } }
+on_country_released_as_overlord_subject = { on_actions = { nesnd_it_released } }
+on_country_released_as_company_subject = { on_actions = { nesnd_it_released } }
+nesnd_it_released = {
+    trigger = {
+        scope:target = {
+            nesnd_it_member = yes
+            NOT = { is_involved_in_journal_entry = nesnd_it_revival }
+        }
+    }
+    effect = {
+        random_country = {
+            limit = { is_involved_in_journal_entry = nesnd_it_revival }
+            je:nesnd_it_revival ?= {
+                add_involved_country = scope:target
+            }
+        }
+    }
 }

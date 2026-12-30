@@ -74,3 +74,108 @@ nesnd_fra_unrest_scandal_target_available = {
         NOT = { has_modifier = modifier_scandalous }
     }
 }
+
+# 法国王朝派系人物的生成（作者 2026-12-28）。三个意识形态的覆盖在 common/ideologies/ce_leader_ideologies.txt。
+# Country scope. 王朝之争已经了结：有「唯一王朝」，并且「维持拿破仑王朝」已经结束。开局不算了结，三派都生成。
+nesnd_fra_dynasty_settled = {
+    has_variable = one_true_french_dynasty
+    has_global_variable = ce_french_empire_je_end
+}
+
+# Country scope. 某一派的人物还能不能生成。前半照原版三派共用的 country_trigger；
+# 了结之后只有在位的一派继续：仍是君主制，并且有该派的复辟变量、或统治者是该派、或执政集团的领袖是该派。
+nesnd_fra_pretender_ideology_open = {
+    exists = c:FRA
+    OR = {
+        c:FRA = this
+        civil_war_origin_country ?= c:FRA
+    }
+    NOR = {
+        any_interest_group = { has_ideology = ideology:ideology_republican_paternalistic }
+        has_variable = monarchy_stamped_out_var
+        AND = {
+            nesnd_fra_dynasty_settled = yes
+            NAND = {
+                country_has_monarchy_law = yes
+                OR = {
+                    has_variable = $VAR$
+                    $RULER$ = yes
+                    any_interest_group = {
+                        is_in_government = yes
+                        leader ?= { has_ideology = ideology:$IDEOLOGY$ }
+                    }
+                }
+            }
+        }
+    }
+}
+
+# Interest group 或 character scope（与原版 ideology_*_valid_trigger 同样只用 is_interest_group_type）。
+# 了结之前照原版各派的四个集团；了结之后只留各派的本盘。
+# 波拿巴派：军队、小市民（原版权重「PB_OR_ARMED_FORCES」；开局军队领袖马尔蒙是波拿巴派）。
+nesnd_fra_bonapartist_ig_fits = {
+    OR = {
+        owner ?= { NOT = { nesnd_fra_dynasty_settled = yes } }
+        is_interest_group_type = ig_armed_forces
+        is_interest_group_type = ig_petty_bourgeoisie
+    }
+}
+
+# 奥尔良派：实业家、小市民（奥尔良政变条读这两个集团；路易-菲利普挂在小市民）。
+nesnd_fra_orleanist_ig_fits = {
+    OR = {
+        owner ?= { NOT = { nesnd_fra_dynasty_settled = yes } }
+        is_interest_group_type = ig_industrialists
+        is_interest_group_type = ig_petty_bourgeoisie
+    }
+}
+
+# 正统派：虔信者、地主（原版权重「DEVOUT_OR_LANDOWNERS」；路易-安托万挂在虔信者）。
+nesnd_fra_legitimist_ig_fits = {
+    OR = {
+        owner ?= { NOT = { nesnd_fra_dynasty_settled = yes } }
+        is_interest_group_type = ig_devout
+        is_interest_group_type = ig_landowners
+    }
+}
+
+nesnd_eu_fra_constrained = {
+    exists = c:FRA
+    c:FRA ?= {
+        any_scope_war = {
+            nesnd_fra_war_casualty_ratio >= 0.10
+            has_war_support = {
+                target = c:FRA
+                value <= 40
+            }
+        }
+    }
+}
+
+
+# France & Batavia
+nesnd_fra_rail_ready = {
+	any_scope_building = {
+		is_building_type = building_railway
+		level >= 3
+		occupancy >= 0.75
+	}
+}
+
+nesnd_net_french_subject = {
+	exists = c:FRA
+	exists = c:NET
+	c:NET = {
+		is_subject_of = c:FRA
+	}
+}
+
+nesnd_net_trade_regime = {
+	c:FRA ?= {
+		OR = {
+			nesnd_court_republic = yes
+			has_law_or_variant = law_type:law_council_republic
+			nesnd_french_bonapartist_crown = yes
+		}
+	}
+}
