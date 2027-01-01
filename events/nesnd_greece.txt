@@ -287,19 +287,27 @@ nesnd_gre.303 = {
         }
         ai_chance = {
             base = 35
-            modifier = { trigger = { scope:nesnd_gre_claim_region = {
-                        any_scope_state = {
-                            owner = { "relations(root)" >= 50 }
-                        }
-                } } factor = 0 }
-            modifier = { trigger = { scope:nesnd_gre_claim_region = {
-                        any_scope_state = {
-                            owner = { "relations(root)" <= -50 }
-                        }
-                } } add = 40 }
-            modifier = { trigger = { scope:nesnd_gre_greece ?= { liberty_desire >= 50 } } factor = 0 }
+            modifier = {
+                trigger = {
+                    scope:nesnd_gre_greece ?= { "relations(root)" < relations_threshold:amicable }
+                    scope:nesnd_gre_claim_region = {
+                        any_scope_state = { owner = { "relations(root)" <= -50 } }
+                    }
+                }
+                add = 40
+            }
             modifier = { trigger = { scope:nesnd_gre_greece ?= { liberty_desire < 25 } } add = 15 }
-            modifier = { trigger = { scope:nesnd_gre_greece ?= { "relations(root)" >= relations_threshold:amicable } } add = 10 }
+            # Shift half of the total weight (100, or 115 at low liberty desire) from refusal to support.
+            modifier = { trigger = { scope:nesnd_gre_greece ?= { "relations(root)" >= relations_threshold:amicable } } add = 50 }
+            modifier = { trigger = { scope:nesnd_gre_greece ?= { "relations(root)" >= relations_threshold:amicable liberty_desire < 25 } } add = 7.5 }
+            modifier = {
+                trigger = {
+                    scope:nesnd_gre_claim_region = {
+                        any_scope_state = { owner = { "relations(root)" >= 50 } }
+                    }
+                }
+                factor = 0
+            }
         }
         scope:nesnd_gre_claim_region = { add_claim = scope:nesnd_gre_greece }
         scope:nesnd_gre_greece = { change_infamy = 5 }
@@ -311,7 +319,22 @@ nesnd_gre.303 = {
     option = {
         name = nesnd_gre.303.b
         default_option = yes
-        ai_chance = { base = 65 }
+        ai_chance = {
+            base = 65
+            modifier = { trigger = { scope:nesnd_gre_greece ?= { "relations(root)" >= relations_threshold:amicable } } add = -50 }
+            modifier = { trigger = { scope:nesnd_gre_greece ?= { "relations(root)" >= relations_threshold:amicable liberty_desire < 25 } } add = -7.5 }
+            # Hostility already puts support above 50%. A friendly owner still vetoes a split region.
+            modifier = {
+                trigger = {
+                    scope:nesnd_gre_greece ?= { "relations(root)" >= relations_threshold:amicable }
+                    scope:nesnd_gre_claim_region = {
+                        any_scope_state = { owner = { "relations(root)" <= -50 } }
+                        NOT = { any_scope_state = { owner = { "relations(root)" >= 50 } } }
+                    }
+                }
+                factor = 0
+            }
+        }
         hidden_effect = {
             save_scope_as = gre_claim_patron
             scope:nesnd_gre_greece ?= { trigger_event = { id = nesnd_gre.306 popup = yes } }
