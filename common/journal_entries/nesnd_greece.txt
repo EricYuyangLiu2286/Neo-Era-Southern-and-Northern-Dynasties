@@ -1756,8 +1756,24 @@ nesnd_gre_bonds = {
     on_monthly_pulse = {
         effect = {
             global_var:nesnd_gre_borrower = {
+                # 1. 逐国核对，触发《不幸事件》并移除亡国债权。
                 nesnd_gre_write_off_lost_claims = yes
-                nesnd_gre_pay_bonds = yes
+
+                # 2. 算出本月总额，希腊只扣一次。
+                set_local_variable = { name = gre_unallocated value = nesnd_gre_bond_instalment }
+                add_treasury = { value = local_var:gre_unallocated multiply = -1 }
+                change_variable = { name = nesnd_gre_bond_debt subtract = local_var:gre_unallocated }
+
+                # 3. 向仍然存在的债主分款。
+                ordered_in_global_list = {
+                    variable = nesnd_gre_investors
+                    order_by = { value = var:nesnd_gre_bond_claim multiply = -1 }
+                    if = {
+                        limit = { exists = this is_country_alive = yes }
+                        nesnd_gre_pay_creditor = yes
+                    }
+                }
+                scope:journal_entry = { nesnd_gre_update_bond_bar = yes }
             }
         }
     }
