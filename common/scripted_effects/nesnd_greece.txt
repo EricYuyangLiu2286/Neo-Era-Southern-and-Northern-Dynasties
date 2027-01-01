@@ -706,3 +706,153 @@ nesnd_gre_fail_order = {
     }
     nesnd_gre_clear_order = yes
 }
+
+# .801.a only, after both treasury effects. A further grant increases the same claim.
+nesnd_gre_record_grant = {
+    if = {
+        limit = { NOT = { has_variable = nesnd_gre_bondholder } }
+        set_variable = nesnd_gre_bondholder
+        set_variable = { name = nesnd_gre_bond_invested value = 0 }
+        set_variable = { name = nesnd_gre_bond_claim value = 0 }
+        add_to_global_variable_list = { name = nesnd_gre_investors target = this }
+    }
+    change_variable = { name = nesnd_gre_bond_invested add = var:nesnd_gre_invest_grant }
+    change_variable = { name = nesnd_gre_bond_claim add = var:nesnd_gre_invest_grant }
+    var:nesnd_gre_beneficiary = {
+        if = {
+            limit = { NOT = { has_variable = nesnd_gre_received_capital } }
+            set_variable = nesnd_gre_received_capital
+            set_global_variable = { name = nesnd_gre_borrower value = this }
+            set_variable = { name = nesnd_gre_bond_received value = 0 }
+            set_variable = { name = nesnd_gre_bond_debt value = 0 }
+        }
+        change_variable = { name = nesnd_gre_bond_received add = prev.var:nesnd_gre_invest_grant }
+        change_variable = { name = nesnd_gre_bond_debt add = prev.var:nesnd_gre_invest_grant }
+        # An outstanding invitation can receive its reply after the borrower rises in rank.
+        if = {
+            limit = { is_involved_in_journal_entry = nesnd_gre_bonds }
+            if = {
+                limit = { prev = { NOT = { is_involved_in_journal_entry = nesnd_gre_bonds } } }
+                je:nesnd_gre_bonds = { add_involved_country = scope:gre_investor_reply }
+            }
+            if = {
+                limit = { prev = { has_variable = nesnd_gre_claim_identity } }
+                remove_from_variable_map = { name = nesnd_gre_ledger key = prev.var:nesnd_gre_claim_identity }
+            }
+            prev = { nesnd_gre_enter_claim = yes }
+            je:nesnd_gre_bonds = { nesnd_gre_update_bond_bar = yes }
+        }
+    }
+}
+
+# Journal entry scope. Completion uses the balance, never the rounded percentage.
+nesnd_gre_update_bond_bar = {
+    set_bar_progress = {
+        name = nesnd_gre_bond_bar
+        value = {
+            value = global_var:nesnd_gre_borrower.var:nesnd_gre_bond_debt
+            multiply = 100
+            divide = global_var:nesnd_gre_borrower.var:nesnd_gre_bond_received
+        }
+    }
+}
+
+# Creditor scope. The borrower keeps the name and amount across the month.
+# Use the previous entry's key when matching a creditor that has formed another country.
+nesnd_gre_enter_claim = {
+    set_variable = { name = nesnd_gre_claim_identity value = country_definition }
+    global_var:nesnd_gre_borrower = {
+        add_to_variable_map = {
+            name = nesnd_gre_ledger
+            key = prev.var:nesnd_gre_claim_identity
+            value = prev.var:nesnd_gre_bond_claim
+        }
+    }
+}
+
+# Borrower scope. Match surviving accounts first. Unmatched entries retain both
+# fields even when the engine has already discarded the former country object.
+nesnd_gre_write_off_lost_claims = {
+    set_local_variable = { name = gre_surviving_claims value = 0 }
+    every_in_global_list = {
+        variable = nesnd_gre_investors
+        if = {
+            limit = { exists = this is_country_alive = yes }
+            change_local_variable = { name = gre_surviving_claims add = var:nesnd_gre_bond_claim }
+            global_var:nesnd_gre_borrower = {
+                remove_from_variable_map = { name = nesnd_gre_ledger key = prev.var:nesnd_gre_claim_identity }
+            }
+        }
+        else = { add_to_temporary_list = gre_extinct_creditors }
+    }
+    every_key_in_variable_map = {
+        variable = nesnd_gre_ledger
+        save_scope_as = gre_creditor_definition
+        global_var:nesnd_gre_borrower = {
+            save_scope_value_as = { name = gre_forgiven_amount value = nesnd_gre_forgiven_balance }
+            trigger_event = { id = nesnd_gre.805 popup = yes }
+        }
+    }
+    clear_variable_map = nesnd_gre_ledger
+    every_in_list = {
+        list = gre_extinct_creditors
+        remove_list_global_variable = { name = nesnd_gre_investors target = this }
+        remove_variable = nesnd_gre_bondholder
+        remove_variable = nesnd_gre_claim_identity
+        set_variable = { name = nesnd_gre_bond_claim value = 0 }
+        if = {
+            limit = { is_involved_in_journal_entry = nesnd_gre_bonds }
+            je:nesnd_gre_bonds = { remove_involved_country = prev }
+        }
+    }
+    set_variable = { name = nesnd_gre_bond_debt value = local_var:gre_surviving_claims }
+}
+
+nesnd_gre_pay_bonds = {
+    set_local_variable = { name = gre_unallocated value = nesnd_gre_bond_instalment }
+    set_local_variable = { name = gre_unprocessed value = var:nesnd_gre_bond_debt }
+    add_treasury = { value = local_var:gre_unallocated multiply = -1 }
+    change_variable = { name = nesnd_gre_bond_debt subtract = local_var:gre_unallocated }
+
+    # Removing the same fraction from both pools leaves the ratio unchanged.
+    # Process the largest claim last, assigning it the exact fixed-point remainder.
+    ordered_in_global_list = {
+        variable = nesnd_gre_investors
+        limit = { exists = this is_country_alive = yes var:nesnd_gre_bond_claim > 0 }
+        order_by = { value = var:nesnd_gre_bond_claim multiply = -1 }
+        if = {
+            limit = { local_var:gre_unprocessed = var:nesnd_gre_bond_claim }
+            set_local_variable = { name = gre_payment value = local_var:gre_unallocated }
+        }
+        else_if = {
+            limit = { local_var:gre_unallocated = local_var:gre_unprocessed }
+            set_local_variable = { name = gre_payment value = var:nesnd_gre_bond_claim }
+        }
+        else = {
+            set_local_variable = {
+                name = gre_payment
+                value = {
+                    value = local_var:gre_unallocated
+                    multiply = var:nesnd_gre_bond_claim
+                    divide = local_var:gre_unprocessed
+                }
+            }
+        }
+        change_local_variable = { name = gre_unprocessed subtract = var:nesnd_gre_bond_claim }
+        change_local_variable = { name = gre_unallocated subtract = local_var:gre_payment }
+        add_treasury = local_var:gre_payment
+        change_variable = { name = nesnd_gre_bond_claim subtract = local_var:gre_payment }
+        if = { limit = { var:nesnd_gre_bond_claim > 0 } nesnd_gre_enter_claim = yes }
+    }
+    scope:journal_entry = { nesnd_gre_update_bond_bar = yes }
+}
+
+nesnd_gre_close_bond_accounts = {
+    every_in_global_list = {
+        variable = nesnd_gre_investors
+        remove_variable = nesnd_gre_bondholder
+        remove_variable = nesnd_gre_claim_identity
+        set_variable = { name = nesnd_gre_bond_claim value = 0 }
+    }
+    clear_global_variable_list = nesnd_gre_investors
+}

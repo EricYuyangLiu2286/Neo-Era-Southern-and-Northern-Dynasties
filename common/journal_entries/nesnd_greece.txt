@@ -1695,3 +1695,94 @@ nesnd_gre_plan_near_east = {
         }
     }
 }
+
+nesnd_gre_bonds = {
+    icon = "gfx/interface/icons/event_icons/event_scales.dds"
+    group = je_group_global_international_situations
+    should_be_pinned_by_default_involved = yes
+    should_be_pinned_by_default_uninvolved_or_context = no
+    activation_description = { always = yes }
+    is_shown_when_inactive = {
+        global_var:nesnd_gre_borrower ?= { has_variable = nesnd_gre_received_capital }
+    }
+    possible = {
+        global_var:nesnd_gre_borrower ?= { country_rank >= rank_value:great_power }
+        custom_tooltip = {
+            text = nesnd_gre_bonds_creditor_tt
+            any_country = { is_country_alive = yes has_variable = nesnd_gre_bondholder }
+        }
+    }
+    should_show_when_not_involved = { always = yes }
+    should_be_involved = {
+        OR = { has_variable = nesnd_gre_received_capital has_variable = nesnd_gre_bondholder }
+    }
+    immediate = {
+        # Rebuild once from the current holders of the country flags, independent of tags.
+        clear_global_variable_list = nesnd_gre_investors
+        every_country = {
+            limit = { is_country_alive = yes has_variable = nesnd_gre_bondholder }
+            add_to_global_variable_list = { name = nesnd_gre_investors target = this }
+            nesnd_gre_enter_claim = yes
+        }
+        global_var:nesnd_gre_borrower = {
+            set_variable = { name = nesnd_gre_bond_rate value = 1 }
+            set_variable = { name = nesnd_gre_bond_debt value = nesnd_gre_bond_claims }
+        }
+        scope:journal_entry = { nesnd_gre_update_bond_bar = yes }
+    }
+    status_desc = {
+        first_valid = {
+            triggered_desc = {
+                trigger = { global_var:nesnd_gre_borrower ?= { has_variable = nesnd_gre_bond_rate } }
+                desc = nesnd_gre_bonds_status
+            }
+        }
+    }
+    map_color = {
+        if = { limit = { nesnd_gre_bond_capital = yes } value = "golden" }
+    }
+    map_tooltip = {
+        if = {
+            limit = { nesnd_gre_bond_capital = yes }
+            owner = { save_scope_as = gre_bond_creditor }
+            custom_tooltip_no_bullet = nesnd_gre_bond_capital_tt
+        }
+    }
+    scripted_progress_bar = nesnd_gre_bond_bar
+    scripted_button = nesnd_gre_bond_low
+    scripted_button = nesnd_gre_bond_normal
+    scripted_button = nesnd_gre_bond_high
+    scripted_button = nesnd_gre_bond_repudiate
+    on_monthly_pulse = {
+        effect = {
+            global_var:nesnd_gre_borrower = {
+                nesnd_gre_write_off_lost_claims = yes
+                nesnd_gre_pay_bonds = yes
+            }
+        }
+    }
+    outcome = {
+        header = nesnd_gre_bonds_header
+        effect_header = je_standard_on_completion_header
+        color = gold_positive
+        conclusion_desc = je_standard_completion_conclusion_desc
+        trigger = {
+            custom_tooltip = {
+                text = nesnd_gre_bonds_paid_tt
+                global_var:nesnd_gre_borrower ?= { var:nesnd_gre_bond_debt = 0 }
+            }
+        }
+        effect = {
+            global_var:nesnd_gre_borrower = {
+                trigger_event = { id = nesnd_gre.806 popup = yes }
+                hidden_effect = {
+                    remove_variable = nesnd_gre_bond_rate
+                    if = {
+                        limit = { has_global_variable_list = nesnd_gre_investors }
+                        nesnd_gre_close_bond_accounts = yes
+                    }
+                }
+            }
+        }
+    }
+}

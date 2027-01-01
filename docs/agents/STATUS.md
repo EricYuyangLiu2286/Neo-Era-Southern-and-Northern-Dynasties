@@ -26,6 +26,8 @@
 
 ## 未完成
 
+2027-01-01 [希腊崛起公债](../../.scratch/2026-12-29-greece/issues/06-rise-bonds.md)。原投资日志保留，新增全局公债日志。实机待验首都双占比、同月灭国免债、撕约与完成奖励。
+
 2026-12-30 [希腊第五版 NOTE](<D:/Users/Eric Liu/Documents/Paradox Interactive/Victoria 3/nesnd-workbench/reports/2026-12-29-greece-journal-plan/NOTE.md>)「审核批次记录」。九批审核收批，已提交 72150dd0、c6e1ddb8 并随 e6c6c51c／1ca20e48 部署。军事求援已撤回，克里特易主由和解案失效恢复宣称。剩实机待确认五项（NOTE 记录节），由作者进游戏看。
 
 2026-12-30 [欧洲日志线二稿](<D:/Users/Eric Liu/Documents/Paradox Interactive/Victoria 3/nesnd-workbench/reports/2026-12-29-europe-journal-plan-v2/施工提示词/00-批次表.md>)。普鲁士内政与德国、关税同盟与军事扩张、意大利与法国保护体系、法国与巴达维亚、美洲五线与门槛批、信贷景气、中英文字、34 枚图标全部完成，已提交 2d822ae1 并部署。只剩作者实机。
