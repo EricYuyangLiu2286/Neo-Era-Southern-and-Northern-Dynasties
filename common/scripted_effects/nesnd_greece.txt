@@ -773,12 +773,12 @@ nesnd_gre_enter_claim = {
 # Borrower scope. Match surviving accounts first. Unmatched entries retain both
 # fields even when the engine has already discarded the former country object.
 nesnd_gre_write_off_lost_claims = {
-    set_local_variable = { name = gre_unprocessed value = 0 }
+    set_local_variable = { name = gre_total_claims value = 0 }
     every_in_global_list = {
         variable = nesnd_gre_investors
         if = {
             limit = { exists = this is_country_alive = yes }
-            change_local_variable = { name = gre_unprocessed add = var:nesnd_gre_bond_claim }
+            change_local_variable = { name = gre_total_claims add = var:nesnd_gre_bond_claim }
             global_var:nesnd_gre_borrower = {
                 remove_from_variable_map = { name = nesnd_gre_ledger key = prev.var:nesnd_gre_claim_identity }
             }
@@ -805,33 +805,28 @@ nesnd_gre_write_off_lost_claims = {
             je:nesnd_gre_bonds = { remove_involved_country = prev }
         }
     }
-    set_variable = { name = nesnd_gre_bond_debt value = local_var:gre_unprocessed }
+    set_variable = { name = nesnd_gre_bond_debt value = local_var:gre_total_claims }
 }
 
-# 债主国作用域。末期还清本国余额，最后一家收取余款，避免定点数舍入留下尾差。
+# 各国都按同一笔月付款和月初债权总额计算。
 nesnd_gre_pay_creditor = {
     if = {
-        limit = { local_var:gre_unallocated = local_var:gre_unprocessed }
+        limit = { local_var:gre_instalment = local_var:gre_total_claims }
         set_local_variable = { name = gre_payment value = var:nesnd_gre_bond_claim }
-    }
-    else_if = {
-        limit = { var:nesnd_gre_bond_claim = local_var:gre_unprocessed }
-        set_local_variable = { name = gre_payment value = local_var:gre_unallocated }
     }
     else = {
         set_local_variable = {
             name = gre_payment
             value = {
-                value = local_var:gre_unallocated
+                value = local_var:gre_instalment
                 multiply = var:nesnd_gre_bond_claim
-                divide = local_var:gre_unprocessed
+                divide = local_var:gre_total_claims
             }
         }
     }
     add_treasury = local_var:gre_payment
-    change_local_variable = { name = gre_unallocated subtract = local_var:gre_payment }
-    change_local_variable = { name = gre_unprocessed subtract = var:nesnd_gre_bond_claim }
     change_variable = { name = nesnd_gre_bond_claim subtract = local_var:gre_payment }
+    prev = { change_variable = { name = nesnd_gre_bond_debt subtract = local_var:gre_payment } }
     if = { limit = { var:nesnd_gre_bond_claim > 0 } nesnd_gre_enter_claim = yes }
 }
 
